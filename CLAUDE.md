@@ -103,12 +103,31 @@ UUIDs included. `firestore.rules` and `storage.rules` here are least-privilege
 and tested; they just have not shipped. `npm run deploy:rules` is the step, and
 DEPLOY.md has the order.
 
-### 2. Storage logo uploads are not resort-scoped
+### 2. `storage.rules` is behind the role model, and weaker than it reads
 
-`storage.rules` gates `resorts/{resortId}/logo/` on `isAdmin()`, so one resort's
-administrator could overwrite another resort's logo with the SDK. The admin
-screen cannot do it — the upload is pinned to their own resort — and Firestore is
-scoped properly, so this is the one place the role model stops at the UI.
+Two things, found on 2026-11-27 and left as they were rather than shipped
+unverified:
+
+- The logo rule gates `resorts/{resortId}/logo/` on `isAdmin()`, not on the
+  resort, so one resort's administrator could overwrite another's logo with the
+  SDK. The admin screen cannot — the upload is pinned to their own resort — and
+  Firestore is scoped properly, so this is the one place the role model stops
+  at the UI.
+- Worse, and not obvious from reading it: Storage grants on **any** matching
+  rule, and the catch-all `match /{allPaths=**}` also says `allow write: if
+  isAdmin()`. So the image-only and 5 MB limits on the logo rule above it do
+  nothing for the very people who upload logos. Verified against the emulator
+  with a real ID token: an admin can PUT `text/html` into the logo path today.
+
+Scoping both is a ten-line change that was written and then reverted, because
+it could not be proved. `@firebase/rules-unit-testing` cannot cover Storage
+rules here: they read the user document through `firestore.get`, and under the
+emulator that cross-service read does not see the test project's data, so every
+case comes back denied. Checking by hand against the running emulator is
+possible (sign in at the Auth emulator for an ID token, then POST to
+`127.0.0.1:9199/v0/b/<bucket>/o?uploadType=media&name=<path>`) but slow and
+easy to misread — a rules file with a syntax error leaves the **previous**
+ruleset in force, which looks exactly like a rule that passes.
 
 ### 3. The admin screen is one 1000-line component
 
