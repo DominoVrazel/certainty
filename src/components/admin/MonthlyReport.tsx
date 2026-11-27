@@ -14,8 +14,6 @@ interface MonthlyReportProps {
 interface ClubRow {
   club: string;
   trainings: number;
-  racers: number;
-  coaches: number;
 }
 
 const MONTHS = [
@@ -24,7 +22,12 @@ const MONTHS = [
 ];
 
 /**
- * How many clubs trained in a month, and with how many racers.
+ * How many clubs trained in a month, and how often.
+ *
+ * It used to carry racers and coaches per club as well. The resort does not
+ * read those here — what it wants from this screen is who trained and how
+ * much — and the numbers themselves are on every training document, so a
+ * report that needs them again can count them in three lines.
  *
  * One indexed query over (resortId, date) for the month — a few hundred
  * documents — and the rest is a reduce. It reads the same `trainings`
@@ -97,27 +100,19 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
     for (const t of trainings) {
       for (const p of Object.values(t.participants ?? {})) {
         const club = p.sportClub || "(bez klubu)";
-        const row =
-          byClub.get(club) ??
-          { club, trainings: 0, racers: 0, coaches: 0 };
+        const row = byClub.get(club) ?? { club, trainings: 0 };
 
         row.trainings += 1;
-        row.racers += p.racers ?? 0;
-        row.coaches += p.coaches ?? 0;
         byClub.set(club, row);
       }
     }
 
-    const rows = [...byClub.values()].sort((a, b) => b.racers - a.racers);
+    // Busiest club first, which is now the only number in the table.
+    const rows = [...byClub.values()].sort((a, b) => b.trainings - a.trainings);
 
     return {
       rows,
-      totals: {
-        sessions: trainings.length,
-        clubs: rows.length,
-        racers: rows.reduce((s, r) => s + r.racers, 0),
-        coaches: rows.reduce((s, r) => s + r.coaches, 0),
-      },
+      totals: { sessions: trainings.length, clubs: rows.length },
     };
   }, [trainings]);
 
@@ -161,9 +156,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
         <>
           <p data-testid="report-summary">
             <b>Tréningov:</b> {totals.sessions} &nbsp;
-            <b>Klubov:</b> {totals.clubs} &nbsp;
-            <b>Pretekárov:</b> {totals.racers} &nbsp;
-            <b>Trénerov:</b> {totals.coaches}
+            <b>Klubov:</b> {totals.clubs}
           </p>
 
           {rows.length === 0 ? (
@@ -174,8 +167,6 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
                 <tr>
                   <th>Klub</th>
                   <th>Tréningov</th>
-                  <th>Pretekárov</th>
-                  <th>Trénerov</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,8 +174,6 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
                   <tr key={r.club}>
                     <td>{r.club}</td>
                     <td>{r.trainings}</td>
-                    <td>{r.racers}</td>
-                    <td>{r.coaches}</td>
                   </tr>
                 ))}
               </tbody>

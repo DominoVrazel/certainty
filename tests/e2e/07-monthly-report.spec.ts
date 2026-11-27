@@ -7,7 +7,7 @@ import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu } from "./helpers";
  * migration rewrote the old reservations into this shape instead of leaving
  * them where they were.
  */
-test("the admin report counts clubs and racers for a month of history", async ({
+test("the admin report counts clubs and trainings for a month of history", async ({
   page,
 }) => {
   page.on("dialog", (d) => d.accept());
@@ -55,11 +55,17 @@ test("the admin report counts clubs and racers for a month of history", async ({
     (await summary.innerText()).match(/Tréningov:\s*(\d+)/)?.[1] ?? "0"
   );
 
-  // Every training has at least one club, and clubs bring racers.
-  const racers = Number(
-    (await summary.innerText()).match(/Pretekárov:\s*(\d+)/)?.[1] ?? "0"
+  // Every training has at least one club on it, and a club trains more than
+  // once in a busy month, so there are fewer clubs than trainings.
+  const clubs = Number(
+    (await summary.innerText()).match(/Klubov:\s*(\d+)/)?.[1] ?? "0"
   );
-  expect(racers).toBeGreaterThan(sessions);
+  expect(clubs).toBeGreaterThan(0);
+  expect(clubs).toBeLessThan(sessions);
+
+  // Racers and coaches are deliberately not here: the resort reads this
+  // screen for who trained and how often.
+  expect(await summary.innerText()).not.toMatch(/Pretekárov|Trénerov/);
 
   // The per-club breakdown is what the resort actually wants to read.
   const rows = page.locator(".report-table tbody tr");
