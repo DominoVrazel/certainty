@@ -81,10 +81,12 @@
 
 @media screen and (max-width: 768px) {
   .training-courses {
-    padding-top: 2vw;
-    padding-bottom: 2vw;
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
     font-family: "DM Sans", sans-serif;
-    font-size: 2vw;
+    /* 2vw is 7.5 px on a phone. The slope picker is the first thing a club
+       touches, so it is sized in rem like the calendar below it. */
+    font-size: 0.95rem;
     font-weight: 450;
     /* border-bottom: 2px solid #ebeaea !important; */
     background-color: #727272;
