@@ -55,7 +55,7 @@ test("with automatic confirmation on, a new booking is confirmed straight away",
   await page.locator("#racers").fill("3");
   await page.locator(".RegButton").last().click();
 
-  await expect(page.getByText(/POTVRDENÉ:\s*1\s*\/\s*1/).first()).toBeVisible({
+  await expect(page.getByText(/POTVRDENÉ/).first()).toBeVisible({
     timeout: 20_000,
   });
   // Nothing left to click: that is the chore the setting removes.
@@ -86,9 +86,9 @@ test("a club joining an automatic resort is confirmed too", async ({
     await owner.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
     await owner.locator("#racers").fill("2");
     await owner.locator(".RegButton").last().click();
-    await expect(owner.getByText(/POTVRDENÉ:\s*1\s*\/\s*1/).first()).toBeVisible(
-      { timeout: 20_000 }
-    );
+    await expect(owner.getByText(/POTVRDENÉ/).first()).toBeVisible({
+      timeout: 20_000,
+    });
 
     await signIn(joiner, joinerEmail);
     await joiner
@@ -98,11 +98,11 @@ test("a club joining an automatic resort is confirmed too", async ({
     await joiner.locator("#racers").fill("2");
     await joiner.locator(".RegButton").last().click();
 
-    // Both clubs confirmed, so the training as a whole is confirmed — the
-    // count and the status are derived from the same participants.
-    await expect(joiner.getByText(/POTVRDENÉ:\s*2\s*\/\s*2/).first()).toBeVisible(
-      { timeout: 20_000 }
-    );
+    // The club that joined is confirmed too, so the training as a whole stays
+    // confirmed rather than dropping back and landing on the admin's desk.
+    await expect(joiner.getByText(/POTVRDENÉ/).first()).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(
       joiner.getByRole("button", { name: /POTVRDIŤ REZERVÁCIU/ })
     ).toHaveCount(0);
@@ -159,9 +159,10 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
     await club.locator("#racers").fill("3");
     await club.locator(".RegButton").last().click();
 
-    await expect(club.getByText(/POTVRDENÉ:\s*0\s*\/\s*1/).first()).toBeVisible({
+    await expect(club.getByText(/DISCIPLÍNA/).first()).toBeVisible({
       timeout: 20_000,
     });
+    await expect(club.getByText(/POTVRDENÉ/)).toHaveCount(0);
     // Waiting on the resort, not on the club — the club has nothing to click.
     await expect(
       club.getByRole("button", { name: /POTVRDIŤ/ })

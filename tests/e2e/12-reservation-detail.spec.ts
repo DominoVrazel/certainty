@@ -64,7 +64,7 @@ async function bookAndReadResortLink(page: Page): Promise<string> {
   await page.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
   await page.locator("#racers").fill("4");
   await page.locator(".RegButton").last().click();
-  await expect(page.getByText(/POTVRDENÉ:\s*1\s*\/\s*1/).first()).toBeVisible({
+  await expect(page.getByText(/POTVRDENÉ/).first()).toBeVisible({
     timeout: 20_000,
   });
 

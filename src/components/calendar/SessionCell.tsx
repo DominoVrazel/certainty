@@ -256,8 +256,26 @@ const SessionCell: React.FC<SessionCellProps> = ({
             <br></br>
             <b>KATEGÓRIA:</b> {training.category || "N/A"}
             <br></br>
-            <b>POTVRDENÉ:</b> {training.confirmedCount ?? 0} /{" "}
-            {training.participantCount ?? 0}
+            {/*
+              One state for the whole booking, not a tally of clubs.
+
+              This used to read "POTVRDENÉ: 2 / 3", from the model where each
+              club confirmed its own attendance. Clubs confirm nothing now:
+              either the resort confirms automatically, or its administrator
+              does it by hand. A fraction over clubs could then only mean
+              something the reader cannot act on — a training booked while
+              automatic confirmation was on and joined after it was turned
+              off reads 1 / 3, which is not a fact about anybody's booking.
+
+              Not confirmed says nothing here: the cell is beige rather than
+              green and the legend above the week spells that out.
+            */}
+            {training.status === "confirmed" && (
+              <>
+                <b>POTVRDENÉ</b>
+                <br></br>
+              </>
+            )}
             {training.coachesTotal > 0 && (
               <>
                 <br></br>

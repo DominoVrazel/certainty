@@ -57,9 +57,13 @@ test("the resort confirms a booking, and the club is only told", async ({
     await club.locator("#racers").fill("3");
     await club.locator(".RegButton").last().click();
 
-    await expect(club.getByText(/POTVRDENÉ:\s*0\s*\/\s*1/).first()).toBeVisible(
-      { timeout: 20_000 }
-    );
+    // The booking is there and is not confirmed. "Not confirmed" is the
+    // absence of the word, not a count of clubs: the cell says POTVRDENÉ once
+    // the whole booking is confirmed and nothing before that.
+    await expect(club.getByText(/DISCIPLÍNA/).first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(club.getByText(/POTVRDENÉ/)).toHaveCount(0);
     // Nothing for the club to click: it has already said it is coming.
     await expect(
       club.getByRole("button", { name: /POTVRDIŤ/ })
@@ -71,9 +75,9 @@ test("the resort confirms a booking, and the club is only told", async ({
       .first()
       .click();
 
-    await expect(admin.getByText(/POTVRDENÉ:\s*1\s*\/\s*1/).first()).toBeVisible(
-      { timeout: 20_000 }
-    );
+    await expect(admin.getByText(/POTVRDENÉ/).first()).toBeVisible({
+      timeout: 20_000,
+    });
     // Confirmed once, and there is nothing left to confirm.
     await expect(
       admin.getByRole("button", { name: /POTVRDIŤ REZERVÁCIU/ })

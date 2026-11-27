@@ -116,7 +116,7 @@ const ReservationDetail: React.FC<ReservationDetailProps> = ({
             <b>
               {training.status === "confirmed"
                 ? "potvrdená"
-                : `potvrdili ${training.confirmedCount} z ${training.participantCount}`}
+                : "čaká na potvrdenie strediskom"}
             </b>
           </p>
 
