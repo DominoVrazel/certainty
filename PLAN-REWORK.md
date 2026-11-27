@@ -1,14 +1,16 @@
 # Plán: prestavba dátového modelu + výkon
 
-## Stav (aktualizované 5. 11. 2026)
+## Stav (aktualizované 27. 11. 2026)
 
 | krok | stav |
 |---|---|
 | 1 — zachytenie osirelých záznamov v snapshote | ✅ hotové |
 | 2 — migračný skript, overený a idempotentný | ✅ hotové |
 | 3 — prestavba frontendu (extrakcia + dátová vrstva) | ✅ hotové |
-| 4 — nasadenie indexov do produkcie | ✅ hotové, všetkých päť `READY` |
+| 4 — nasadenie indexov do produkcie | ✅ päť `READY`; **šiesty pribudol 27. 11. a nasadený nie je** |
 | 4b — nové funkcionality | ✅ hotové |
+| 4c — role, správa stredísk/zjazdoviek/sezón, mobil | ✅ hotové 27. 11. |
+| 4d — generálka migrácie nad čerstvým snapshotom | ✅ hotové 27. 11. |
 | 5 — záloha tesne pred migráciou | ⬜ |
 | 6 — read-only build s bannerom | ⬜ |
 | 7 — migrácia produkcie | ⬜ |
@@ -17,11 +19,35 @@
 | 10 — odležanie | ⬜ |
 | 11 — odstránenie starých kolekcií | ⬜ |
 
-Vetva `rework` je pushnutá (`ce43c50`). Do produkcie zatiaľ išli **len indexy**
-— sú aditívne a stará appka ich nepoužíva.
+Do produkcie zatiaľ išli **len indexy** — sú aditívne a stará appka ich
+nepoužíva. Appka samotná je stále tá pôvodná: overené 27. 11. tak, že živý
+bundle je jeden 800 kB súbor bez `participantUids`, čiže beží na starom modeli
+a pod starými pravidlami `allow read, write: if true`.
 
-Testovacie siete: 56 testov pravidiel, 28 E2E, test súbežnosti, overenie
-migrácie a overenie osirelých záznamov.
+Testovacie siete: 131 testov pravidiel, 66 jednotkových, 50 E2E, test
+súbežnosti, overenie migrácie a overenie osirelých záznamov.
+
+### Generálka migrácie (27. 11. 2026)
+
+Čerstvý `db:pull` (produkcia má odvtedy, čo bol snapshot z 5. 10., o štyri
+rezervácie viac) → `db:seed` → migrácia nad emulátorom:
+
+- suchý beh a ostrý beh dali tie isté čísla: **709 tréningov, 418 uzávierok,
+  66 osirelých dokumentov so 101 záznamami**
+- `verify-migration`: 709 vs 709, **1312 účastníckych záznamov** prenesených,
+  `racersTotal` aj `participantUids` bez odchýlky, `startAt` sa vracia na
+  správny lokálny čas, tri skryté dvojité rezervácie prežili
+- **idempotencia**: druhý beh dal identický fingerprint a stále 709 tréningov
+- `drop-legacy --dry-run` (krok 11) nad nedotknutými dátami: všetko sedí,
+  zmazalo by 1731 dokumentov
+- celá E2E sada (50) prešla nad migrovanými produkčnými dátami
+
+Dve veci, ktoré generálka ukázala a treba ich mať na pamäti pri ostrom behu:
+kontrolu z kroku 11 treba spustiť **skôr, než sa do dát pustí E2E sada** —
+tá maže budúce tréningy, takže potom hlási nespárované rezervácie, ktoré
+v skutočnosti migrované boli. A emulátor po dlhom behu spomalí tak, že zápis
+padne na `DEADLINE_EXCEEDED`; po reštarte tá istá migrácia prejde. Produkčný
+Firestore sa takto nespráva, ale lokálne to vyzerá ako chyba migrácie.
 
 ### Funkcionality
 
@@ -30,13 +56,19 @@ migrácie a overenie osirelých záznamov.
 | 1 | odchod z tréningu bez zrušenia pre ostatných | `d16468f` |
 | 2 | editovanie rezervácie (počty, disciplína) | `d16468f` |
 | 3 | počet trénerov vedľa závodníkov | `6be3eb3` |
-| 4 | check-in klubu pri príchode | `6be3eb3` |
+| 4 | ~~check-in klubu pri príchode~~ — **zrušené 27. 11.** (`f58de31`): kŕmilo jeden stĺpec jedného reportu v dvojhodinovom okne a bol to jediný zápis, ktorý prežil začiatok tréningu | — |
 | 5 | mesačný report (kluby, závodníci) | `b7f672c` |
-| 6 | klub potvrdzuje sám, bez admina | `6be3eb3` |
+| 6 | potvrdzovanie: automatické (default), inak ho **ručne robí admin strediska** pred tréningom; ručne potvrdená rezervácia je pre klub zamknutá a dá sa odpotvrdiť. Kluby nepotvrdzujú nič | `6be3eb3`, `ce43c50` |
 | 7 | admin zakladá a presúva tréningy za klub | `b679276` |
 | 8 | blokovanie jednotlivých blokov na trať | `6be3eb3` |
 | 9 | zdieľaná poznámka pre trénerov | `6be3eb3` |
 | 10 | automatické potvrdzovanie rezervácií (nastavenie strediska, default zapnuté) | `ce43c50` |
+| 11 | lehoty strediska: dokedy sa dá rezervovať a dokedy meniť (celý deň / počet minút, pridávanie má lehotu rezervovania) | `ad156ea` |
+| 12 | správa zjazdoviek a sezónnych kalendárov: zoznam, detail, úprava, mazanie — s poistkou, že sa nedá zmazať ani skrátiť to, na čom sú rezervácie | `7b088d6` |
+| 13 | dve roly administrátora: správca systému (zakladá strediská, prideľuje roly) a administrátor strediska (vidí len svoje, nevyberá si stredisko) | `78192c0` |
+| 14 | mazanie strediska, na ktorom sa ešte nerezervovalo — aj s jeho zjazdovkami a kalendármi | `7c61318` |
+| 15 | `/AdminPage` má konečne guard; predtým ju dostal ktokoľvek, kto napísal tú adresu | `68c7025` |
+| 16 | klubské obrazovky použiteľné na telefóne (kalendár deň po dni, modály cez celú šírku) | `76ac568` |
 
 ## Kde pokračovať
 
@@ -44,6 +76,20 @@ Lokálna časť je hotová: model, výkon aj všetky funkcionality beží proti
 migrovanému emulátoru a je pokrytá testami. **Ďalej už nasleduje len nasadenie,
 teda kroky 5–11 v sekcii *Poradie nasadenia*** — a ten prvý z nich sa dotýka
 produkcie, takže ich začíname až na výslovný pokyn.
+
+Jedna vec navyše oproti pôvodnému plánu: **pribudol šiesty index**
+(`trainings`: `courseId + date`) pre poistku, ktorá nedovolí skrátiť alebo
+zmazať sezónu s rezerváciami. Emulátor indexy nepotrebuje, takže lokálne nič
+nenaznačí, že chýba — v produkcii by tá poistka nič neodmietla, ale spadla by.
+Nasadiť ho treba `npm run deploy:indexes` a počkať, kým sa postaví; patrí to
+pred krok 6, nie až k nemu.
+
+A **v produkcii zatiaľ nie je nikto správcom systému.** Role sú dve polia na
+dokumente používateľa a snapshot nemá ani jedno, takže po nasadení by každý
+dnešný admin bol „administrátor bez strediska" (vidí všetko, ako doteraz) a
+nikto by nevedel založiť stredisko ani prideliť rolu — pravidlá to dovolia len
+správcovi systému. Jeden zápis z konzoly to rieši: `users/<uid>` →
+`isSuperAdmin: true`.
 
 Oboje, čo malo predchádzať kroku 5, je hotové: vetva je pushnutá a všetkých päť
 indexov je `READY`. Overené aj to, čo si plán žiadal overiť pred krokom 7 —
@@ -211,8 +257,8 @@ parsovacie funkcie, len iné hranice dotazu a bez mutácií.
 
 ## Poradie nasadenia
 
-Dáta rozhodli o stratégii: **705 zo 706 tréningov a všetkých 418 uzávierok je
-v minulosti.** Živá editovateľná množina je prakticky prázdna. Dual-write by
+Dáta rozhodli o stratégii: **705 zo 709 tréningov a všetkých 418 uzávierok je
+v minulosti** (k 27. 11. 2026; štyri budúce pribudli po 5. októbri). Živá editovateľná množina je prakticky prázdna. Dual-write by
 zdvojnásobil plochu presne tej duplicitnej netransakčnej logiky, ktorú ideme mazať —
 neopodstatnené. Stačí krátke okno údržby.
 
@@ -222,13 +268,19 @@ neopodstatnené. Stačí krátke okno údržby.
 | 2 | migrácia otestovaná na emulátore, spustená dvakrát, parity skript zelený | lokálne |
 | 3 | frontend prerobený proti migrovanému emulátoru | lokálne |
 | 4 | `deploy --only firestore:indexes` — **s predstihom dní**, indexy sa stavajú asynchrónne | aditívne |
+| 4c | `npm run deploy:indexes` ešte raz — pribudol šiesty index (`trainings: courseId + date`) | aditívne |
 | 5 | `npm run db:pull` tesne pred oknom — **toto je záloha** | — |
 | 6 | nasadiť read-only build s bannerom „Prebieha údržba systému" | `hosting:rollback` |
 | 7 | `migrate-trainings.mjs --target=prod --confirm` — píše len nové kolekcie | zmazať 3 nové kolekcie |
-| 8 | overiť: 706 tréningov (3 s `__dup`), 418 uzávierok, 66 osirelých | — |
+| 8 | overiť: 709 tréningov (3 s `__dup`), 418 uzávierok, 66 osirelých | — |
 | 9 | nasadiť nový frontend + sprísnené `firestore.rules` naraz | rollback + staré pravidlá |
 | 10 | nechať odležať cez otvárací víkend so starými kolekciami | — |
 | 11 | čerstvý `db:pull`, potom `drop-legacy-collections.mjs` | pull je záloha |
+
+Krok 8 aj kontrola v kroku 11 sa robia nad **nedotknutými** dátami. V generálke
+stačilo, aby medzi migráciou a kontrolou prebehla E2E sada (maže budúce
+tréningy), a kontrola ohlásila štyri nespárované rezervácie, ktoré v skutočnosti
+migrované boli.
 
 Okno údržby pod 30 minút. Krok 7 je čisto aditívny → rollback celého presunu je
 „zmazať tri nové kolekcie a vrátiť predošlý build".
@@ -237,8 +289,10 @@ Okno údržby pod 30 minút. Krok 7 je čisto aditívny → rollback celého pre
 zostáva; `ReservationConfirm.tsx` skúsi `trainings/{id}` a potom
 `where("legacyId","==",id)`. Bez redeploy funkcií.
 
-**Overiť pred krokom 7:** či je projekt na Blaze (inak `gcloud firestore export`
-nefunguje a `db:pull` je jediná záloha), a či sa dá zapnúť Point-in-Time Recovery.
+**Overené pred krokom 7:** projekt je na Blaze, Point-in-Time Recovery je
+zapnuté (7-dňové okno) a databáza má `DELETE_PROTECTION_ENABLED`. Zálohou teda
+nie je len `db:pull` — ale PITR kryje sedem dní, takže pre krok 11, ktorý
+prichádza dni po migrácii, je čerstvý pull stále to jediné, z čoho sa vracia.
 
 ---
 
@@ -246,9 +300,11 @@ nefunguje a `db:pull` je jediná záloha), a či sa dá zapnúť Point-in-Time R
 
 Meniť: `src/components/ResortPage.tsx` (1547 r., cieľ ~250),
 `EditReservationModal.tsx` (logika 76-192 → služba), `AdminPage.tsx` (číta celú
-kolekciu + N+1; doplniť guard na `/AdminPage`, ktorý dnes chýba),
+kolekciu + N+1; guard na `/AdminPage` ✅ doplnený 27. 11.),
 `ReservationConfirm.tsx`, `CloseTrackModal.tsx`, `App.tsx`, `FirebaseService.ts`
-(`isAdmin` mimo `localStorage`), `firestore.rules`.
+(`isAdmin` mimo `localStorage` ✅ 27. 11. — rola sa číta z dokumentu
+používateľa cez `useAdminIdentity`, localStorage je už len nápoveda pre prvé
+vykreslenie), `firestore.rules`.
 
 Nové: `src/services/trainings.ts`, `src/hooks/useTrainingWeek.ts`,
 `src/hooks/useCourseSeasons.ts`, `src/types/training.ts`,
@@ -263,8 +319,8 @@ odbisektovať v 1500-riadkovom súbore bez testov.
 
 ## Overenie
 
-- `scripts/verify-migration.mjs`: parita 706 tréningov, **1310** účastníckych záznamov
-  (706 vlastníkov + 604 pripojených) + 101 osirelých, `racersTotal` sedí, 3 duplicity
+- `scripts/verify-migration.mjs`: parita 709 tréningov, **1312** účastníckych záznamov
+  (709 vlastníkov + 603 pripojených) + 101 osirelých, `racersTotal` sedí, 3 duplicity
   prežili ako `__dup2`, idempotencia cez hash dokumentov pri dvoch behoch.
 - `scripts/test-concurrency.mjs`: 50× dve súbežné `createTraining` na ten istý slot →
   presne jedna uspeje. Priamo reprodukuje tri reálne produkčné kolízie.
