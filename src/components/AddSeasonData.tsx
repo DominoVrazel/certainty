@@ -43,9 +43,22 @@ interface ExistingSeason {
 /** The document id a season name maps to. Historic scheme, kept as it is. */
 const seasonDocId = (name: string) => name.replace(/[^a-zA-Z0-9]/g, "_");
 
-const AddSeasonData: React.FC = () => {
+interface AddSeasonDataProps {
+  /**
+   * The resort this form is for, when there is nothing to choose — a resort
+   * administrator administers exactly one. `null` leaves the dropdown in,
+   * which is the superadministrator's case. See src/services/roles.ts.
+   */
+  lockedResort?: { id: string; name: string } | null;
+}
+
+const AddSeasonData: React.FC<AddSeasonDataProps> = ({
+  lockedResort = null,
+}) => {
   const [resorts, setResorts] = useState<Resort[]>([]);
-  const [selectedResort, setSelectedResort] = useState<string>("");
+  const [chosenResort, setChosenResort] = useState<string>("");
+  const selectedResort = lockedResort ? lockedResort.id : chosenResort;
+  const setSelectedResort = setChosenResort;
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<string>("");
   const [seasonName, setSeasonName] = useState("");
@@ -66,7 +79,10 @@ const AddSeasonData: React.FC = () => {
   const [savingRange, setSavingRange] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
+  // Skipped when the resort is fixed: the list only fills a dropdown that is
+  // not shown.
   useEffect(() => {
+    if (lockedResort) return;
     const fetchResorts = async () => {
       try {
         const resortCollectionRef = collection(db, "resorts");
@@ -82,7 +98,7 @@ const AddSeasonData: React.FC = () => {
       }
     };
     fetchResorts();
-  }, []);
+  }, [lockedResort?.id]);
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -319,23 +335,29 @@ const AddSeasonData: React.FC = () => {
   return (
     <div className="add-season-form">
       <h2 className="form-heading">Pridať sezónny kalendár</h2>
-      <div className="form-group">
-        <label className="form-label">
-          Vybrať stredisko:
-          <select
-            value={selectedResort}
-            onChange={(e) => setSelectedResort(e.target.value)}
-            disabled={loading}
-          >
-            <option value="">-- Vybrať stredisko --</option>
-            {resorts.map((resort) => (
-              <option key={resort.id} value={resort.id}>
-                {resort.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {lockedResort ? (
+        <p className="form-hint" data-testid="season-resort-fixed">
+          Stredisko: <b>{lockedResort.name}</b>
+        </p>
+      ) : (
+        <div className="form-group">
+          <label className="form-label">
+            Vybrať stredisko:
+            <select
+              value={selectedResort}
+              onChange={(e) => setSelectedResort(e.target.value)}
+              disabled={loading}
+            >
+              <option value="">-- Vybrať stredisko --</option>
+              {resorts.map((resort) => (
+                <option key={resort.id} value={resort.id}>
+                  {resort.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
       {selectedResort && (
         <div className="form-group">

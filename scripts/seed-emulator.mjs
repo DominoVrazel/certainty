@@ -29,6 +29,17 @@ if (
 // replayed against the emulator, so there is nothing to preserve.
 const DEV_PASSWORD = process.env.DEV_PASSWORD || "Heslo123";
 
+/**
+ * The account that gets the superadministrator role locally.
+ *
+ * Production has no roles on it: the snapshot this script replays predates
+ * them, so every admin account in it arrives as an administrator of nothing
+ * in particular. `seedRoles` below puts them right, which is what makes the
+ * local admin screen behave like the real one is meant to.
+ */
+const SUPERADMIN_EMAIL =
+  process.env.SEED_SUPERADMIN || "dominikvrazel.sk@gmail.com";
+
 for (const v of ["FIRESTORE_EMULATOR_HOST", "FIREBASE_AUTH_EMULATOR_HOST"]) {
   if (!process.env[v]) {
     console.error(
@@ -226,8 +237,54 @@ async function seedStorage() {
   console.log(`  → ${manifest.length} files uploaded`);
 }
 
+/**
+ * Gives the two kinds of administrator their roles.
+ *
+ * Nothing in the production snapshot says who runs which resort — there was
+ * one kind of admin and one resort, so the question never came up. Locally it
+ * has to be answered, or the whole screen behaves as the legacy unassigned
+ * case and the scoping is never exercised.
+ *
+ * One superadministrator, by e-mail. Every other admin is given the only
+ * resort there is; with more than one in the snapshot the assignment is a
+ * judgement call, so it is left to the superadministrator on the admin screen
+ * rather than guessed here.
+ *
+ * See src/services/roles.ts.
+ */
+async function seedRoles() {
+  console.log("\n▸ Roles");
+
+  const resorts = await db.collection("resorts").get();
+  const onlyResort = resorts.size === 1 ? resorts.docs[0].id : null;
+
+  const admins = await db
+    .collection("users")
+    .where("isAdmin", "==", true)
+    .get();
+
+  for (const u of admins.docs) {
+    const email = u.data().email;
+    if (email === SUPERADMIN_EMAIL) {
+      await u.ref.update({
+        isSuperAdmin: true,
+        resortId: admin.firestore.FieldValue.delete(),
+      });
+      console.log(`  ${email}: správca systému`);
+      continue;
+    }
+    if (onlyResort) {
+      await u.ref.update({ isSuperAdmin: false, resortId: onlyResort });
+      console.log(`  ${email}: administrátor — ${onlyResort}`);
+    } else {
+      console.log(`  ${email}: bez strediska (prideli správca systému)`);
+    }
+  }
+}
+
 await seedFirestore();
 await seedAuthUsers();
+await seedRoles();
 await seedStorage();
 await exportState();
 

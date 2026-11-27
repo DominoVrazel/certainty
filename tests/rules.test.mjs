@@ -299,15 +299,22 @@ describe("public catalogue", () => {
     );
   });
 
-  test("admin can manage resorts, courses and seasons", async () => {
+  test("admin can manage courses and seasons", async () => {
     await seed();
-    await assertSucceeds(
-      setDoc(doc(adminUser, "resorts", "New"), { name: "New" })
-    );
     await assertSucceeds(
       setDoc(doc(adminUser, "resorts", "Bachledka", "courses", "C2"), {
         name: "Course 2",
       })
+    );
+  });
+
+  test("but creating a resort is the superadministrator's", async () => {
+    // This admin has no `resortId`, so they keep the reach every admin had
+    // before roles existed — over every resort there is. Creating one is
+    // still not theirs. tests/rules-roles.test.mjs has the rest.
+    await seed();
+    await assertFails(
+      setDoc(doc(adminUser, "resorts", "New"), { name: "New" })
     );
   });
 });

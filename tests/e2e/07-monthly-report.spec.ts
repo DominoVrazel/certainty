@@ -30,8 +30,11 @@ test("the admin report counts clubs and racers for a month of history", async ({
     .toBeVisible({ timeout: 30_000 });
 
   // February 2026 is the busiest month in the migrated data.
-  await page.getByLabel("Mesiac").selectOption("1");
-  await page.getByLabel("Rok").selectOption("2026");
+  // Exact, because the club list below the report now carries one select per
+  // account labelled with its e-mail address — and "ruzomberok@..." contains
+  // "rok", which a substring match happily picked up instead.
+  await page.getByLabel("Mesiac", { exact: true }).selectOption("1");
+  await page.getByLabel("Rok", { exact: true }).selectOption("2026");
 
   const summary = page.getByTestId("report-summary");
   await expect(summary).toBeVisible({ timeout: 30_000 });
@@ -64,7 +67,7 @@ test("the admin report counts clubs and racers for a month of history", async ({
   expect(await rows.count()).toBeGreaterThan(5);
 
   // A month with no trainings reports nothing rather than failing.
-  await page.getByLabel("Rok").selectOption("2022");
+  await page.getByLabel("Rok", { exact: true }).selectOption("2022");
   await expect(
     page.getByText(/neprebehol žiadny tréning/)
   ).toBeVisible({ timeout: 20_000 });

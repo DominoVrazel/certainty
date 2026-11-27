@@ -23,6 +23,14 @@ import {
   readWithRetry,
 } from "../services/resilience";
 import MonthlyReport from "./admin/MonthlyReport";
+import { useAdminIdentity } from "../hooks/useAdminIdentity";
+import {
+  administeredResorts,
+  fixedResort,
+  mayAssignRoles,
+  mayCreateResorts,
+  needsResortAssignment,
+} from "../services/roles";
 import { autoConfirmFrom, setAutoConfirm, setCutoffs } from "../services/resorts";
 import {
   cutoffsFrom,
@@ -62,6 +70,10 @@ interface User {
   sportClub: string;
   ZSL_code: string;
   isAdmin: boolean;
+  /** Administers every resort, and may create them. */
+  isSuperAdmin?: boolean;
+  /** The one resort a resort administrator administers. */
+  resortId?: string | null;
   ownRacers: number; // Required field
 }
 
@@ -86,6 +98,17 @@ interface Reservation {
 }
 
 function AdminPage() {
+  /**
+   * Which resorts this screen is about.
+   *
+   * A resort administrator administers one, so every dropdown asking them to
+   * pick a resort is a question with a single answer — and one they can answer
+   * wrong, on somebody else's resort. The ones below disappear for them, and
+   * `resorts` is filtered to what they may touch so nothing further down can
+   * reach past it. See src/services/roles.ts; the enforcement is in
+   * firestore.rules, this is what is worth showing.
+   */
+  const { who } = useAdminIdentity();
   const [firstName, setFirstName] = useState<string | null>(null);
   const [secondName, setSecondName] = useState<string | null>(null);
   const [resorts, setResorts] = useState<Resort[]>([]);
@@ -102,6 +125,8 @@ function AdminPage() {
   const [cutoffs, setCutoffsState] = useState<ResortCutoffs>(DEFAULT_CUTOFFS);
   const [savingCutoffs, setSavingCutoffs] = useState(false);
   const [users, setUsers] = useState<User[]>([]); // State to hold users
+  /** The user whose role is being written, so one row at a time goes quiet. */
+  const [savingRole, setSavingRole] = useState<string | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const lang = "sk";
   const [verifyLoadingState, setVerifyLoadingState] = useState(
@@ -119,6 +144,42 @@ function AdminPage() {
 
   /** Set when the resort list could not be loaded, so the screen can say so. */
   const [resortsError, setResortsError] = useState<string | null>(null);
+
+  /** Of everything loaded, what this administrator is allowed to work on. */
+  const visibleResorts = administeredResorts(who, resorts);
+
+  /**
+   * The resort there is no point asking about: a resort administrator's own.
+   * `null` for a superadministrator, who really does have a choice.
+   */
+  const onlyResort = fixedResort(who, resorts);
+
+  const visibleKey = visibleResorts.map((r) => r.id).join("|");
+
+  /**
+   * Keeps the selection inside what the role allows.
+   *
+   * Two jobs. For a resort administrator it pins the selection to their own
+   * resort, which is what lets the settings block, the promo codes, the logo
+   * upload and the statistics tab work with no dropdown at all. For everybody
+   * it drops a selection that is no longer theirs — the role arrives one
+   * round trip after the resort list, so for a moment the old behaviour
+   * (first resort in the system) is what got selected.
+   */
+  useEffect(() => {
+    if (onlyResort) {
+      setSelectedResort((current) =>
+        current === onlyResort.id ? current : onlyResort.id
+      );
+      return;
+    }
+    setSelectedResort((current) =>
+      current && visibleResorts.some((r) => r.id === current)
+        ? current
+        : visibleResorts[0]?.id ?? null
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlyResort?.id, visibleKey]);
 
   /**
    * Loads the resorts every dropdown on this screen is built from.
@@ -313,6 +374,48 @@ function AdminPage() {
     }
   };
 
+  /** Which role a row in the user list currently holds, as the select sees it. */
+  const roleValue = (u: User) =>
+    u.isSuperAdmin ? "super" : u.isAdmin ? `admin:${u.resortId ?? ""}` : "club";
+
+  /**
+   * Gives somebody a role, or takes it away.
+   *
+   * The superadministrator's own job: an administrator cannot promote
+   * themselves or anybody else (firestore.rules refuses a write that changes
+   * `isAdmin`, `isSuperAdmin` or `resortId` unless it comes from a
+   * superadministrator), so without this control a new resort would have a
+   * calendar and nobody able to run it.
+   *
+   * All three fields are written every time, including the ones being
+   * cleared. Leaving a stale `resortId` on a demoted account would otherwise
+   * sit in the database waiting to mean something again.
+   */
+  const changeUserRole = async (userId: string, value: string) => {
+    const next = value.startsWith("admin:")
+      ? {
+          isAdmin: true,
+          isSuperAdmin: false,
+          resortId: value.slice("admin:".length) || null,
+        }
+      : value === "super"
+      ? { isAdmin: true, isSuperAdmin: true, resortId: null }
+      : { isAdmin: false, isSuperAdmin: false, resortId: null };
+
+    setSavingRole(userId);
+    try {
+      await updateDoc(doc(db, "users", userId), next);
+      setUsers((current) =>
+        current.map((u) => (u.id === userId ? { ...u, ...next } : u))
+      );
+    } catch (error) {
+      console.error("Rolu sa nepodarilo uložiť: ", error);
+      alert(explainFirebaseError(error));
+    } finally {
+      setSavingRole(null);
+    }
+  };
+
   const fetchUsers = async () => {
     try {
       const querySnapshot = await getDocs(collection(db, "users"));
@@ -328,6 +431,8 @@ function AdminPage() {
           sportClub: data.sportClub,
           ZSL_code: data.ZSL_code,
           isAdmin: data.isAdmin,
+          isSuperAdmin: data.isSuperAdmin === true,
+          resortId: typeof data.resortId === "string" ? data.resortId : null,
           ownRacers: data.ownRacers,
         });
       });
@@ -541,7 +646,13 @@ function AdminPage() {
     <>
       <div className="AppBody">
         <div className="AppBody-header">
-          <p>VITAJ, ADMINISTRÁTOR</p>{" "}
+          <p>
+            {who.isSuperAdmin
+              ? "VITAJ, SPRÁVCA SYSTÉMU"
+              : onlyResort
+              ? `VITAJ, ADMINISTRÁTOR — ${onlyResort.name.toUpperCase()}`
+              : "VITAJ, ADMINISTRÁTOR"}
+          </p>{" "}
           <p className="info-text">
             Personalizuj si kalendár svojho strediska, nahraj logo svojho
             strediska či vytvor promokódy. Taktiež môžeš pozrieť kalendár so
@@ -554,6 +665,23 @@ function AdminPage() {
           If the list could not be loaded, say so and offer the retry, rather
           than leaving the screen looking finished.
         */}
+        {/*
+          An administrator nobody has given a resort to. They keep the reach
+          every admin had before roles existed — every resort — because the
+          alternative, on the day this shipped, was locking the resort out of
+          its own calendar. Said out loud rather than left as a quiet
+          permission: it is the superadministrator who closes it.
+        */}
+        {needsResortAssignment(who) && (
+          <div className="load-error" role="status" data-testid="no-resort-role">
+            <span>
+              Vidíte všetky strediská, pretože váš účet nemá pridelené žiadne.
+              Správca systému vám ho vie prideliť v záloźke „Štatistiky
+              strediska“.
+            </span>
+          </div>
+        )}
+
         {resortsError && (
           <div className="load-error" role="alert" data-testid="resorts-error">
             <span>{resortsError}</span>
@@ -585,14 +713,21 @@ function AdminPage() {
           <>
             <div className="creationTab">
               <div className="resortSetupContainer">
-                <div className="addResortData">
-                  <AddResortData onUpdate={handleUpdate} />
-                </div>
+                {/*
+                  Bringing a new resort into the system is the
+                  superadministrator's alone. A resort administrator would see
+                  a form whose every write firestore.rules refuses.
+                */}
+                {mayCreateResorts(who) && (
+                  <div className="addResortData">
+                    <AddResortData onUpdate={handleUpdate} />
+                  </div>
+                )}
                 <div className="AddCourseData">
-                  <AddCourseData onUpdate={handleUpdate} />
+                  <AddCourseData onUpdate={handleUpdate} lockedResort={onlyResort} />
                 </div>
                 <div className="AddSeasonData">
-                  <AddSeasonData />
+                  <AddSeasonData lockedResort={onlyResort} />
                 </div>
               </div>
 
@@ -600,26 +735,32 @@ function AdminPage() {
                 <h2 className="form-heading">
                   Nastavenia strediska
                 </h2>
-                <div className="form-group">
-                  <label className="form-label-content">
-                    Vyberte si stredisko:
-                    <select
-                      id="settings-resort"
-                      value={selectedResort || ""}
-                      onChange={(e) => {
-                        setSelectedResort(e.target.value);
-                        setPromoCodes([]); // Reset promo codes when resort changes
-                      }}
-                    >
-                      <option value="">Vyberte stredisko</option>
-                      {resorts.map((resort) => (
-                        <option key={resort.id} value={resort.id}>
-                          {resort.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+                {onlyResort ? (
+                  <p className="form-hint" data-testid="settings-resort-fixed">
+                    Stredisko: <b>{onlyResort.name}</b>
+                  </p>
+                ) : (
+                  <div className="form-group">
+                    <label className="form-label-content">
+                      Vyberte si stredisko:
+                      <select
+                        id="settings-resort"
+                        value={selectedResort || ""}
+                        onChange={(e) => {
+                          setSelectedResort(e.target.value);
+                          setPromoCodes([]); // Reset promo codes when resort changes
+                        }}
+                      >
+                        <option value="">Vyberte stredisko</option>
+                        {visibleResorts.map((resort) => (
+                          <option key={resort.id} value={resort.id}>
+                            {resort.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
 
                 <div className="form-group">
                   <label className="form-label-content" htmlFor="auto-confirm">
@@ -762,15 +903,60 @@ function AdminPage() {
             <div className="statisticsTab">
               <MonthlyReport resortId={selectedResort ?? undefined} />
               <div className="siteUsers">
-                <h4>Všetci požívatelia</h4>
+                <h4>Všetci používatelia</h4>
                 {users.length > 0 ? (
                   <div className="users-list">
-                    <ul>
+                    <ul data-testid="users-list">
                       {users.map((user) => (
                         <li key={user.id}>
-                          {user.firstName} {user.secondName} ({user.email}) (
-                          {user.tel_number}) ({user.sportClub}) (
-                          {user.ZSL_code ? user.ZSL_code : "nezadaný ZSL kód"})
+                          <span className="user-text">
+                            {user.firstName} {user.secondName} ({user.email}) (
+                            {user.tel_number}) ({user.sportClub}) (
+                            {user.ZSL_code ? user.ZSL_code : "nezadaný ZSL kód"})
+                          </span>
+                          {/*
+                            Roles are the superadministrator's to hand out.
+                            Everybody else sees what the account is, because
+                            knowing who runs which resort is useful and
+                            changing it is not theirs.
+                          */}
+                          {mayAssignRoles(who) ? (
+                            <select
+                              className="user-role-select"
+                              aria-label={`Rola pre ${user.email}`}
+                              value={roleValue(user)}
+                              disabled={savingRole === user.id}
+                              onChange={(e) =>
+                                changeUserRole(user.id, e.target.value)
+                              }
+                            >
+                              <option value="club">klub</option>
+                              {resorts.map((resort) => (
+                                <option
+                                  key={resort.id}
+                                  value={`admin:${resort.id}`}
+                                >
+                                  administrátor — {resort.name}
+                                </option>
+                              ))}
+                              {user.isAdmin && !user.resortId && !user.isSuperAdmin && (
+                                <option value="admin:">
+                                  administrátor — bez strediska
+                                </option>
+                              )}
+                              <option value="super">správca systému</option>
+                            </select>
+                          ) : (
+                            user.isAdmin && (
+                              <span className="user-role">
+                                {user.isSuperAdmin
+                                  ? "správca systému"
+                                  : `administrátor${
+                                      user.resortId ? ` — ${user.resortId}` : ""
+                                    }`}
+                              </span>
+                            )
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -785,34 +971,45 @@ function AdminPage() {
                 <div className="block">
                   <div className="dokument-managment">
                     <h4>Výber kalendára</h4>
-                    <label className="form-label">Vyberte si stredisko:</label>
-                    <div style={{ display: "flex", alignItems: "center" }}>
-                      <select
-                        className="reservations-form-select"
-                        value={selectedResort || ""}
-                        onChange={(e) => {
-                          setSelectedResort(e.target.value);
-                          setSelectedCourse(null);
-                          setSelectedSeason(null);
-                        }}
-                      >
-                        <option value="">Vyberte stredisko</option>
-                        {resorts.map((resort) => (
-                          <option key={resort.id} value={resort.id}>
-                            {resort.name}
-                          </option>
-                        ))}
-                      </select>
-                      {selectedResort && (
-                        <button
-                          className="cancel-button"
-                          onClick={() => handleDeleteResort(selectedResort)}
-                          style={{ marginLeft: "10px" }}
+                    {onlyResort ? (
+                      <p className="form-hint">
+                        Stredisko: <b>{onlyResort.name}</b>
+                      </p>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center" }}>
+                        <label className="form-label">Vyberte si stredisko:</label>
+                        <select
+                          className="reservations-form-select"
+                          value={selectedResort || ""}
+                          onChange={(e) => {
+                            setSelectedResort(e.target.value);
+                            setSelectedCourse(null);
+                            setSelectedSeason(null);
+                          }}
                         >
-                          Zrušiť
-                        </button>
-                      )}
-                    </div>
+                          <option value="">Vyberte stredisko</option>
+                          {visibleResorts.map((resort) => (
+                            <option key={resort.id} value={resort.id}>
+                              {resort.name}
+                            </option>
+                          ))}
+                        </select>
+                        {/*
+                          Deleting a resort takes its slopes, calendars and
+                          every booking on them out of reach at once, so it
+                          stays with the superadministrator.
+                        */}
+                        {selectedResort && mayCreateResorts(who) && (
+                          <button
+                            className="cancel-button"
+                            onClick={() => handleDeleteResort(selectedResort)}
+                            style={{ marginLeft: "10px" }}
+                          >
+                            Zrušiť
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {selectedResort && (
                       <div>

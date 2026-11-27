@@ -160,7 +160,9 @@ test.describe("admin", () => {
   test("the admin page loads and lists clubs", async ({ page }) => {
     await page.goto("/AdminPage");
 
-    await expect(page.getByText(/VITAJ, ADMINISTR/i)).toBeVisible({
+    // The greeting names the role: this account is the superadministrator,
+    // a resort's own administrator reads "VITAJ, ADMINISTRÁTOR — <resort>".
+    await expect(page.getByText(/VITAJ, (ADMINISTR|SPRÁVCA)/i)).toBeVisible({
       timeout: 30_000,
     });
 

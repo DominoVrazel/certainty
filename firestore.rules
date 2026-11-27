@@ -11,23 +11,62 @@ service cloud.firestore {
       return request.auth.token.email;
     }
 
-    // One document read per evaluation. Acceptable: admin paths are rare, and
-    // the alternative (a custom claim) needs a backend to set it.
-    function isAdmin() {
+    // One document read per evaluation — repeated gets of the same path are
+    // cached, so every helper below shares it. Acceptable: admin paths are
+    // rare, and the alternative (a custom claim) needs a backend to set it.
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasProfile() {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Administers every resort, and is the only one who can create one or
+    // hand a resort to an administrator.
+    function isSuperAdmin() {
+      return hasProfile() && me().get('isSuperAdmin', false) == true;
+    }
+
+    function isAdmin() {
+      return hasProfile() && (me().isAdmin == true || isSuperAdmin());
+    }
+
+    // Whether this account may change a particular resort, and everything
+    // filed under it.
+    //
+    // Mirrors `mayAdminister` in src/services/roles.ts, third case included:
+    // an administrator with no `resortId` keeps the reach every admin had
+    // before roles existed. Every admin account in the database predates
+    // this, and turning them into administrators of nothing on the day it
+    // shipped would have locked each resort out of its own calendar. The
+    // admin screen says so out loud rather than leaving it a quiet
+    // permission, and the superadministrator closes it by assigning resorts.
+    //
+    // `get` with a default because `resortId` is not on those older
+    // documents, and reading a missing field is an error rather than a miss.
+    function administers(resortId) {
+      return isSuperAdmin()
+        || (isAdmin()
+            && (me().get('resortId', '') == ''
+                || me().get('resortId', '') == resortId));
     }
 
     // The catalogue is what an anonymous visitor sees on the landing page and
     // in the calendar, so it stays world-readable. Only admins change it.
     match /resorts/{resortId} {
       allow read: if true;
-      allow write: if isAdmin();
+
+      // Creating a resort, and removing one, is the superadministrator's.
+      // Deleting one puts its slopes, its calendars and every booking on them
+      // out of reach in a single write.
+      allow create, delete: if isSuperAdmin();
+      allow update: if administers(resortId);
 
       match /courses/{courseId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if administers(resortId);
 
         match /seasons/{seasonId} {
           allow read: if true;
@@ -43,7 +82,7 @@ service cloud.firestore {
           // The calendar now decides what to show from these two dates, so a
           // season missing them, or ending before it starts, is not a cosmetic
           // problem — it is a slope whose calendar silently never appears.
-          allow create, update: if isAdmin()
+          allow create, update: if administers(resortId)
                         && request.resource.data.season is string
                         && request.resource.data.startDate is string
                         && request.resource.data.endDate is string
@@ -52,7 +91,7 @@ service cloud.firestore {
                         && request.resource.data.startDate <= request.resource.data.endDate
                         && request.resource.data.weeks is list;
 
-          allow delete: if isAdmin();
+          allow delete: if administers(resortId);
         }
       }
     }
@@ -67,17 +106,38 @@ service cloud.firestore {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == userId);
       allow list: if isAdmin();
 
+      // The three fields that decide what an account may do. Any write that
+      // leaves all three as they were is not a promotion, whoever sends it.
+      //
+      // `get` with a default on the two new ones: no account in the database
+      // had them before roles existed, and reading a missing field is an
+      // error rather than a miss.
+      function sameRole() {
+        return request.resource.data.isAdmin == resource.data.isAdmin
+          && request.resource.data.get('isSuperAdmin', false)
+             == resource.data.get('isSuperAdmin', false)
+          && request.resource.data.get('resortId', '')
+             == resource.data.get('resortId', '');
+      }
+
       // Registration writes the profile immediately after createUser, so the
       // client is already authenticated as that uid by then.
       allow create: if signedIn()
                     && request.auth.uid == userId
-                    && request.resource.data.isAdmin == false;
+                    && request.resource.data.isAdmin == false
+                    && request.resource.data.get('isSuperAdmin', false) == false
+                    && request.resource.data.get('resortId', '') == '';
 
-      // A club may edit its own profile but may never promote itself.
-      allow update: if isAdmin()
+      // Roles are the superadministrator's to hand out. An administrator can
+      // still fix a club's phone number, but may not make another
+      // administrator — nor promote themselves past their own resort, which
+      // is what `isAdmin()` alone allowed: every admin could grant every
+      // power they did not have.
+      allow update: if isSuperAdmin()
+                    || (isAdmin() && sameRole())
                     || (signedIn()
                         && request.auth.uid == userId
-                        && request.resource.data.isAdmin == resource.data.isAdmin
+                        && sameRole()
                         && request.resource.data.isVerified == resource.data.isVerified);
 
       allow delete: if isAdmin();
@@ -185,7 +245,7 @@ service cloud.firestore {
 
       allow create: if signedIn()
                     && startsInFuture(request.resource.data)
-                    && (isAdmin()
+                    && (administers(request.resource.data.resortId)
                         || (request.auth.uid in request.resource.data.participantUids
                             && bookingWindowOpen(request.resource.data)));
 
@@ -213,7 +273,7 @@ service cloud.firestore {
       allow update: if signedIn()
                     && startsInFuture(resource.data)
                     && startsInFuture(request.resource.data)
-                    && (isAdmin()
+                    && (administers(resource.data.resortId)
                         // Joining is booking by another name, so it keeps the
                         // booking deadline. It had none at all before: a club
                         // could join a session that was already under way.
@@ -248,7 +308,7 @@ service cloud.firestore {
       // starts at 09:00 — so no training can fall in that gap.
       allow delete: if resource != null
                     && (
-                         (isAdmin()
+                         (administers(resource.data.resortId)
                           && resource.data.startAt is timestamp
                           && resource.data.startAt >= request.time.date())
                          || (isParticipant()
@@ -257,10 +317,14 @@ service cloud.firestore {
                        );
     }
 
-    // Rendered on the public calendar; only admins open and close anything.
+    // Rendered on the public calendar; the resort opens and closes its own
+    // trails. `request.resource` is null on a delete and `resource` is null on
+    // a create, so the two are separate rules rather than one `write`.
     match /closures/{closureId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if administers(request.resource.data.resortId);
+      allow delete: if resource != null
+                    && administers(resource.data.get('resortId', ''));
     }
 
     // Participation records whose booking was deleted before the migration.

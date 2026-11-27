@@ -252,6 +252,15 @@ export const loginUser = async (
     localStorage.setItem("userSecondName", userData.secondName);
     localStorage.setItem("userSportClub", userData.sportClub);
     localStorage.setItem("userAdmin", userData.isAdmin);
+    // Which kind of administrator, and of what. Only a hint for the first
+    // paint — `useAdminIdentity` re-reads the document and the rules decide
+    // every write regardless. See src/services/roles.ts.
+    localStorage.setItem("userSuperAdmin", String(userData.isSuperAdmin === true));
+    if (typeof userData.resortId === "string" && userData.resortId) {
+      localStorage.setItem("userResortId", userData.resortId);
+    } else {
+      localStorage.removeItem("userResortId");
+    }
     localStorage.setItem("userVerified", userData.isVerified);
     localStorage.setItem("userZSL_code", userData.ZSL_code);
     localStorage.setItem("userTel_number", userData.tel_number);
@@ -309,6 +318,8 @@ export const logoutUser = async (): Promise<void> => {
     localStorage.removeItem("userSecondName");
     localStorage.removeItem("userSportClub");
     localStorage.removeItem("userAdmin");
+    localStorage.removeItem("userSuperAdmin");
+    localStorage.removeItem("userResortId");
     localStorage.removeItem("userVerified");
     localStorage.removeItem("userZSL_code");
     localStorage.removeItem("userTel_number");

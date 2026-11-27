@@ -30,6 +30,8 @@ import { slotKey, useTrainingWeek } from "../hooks/useTrainingWeek";
 import { currentSeasons, forwardLimit, todayIso } from "../services/seasons";
 import { cutoffsFrom, DEFAULT_CUTOFFS, type ResortCutoffs } from "../services/policy";
 import { readWithRetry } from "../services/resilience";
+import { useAdminIdentity } from "../hooks/useAdminIdentity";
+import { mayAdminister } from "../services/roles";
 import { ReadOnlyError, assertWritable } from "../services/maintenance";
 import {
   cancelTraining,
@@ -123,7 +125,18 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   const handleInfoClick = () => {
     setisShowInfoModalOpen(true);
   };
-  const isAdmin = localStorage.getItem("userAdmin") === "true";
+  /**
+   * Whether the viewer runs *this* resort.
+   *
+   * It used to be the plain `isAdmin` flag, which was the same answer on
+   * every resort page in the system — so the administrator of one resort got
+   * the resort's own controls (close a trail, book for a club, cancel
+   * anybody's training, walk past the end of the season) on a competitor's
+   * calendar. `firestore.rules` now refuses those writes, but the buttons
+   * should not be there to press.
+   */
+  const { who } = useAdminIdentity();
+  const isAdmin = mayAdminister(who, resortId);
   const viewerUid = localStorage.getItem("userId");
 
   const weekStart = selectedCourse

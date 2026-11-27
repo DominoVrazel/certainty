@@ -16,11 +16,25 @@ interface TimeSession {
 
 interface AddCourseDataProps {
   onUpdate: () => Promise<void>;
+  /**
+   * The resort this form is for, when there is nothing to choose.
+   *
+   * A resort administrator administers one resort, so the dropdown below is a
+   * question with a single answer. Given this, the form skips it and says
+   * which resort it is working on instead. `null` leaves the choice in —
+   * that is the superadministrator. See src/services/roles.ts.
+   */
+  lockedResort?: { id: string; name: string } | null;
 }
 
-const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
+const AddCourseData: React.FC<AddCourseDataProps> = ({
+  onUpdate,
+  lockedResort = null,
+}) => {
   const [resorts, setResorts] = useState<Resort[]>([]); // List of resorts fetched from Firestore
-  const [selectedResort, setSelectedResort] = useState<Resort | null>(null); // Resort selected from dropdown
+  const [chosenResort, setChosenResort] = useState<Resort | null>(null); // Resort selected from dropdown
+  const selectedResort = lockedResort ?? chosenResort;
+  const setSelectedResort = setChosenResort;
   const [courseName, setCourseName] = useState<string>(""); // New course name input by user
   const [courseCapacity, setCourseCapacity] = useState<number>(0); // New state for course capacity
   const [individualLineCapacity, setIndividualLineCapacity] =
@@ -33,8 +47,10 @@ const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
   const [listVersion, setListVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch resorts from Firestore on component mount
+  // Fetch resorts from Firestore on component mount. Skipped entirely when the
+  // resort is fixed: the list would only fill a dropdown nobody is shown.
   useEffect(() => {
+    if (lockedResort) return;
     const fetchResorts = async () => {
       try {
         const resortCollectionRef = collection(db, "resorts");
@@ -51,7 +67,7 @@ const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
     };
 
     fetchResorts();
-  }, []);
+  }, [lockedResort?.id]);
 
   const handleSessionChange = (
     index: number,
@@ -137,27 +153,33 @@ const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
   return (
     <div className="add-course-form">
       <h2 className="form-heading">Pridajte informácie o zjazdovke</h2>
-      <div className="form-group">
-        <label className="form-label">
-          Vyberte si stredisko:
-          <select
-            value={selectedResort?.id || ""}
-            onChange={(e) =>
-              setSelectedResort(
-                resorts.find((resort) => resort.id === e.target.value) || null
-              )
-            }
-            disabled={loading}
-          >
-            <option value="">-- Vyberte si stredisko --</option>
-            {resorts.map((resort) => (
-              <option key={resort.id} value={resort.id}>
-                {resort.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {lockedResort ? (
+        <p className="form-hint" data-testid="course-resort-fixed">
+          Stredisko: <b>{lockedResort.name}</b>
+        </p>
+      ) : (
+        <div className="form-group">
+          <label className="form-label">
+            Vyberte si stredisko:
+            <select
+              value={selectedResort?.id || ""}
+              onChange={(e) =>
+                setSelectedResort(
+                  resorts.find((resort) => resort.id === e.target.value) || null
+                )
+              }
+              disabled={loading}
+            >
+              <option value="">-- Vyberte si stredisko --</option>
+              {resorts.map((resort) => (
+                <option key={resort.id} value={resort.id}>
+                  {resort.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
       {/* What the resort already has, before anybody types a new one. Same
           shape as the season calendars, which had the same gap. */}

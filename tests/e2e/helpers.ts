@@ -365,11 +365,35 @@ export async function seasonIds(
  * Written straight through the REST API rather than by driving the admin
  * screen, so a test about booking does not depend on the admin UI as well. The
  * admin UI has its own test.
+ *
+ * Retried on 409, which the emulator returns as "Transaction lock timeout".
+ * Booking is a transaction that reads this very document — that is how the
+ * setting is applied atomically — and a page closed in the middle of one
+ * leaves the emulator holding the lock until it expires. The next test then
+ * cannot write the setting it depends on, through no fault of its own. Waiting
+ * is the whole fix: the lock is released by time.
  */
 export async function setResortAutoConfirm(
   resortId: string,
   enabled: boolean,
 ): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    const refusal = await patchAutoConfirm(resortId, enabled);
+    if (!refusal) return;
+    if (attempt === 8 || !refusal.includes("lock timeout")) {
+      throw new Error(
+        `could not set autoConfirmReservations on ${resortId}: ${refusal}`,
+      );
+    }
+    await new Promise((r) => setTimeout(r, 4000));
+  }
+}
+
+/** The write itself. Returns null on success, or the refusal to report. */
+async function patchAutoConfirm(
+  resortId: string,
+  enabled: boolean,
+): Promise<string | null> {
   const res = await fetch(
     `${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents/resorts/${resortId}` +
       `?updateMask.fieldPaths=autoConfirmReservations`,
@@ -381,11 +405,7 @@ export async function setResortAutoConfirm(
       }),
     },
   );
-  if (!res.ok) {
-    throw new Error(
-      `could not set autoConfirmReservations on ${resortId}: ${res.status} ${await res.text()}`,
-    );
-  }
+  return res.ok ? null : `${res.status} ${await res.text()}`;
 }
 
 export async function getResortAutoConfirm(resortId: string): Promise<boolean> {

@@ -16,6 +16,11 @@ dist-ssr
 .firebase-seed
 # Local emulator state, regenerated from the snapshot.
 .emulator-data
+
+# Scratch directories the emulator writes an export into. On Windows the
+# rename onto .emulator-data fails while the Java process holds the files, so
+# finalize-export.mjs moves them after shutdown and one can sit here meanwhile.
+firebase-export-*
 .firebase
 
 # Editor directories and files
