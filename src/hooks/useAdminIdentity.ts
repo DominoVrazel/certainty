@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { auth, authReady, db } from "../services/FirebaseService";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth, db } from "../services/FirebaseService";
 import { identityFrom, NOBODY, type AdminIdentity } from "../services/roles";
 
 /**
@@ -19,6 +20,10 @@ import { identityFrom, NOBODY, type AdminIdentity } from "../services/roles";
  * who edits those keys gets a screen offering buttons that `firestore.rules`
  * then refuses. The rules are the enforcement; this hook decides what is
  * worth showing.
+ *
+ * It follows the Auth session rather than reading it once, because the admin
+ * screen is gated on what it returns: signing out has to take that screen away
+ * in the same moment, not at the next reload.
  */
 export function useAdminIdentity(): { who: AdminIdentity; loading: boolean } {
   const [who, setWho] = useState<AdminIdentity>(() =>
@@ -33,9 +38,8 @@ export function useAdminIdentity(): { who: AdminIdentity; loading: boolean } {
   useEffect(() => {
     let cancelled = false;
 
-    authReady.then(async () => {
-      const uid = auth.currentUser?.uid;
-      if (!uid) {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
         if (!cancelled) {
           setWho(NOBODY);
           setLoading(false);
@@ -43,7 +47,7 @@ export function useAdminIdentity(): { who: AdminIdentity; loading: boolean } {
         return;
       }
       try {
-        const snap = await getDoc(doc(db, "users", uid));
+        const snap = await getDoc(doc(db, "users", user.uid));
         const next = identityFrom(snap.data());
         if (cancelled) return;
         setWho(next);
@@ -64,6 +68,7 @@ export function useAdminIdentity(): { who: AdminIdentity; loading: boolean } {
 
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 

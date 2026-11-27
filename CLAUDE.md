@@ -34,7 +34,7 @@ Key points:
 ```bash
 npm run test:unit     # 66 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 131 — firestore.rules against the emulator
-npm run test:e2e      # 48 — Playwright, drives the real UI
+npm run test:e2e      # 50 — Playwright, drives the real UI
 ```
 
 The E2E suite refuses to run while the load-test data is in the emulator, because
@@ -84,6 +84,23 @@ resort out of its own calendar. The admin screen says so and offers the fix.
 Locally `npm run db:seed` assigns the roles (production's snapshot has none):
 `dominikvrazel.sk@gmail.com` is the superadministrator, every other admin gets
 the only resort there is.
+
+## Fixed, and worth knowing
+
+### /AdminPage had no guard
+
+The route rendered the admin screen for anybody who typed the URL, signed out.
+The rules refused every read behind it, so nothing leaked, but every form was
+there — including, once roles existed, the one that creates resorts and the one
+that hands out administrator rights. The screen is now behind the user's own
+document (`useAdminIdentity`, which follows the Auth session rather than
+reading it once), and the screen component only mounts for an administrator, so
+none of its loading effects run for anybody else.
+
+While fixing it: the Auth session lives in IndexedDB and the header reads
+localStorage, so clearing site storage left a valid token behind a header that
+said "Prihlásiť" — and every rule still honoured that token. `App.tsx` now
+reconciles that direction too, by signing out.
 
 ## Known issues — need fixing
 

@@ -79,10 +79,24 @@ function App() {
      * screens that need a token (the admin club list, for one) would silently
      * render empty. Reconcile them at start-up so a lost token surfaces as
      * "logged out" rather than as missing data.
+     *
+     * And the other way round, which is the stranger of the two: the Auth
+     * session lives in IndexedDB, so clearing site storage, or anything that
+     * empties localStorage without signing out, leaves a valid token behind a
+     * header that says "Prihlásiť". Every rule still sees that token, so the
+     * admin screen worked for somebody the app showed as logged out. Signing
+     * out is the honest reading of it — the session the person can see is the
+     * one that counts.
      */
-    authReady.then(() => {
+    authReady.then(async () => {
       if (!auth.currentUser && localStorage.getItem("userEmail")) {
         localStorage.clear();
+        setUser(null);
+        setIsLoggedIn(false);
+        return;
+      }
+      if (auth.currentUser && !localStorage.getItem("userEmail")) {
+        await logoutUser();
         setUser(null);
         setIsLoggedIn(false);
       }

@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu } from "./helpers";
+import {
+  ADMIN_EMAIL,
+  DEV_PASSWORD,
+  createVerifiedAccount,
+  openAccountMenu,
+  uniqueEmail,
+} from "./helpers";
 
 /**
  * Two kinds of administrator, seen from the screen.
@@ -85,4 +91,41 @@ test("the superadministrator keeps the choice, and hands out roles", async ({
       .locator("li", { hasText: RESORT_ADMIN })
       .locator("select")
   ).toHaveValue("admin:Bachledka");
+});
+
+/**
+ * The route itself, which had no guard at all.
+ *
+ * Anybody who typed /AdminPage got the whole screen, signed out. The reads
+ * behind it were already refused by the rules, so no data came with it — but
+ * every form was there, and with roles it had become the page that creates
+ * resorts and hands out administrator rights.
+ */
+test("a signed-out visitor gets no admin screen", async ({ page }) => {
+  await page.goto("/AdminPage");
+
+  await expect(page.getByTestId("admin-denied")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(/LEN PRE ADMINISTRÁTOROV/)).toBeVisible();
+  for (const form of [".add-resort-form", ".add-course-form", ".add-season-form"]) {
+    await expect(page.locator(form)).toHaveCount(0);
+  }
+  // And it offers the way in rather than just the door.
+  await expect(page.locator(".modal-backdrop")).toBeVisible();
+});
+
+test("a club gets no admin screen either", async ({ page }) => {
+  const email = uniqueEmail("club-admin-route");
+  await createVerifiedAccount(email, DEV_PASSWORD);
+
+  await signIn(page, email);
+  await page.goto("/AdminPage");
+
+  await expect(page.getByTestId("admin-denied")).toBeVisible({
+    timeout: 30_000,
+  });
+  // Signed in, so the message is about the account, not about signing in.
+  await expect(page.getByText(/nespravuje žiadne stredisko/)).toBeVisible();
+  await expect(page.locator(".add-course-form")).toHaveCount(0);
 });

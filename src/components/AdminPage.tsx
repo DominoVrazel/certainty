@@ -31,7 +31,11 @@ import {
   mayAssignRoles,
   mayCreateResorts,
   needsResortAssignment,
+  type AdminIdentity,
 } from "../services/roles";
+import LoginModal from "./LoginModal";
+import Modal from "./Modal";
+import "../Modal.css";
 import { autoConfirmFrom, setAutoConfirm, setCutoffs } from "../services/resorts";
 import {
   cutoffsFrom,
@@ -98,18 +102,22 @@ interface Reservation {
   addedUsers?: User[];
 }
 
-function AdminPage() {
-  /**
-   * Which resorts this screen is about.
-   *
-   * A resort administrator administers one, so every dropdown asking them to
-   * pick a resort is a question with a single answer — and one they can answer
-   * wrong, on somebody else's resort. The ones below disappear for them, and
-   * `resorts` is filtered to what they may touch so nothing further down can
-   * reach past it. See src/services/roles.ts; the enforcement is in
-   * firestore.rules, this is what is worth showing.
-   */
-  const { who } = useAdminIdentity();
+/**
+ * The admin screen itself.
+ *
+ * Only rendered for an administrator — see the guard at the bottom of this
+ * file, which is also why `who` arrives as a prop rather than being read here:
+ * by the time this mounts, the question has been answered.
+ *
+ * `who` decides which resorts this screen is about. A resort administrator
+ * administers one, so every dropdown asking them to pick a resort is a
+ * question with a single answer — and one they can answer wrong, on somebody
+ * else's resort. Those disappear for them, and `resorts` is filtered to what
+ * they may touch so nothing further down can reach past it. See
+ * src/services/roles.ts; the enforcement is in firestore.rules, this is what
+ * is worth showing.
+ */
+function AdminScreen({ who }: { who: AdminIdentity }) {
   const [firstName, setFirstName] = useState<string | null>(null);
   const [secondName, setSecondName] = useState<string | null>(null);
   const [resorts, setResorts] = useState<Resort[]>([]);
@@ -1158,6 +1166,57 @@ function AdminPage() {
       </div>
     </>
   );
+}
+
+/**
+ * Who gets to see any of this.
+ *
+ * The route had no guard at all: anybody who typed /AdminPage got the whole
+ * screen, signed out. The reads behind it were already refused by
+ * `firestore.rules`, so no data leaked — but the forms were all there, the
+ * screen quietly filled itself with permission errors, and with roles it had
+ * become the page that creates resorts and hands out administrator rights.
+ * Offering that to a stranger is wrong even when every button would fail.
+ *
+ * The check is the user's own document, read through `useAdminIdentity`, not
+ * the localStorage flag the header uses: that one is a hint anybody can type
+ * into their own browser. It is still only a screen — the rules are what
+ * actually hold — but it should not be a screen that lies about what the
+ * person can do.
+ *
+ * The screen is a separate component below the guard rather than an early
+ * return inside it, so that none of its loading effects run for somebody who
+ * is not going to see the result.
+ */
+function AdminPage() {
+  const { who, loading } = useAdminIdentity();
+  /** The sign-in window can be closed; the message behind it stays. */
+  const [showLogin, setShowLogin] = useState(true);
+
+  if (loading) {
+    return <div className="route-loading">Načítavam…</div>;
+  }
+
+  if (!who.isAdmin) {
+    const signedIn = !!localStorage.getItem("userEmail");
+    return (
+      <div className="AppBody" data-testid="admin-denied">
+        <div className="AppBody-header">
+          <p>TÁTO STRÁNKA JE LEN PRE ADMINISTRÁTOROV</p>
+          <p className="info-text">
+            {signedIn
+              ? "Váš účet nespravuje žiadne stredisko. Ak si myslíte, že by mal, ozvite sa správcovi systému."
+              : "Prihláste sa účtom strediska."}
+          </p>
+        </div>
+        <Modal show={!signedIn && showLogin} onClose={() => setShowLogin(false)}>
+          <LoginModal />
+        </Modal>
+      </div>
+    );
+  }
+
+  return <AdminScreen who={who} />;
 }
 
 export default AdminPage;
