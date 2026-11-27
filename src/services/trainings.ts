@@ -107,7 +107,8 @@ export type TrainingErrorCode =
   | "already-joined"
   | "not-a-participant"
   | "full"
-  | "past";
+  | "past"
+  | "not-confirmed-by-resort";
 
 const TIME_ZONE = "Europe/Bratislava";
 
@@ -457,6 +458,15 @@ export async function unconfirmTraining(trainingId: string): Promise<void> {
     }
 
     const data = snap.data() as Training;
+    // Same condition the button is shown on, so a click that slipped through
+    // cannot do what the screen would not have offered. An automatic
+    // confirmation is not one to take back: it locked nothing.
+    if (data.confirmedBy !== "resort") {
+      throw new TrainingError(
+        "not-confirmed-by-resort",
+        "Túto rezerváciu stredisko ručne nepotvrdilo, potvrdila sa automaticky. Nie je čo zrušiť."
+      );
+    }
     const participants = Object.fromEntries(
       Object.entries(data.participants ?? {}).map(([uid, p]) => [
         uid,

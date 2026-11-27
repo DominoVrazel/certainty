@@ -161,7 +161,9 @@ the rest would follow the same way.
 Smaller, still open: no email when the owner leaves a shared training, and none
 when the resort un-confirms one; "Select Season" is the last English string on
 the admin screen; the *Moje rezervácie* block needs three selects before it shows
-anything, and its season list includes expired seasons.
+anything, and its season list includes expired seasons; `ReservationDetailsModal`
+does not show the booking's note at all (only the calendar cell does), while the
+admin redesign in the design artifact lists it in the detail.
 
 ## Fixed
 
@@ -199,7 +201,14 @@ sharing one. An admin is never subject to either.
 
 Confirmation is the resort's too: with automatic confirmation off, the admin
 confirms by hand, and a booking confirmed by hand is locked to the clubs on it
-(`confirmedBy: "resort"`). The resort can always change it, and can un-confirm.
+(`confirmedBy: "resort"`). The resort can always change it, and can un-confirm —
+but only a confirmation given by hand. An automatic one (`confirmedBy: "auto"`)
+locked nothing, so ZRUŠIŤ POTVRDENIE is not offered on it and
+`unconfirmTraining` refuses it (`not-confirmed-by-resort`). `firestore.rules`
+does not check this; it is a screen-and-service rule. Deliberate consequence: a
+resort that switches automatic confirmation off later keeps its earlier
+auto-confirmed bookings confirmed, with nothing to un-confirm — nobody decided
+those, so there is nothing to take back.
 
 Check-in is gone. It fed one column of one report, in a two-hour window while
 the coaches were on the slope, and it was the only write that outlived the start

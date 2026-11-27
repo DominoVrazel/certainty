@@ -368,9 +368,16 @@ const SessionCell: React.FC<SessionCellProps> = ({
           The way out of the lock. Conditions change, and a resort that
           confirmed by mistake would otherwise have to cancel the whole
           training to undo one click.
+
+          Only for a confirmation somebody gave by hand. One given
+          automatically, the moment the booking was written, locked nothing
+          and decided nothing — offering to take it back only invited a click
+          that turns a settled booking into one waiting for a confirmation
+          nobody at an auto-confirming resort is going to give.
         */}
         {viewer.isAdmin &&
           training.status === "confirmed" &&
+          training.confirmedBy === "resort" &&
           !startsInPast &&
           !READ_ONLY && (
             <button
