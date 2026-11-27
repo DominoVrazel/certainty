@@ -48,6 +48,12 @@ Security rules:
 npm run deploy:rules
 ```
 
+Indexes — and this one is easy to forget, because no other script includes it:
+
+```bash
+npm run deploy:indexes
+```
+
 ## Things worth knowing
 
 **Plain `firebase deploy` now covers more than it used to.** `firebase.json` gained
@@ -99,9 +105,36 @@ Then migrate, check, and bring the real thing up:
 
 ```bash
 node scripts/migrate-trainings.mjs --target=prod --confirm
+npm run deploy:indexes        # 8b — BEFORE the frontend; see below
 npm run deploy                # 9 — new frontend
 npm run deploy:rules          # 9 — and the tightened rules, together
 ```
+
+**Indexes first, and give them time.** Nothing in the old deploy pushed
+`firestore.indexes.json`, and the emulator does not need indexes at all — it
+answers any query — so nothing local can tell you they are missing. In
+production every composite query fails without them: the calendar week
+(`resortId + courseId + date`), the monthly report (`resortId + date`), *Moje
+rezervácie* (`participantUids + date`) and the season guard (`courseId +
+date`). They are built asynchronously on a real dataset, so deploy them before
+the frontend and check in the console that they say **Enabled**, not
+**Building**.
+
+**Nobody is a superadministrator in production yet.** Roles are two fields on
+the user document, and the snapshot has neither — so every existing admin
+account comes up as an administrator of every resort (the legacy case), and no
+account can create a resort or assign a role, because `firestore.rules` lets
+only a superadministrator write those fields. Set it once, from a context that
+bypasses rules (the Firebase console, or a script with the Admin SDK):
+`users/<uid>` gets `isSuperAdmin: true`; the resort's own administrators then
+get `resortId` from the admin screen.
+
+**Logging in breaks during the maintenance window.** The bundle that is live
+today looks an account up by e-mail *before* signing in, and both the
+maintenance rules and the new ones refuse that — it is how anyone could
+enumerate registered addresses. The calendar stays readable, so the read-only
+banner still explains itself, but expect "I cannot log in" during the window
+rather than being surprised by it.
 
 Rolling back any of this is `firebase hosting:rollback` plus deleting the three
 new collections. Nothing above modifies an existing document.
