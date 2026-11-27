@@ -675,3 +675,39 @@ body {
 .season-text {
   flex: 1 1 auto;
 }
+
+/* A club row in the user list, with the role control on the right. The role is
+   the superadministrator's to change; everybody else sees it as plain text. */
+.users-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6vw;
+}
+
+.user-text {
+  flex: 1 1 auto;
+}
+
+.user-role-select {
+  flex: 0 0 auto;
+  font-size: 0.85vw;
+  padding: 0.15vw 0.3vw;
+  border: 1px solid #cfcfcf;
+  border-radius: 4px;
+  background: #fff;
+  color: #444;
+}
+
+.user-role-select:disabled {
+  opacity: 0.5;
+}
+
+.user-role {
+  flex: 0 0 auto;
+  font-size: 0.8vw;
+  color: #16305e;
+  background: #eef2fb;
+  border-radius: 999px;
+  padding: 0.15vw 0.6vw;
+  white-space: nowrap;
+}
