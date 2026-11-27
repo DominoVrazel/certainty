@@ -94,8 +94,19 @@ migrated account gets the same local password:
 Heslo123
 ```
 
-Use any migrated email with it, for example `viliam.juris@bachledka.sk` for an admin
-account. Override the password with the `DEV_PASSWORD` env var before `db:seed`.
+Use any migrated email with it. Which account you pick now decides what the admin
+screen looks like, because there are two kinds of administrator (see the Roles
+section of [CLAUDE.md](CLAUDE.md)):
+
+| Account | Role | The admin screen |
+| --- | --- | --- |
+| `dominikvrazel.sk@gmail.com` | superadministrator | every resort, can create one, hands out roles |
+| `viliam.juris@bachledka.sk` | administrator — Bachledka | Bachledka only, and is never asked which resort |
+| any other migrated email | club | no admin screen at all |
+
+`npm run db:seed` assigns those roles; the production snapshot itself has none.
+Override the password with the `DEV_PASSWORD` env var before `db:seed`, and the
+superadministrator with `SEED_SUPERADMIN`.
 
 ## Other scripts
 
@@ -112,9 +123,12 @@ account. Override the password with the `DEV_PASSWORD` env var before `db:seed`.
 | `npm run db:migrate` | Run the migration against the emulator. |
 | `npm run db:migrate:persist` | Same, but saves the result to `./.emulator-data`. |
 | `npm run db:verify:migration` | Compare migrated data against the legacy shape. |
-| `npm run test:unit` | Pure-logic tests (season selection). No emulator needed. |
+| `npm run test:unit` | Pure-logic tests — deadlines, roles, seasons, slopes. No emulator needed. |
 | `npm run test:rules` | Security-rules tests. |
-| `npm run test:e2e` | End-to-end tests through the real UI. |
+| `npm run test:e2e` | End-to-end tests through the real UI. Clear the load data first. |
+| `npm run db:load` | Fill the calendar for load testing (`--days=`, `--per-day=`). |
+| `npm run db:load:clear` | Take that data back out. Everything it wrote carries `loadTest: true`. |
+| `npm run bench` | Count the round trips the calendar and the admin list cost. |
 | `npm run deploy` | Deploy hosting only. |
 
 ## Trying the migration
