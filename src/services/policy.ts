@@ -136,3 +136,57 @@ export function describeCutoff(cutoffs: ResortCutoffs, which: "booking" | "chang
   }
   return `${mins} ${mins < 5 ? "minúty" : "minút"} pred začiatkom`;
 }
+
+/** One bookable time block on a slope. */
+export interface TimeSession {
+  startTime: string;
+  endTime: string;
+}
+
+/**
+ * Why a change to a slope would hide bookings, or null if it would not.
+ *
+ * Pure, and separate from the write, because this is the whole of the rule
+ * and it is worth being able to read it in one place: taking away a line or
+ * a time block that somebody has booked does not free the slot, it removes
+ * the only place the booking could ever appear.
+ */
+export function wouldHideBookings(
+  usage: { highestLineBooked: number; bookedStartTimes: string[] },
+  changes: { capacity: number; timeSessions: TimeSession[] }
+): string | null {
+  if (changes.capacity < usage.highestLineBooked) {
+    return (
+      `Na trati ${usage.highestLineBooked} sú rezervácie, takže počet tratí ` +
+      `nemôže klesnúť pod ${usage.highestLineBooked}.`
+    );
+  }
+
+  const kept = new Set(changes.timeSessions.map((s) => s.startTime));
+  const lost = usage.bookedStartTimes.filter((t: string) => !kept.has(t));
+  if (lost.length > 0) {
+    return (
+      `Na blokoch ${lost.join(", ")} sú rezervácie. Odstránením by zmizli ` +
+      "z kalendára, hoci by v systéme zostali."
+    );
+  }
+
+  return null;
+}
+
+/** Why a slope cannot be removed, or null if it can. */
+export function whyNotDeletable(usage: {
+  trainings: number;
+  closures: number;
+}): string | null {
+  if (usage.trainings === 0 && usage.closures === 0) return null;
+  return (
+    `Zjazdovku nemožno zmazať — má ${usage.trainings} rezervácií a ` +
+    `${usage.closures} uzávierok. Zmazaním by z kalendára zmizli, ale ` +
+    "v systéme aj v mesačnom reporte by zostali.\n\n" +
+    "Presuňte rezervácie na inú zjazdovku (v kalendári tlačidlom " +
+    "PRESUNÚŤ) a potom sa zmazať dá. Ak ju chcete len prestať ponúkať, " +
+    "nechajte skončiť jej sezónny kalendár — bez neho sa na nej " +
+    "nedá rezervovať."
+  );
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import CourseList from "./admin/CourseList";
 import { collection, doc, setDoc, getDocs } from "firebase/firestore";
 import { db } from "../services/FirebaseService"; // Ensure this path is correct
 import "../AddCourseData.css";
@@ -28,6 +29,8 @@ const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
     { startTime: "", endTime: "" },
   ]); // State for time sessions
   const [loading, setLoading] = useState(false);
+  /** Bumped after a slope is added, so the list below reloads. */
+  const [listVersion, setListVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   // Fetch resorts from Firestore on component mount
@@ -119,6 +122,7 @@ const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
         ), // Store valid sessions
       });
       onUpdate();
+      setListVersion((v) => v + 1);
       alert(
         `Zjazdovka "${courseName}" je pridaná do strediska "${selectedResort?.name}" úspešne!`
       );
@@ -155,10 +159,18 @@ const AddCourseData: React.FC<AddCourseDataProps> = ({ onUpdate }) => {
         </label>
       </div>
 
+      {/* What the resort already has, before anybody types a new one. Same
+          shape as the season calendars, which had the same gap. */}
+      <CourseList
+        resortId={selectedResort?.id ?? null}
+        refreshKey={listVersion}
+        onChanged={onUpdate}
+      />
+
       {/* Course Name Input */}
       <div className="form-group">
         <label className="form-label">
-          Názov tréningovej zjazdovky:
+          Názov novej tréningovej zjazdovky:
           <input
             type="text"
             className="form-string-input"

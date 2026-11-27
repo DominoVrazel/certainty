@@ -10,6 +10,7 @@ import {
 } from "firebase/auth";
 import {
   getFirestore,
+  initializeFirestore,
   connectFirestoreEmulator,
   Firestore,
   collection,
@@ -44,6 +45,13 @@ const firebaseConfig = {
   measurementId: "G-K5NVX8S4WV",
 };
 
+/**
+ * Read before `db` is built, because the transport has to be chosen at that
+ * moment — `USING_EMULATORS` below is the same value, exported for callers.
+ */
+const USING_EMULATORS_EARLY =
+  import.meta.env.VITE_USE_EMULATORS === "true";
+
 let app: FirebaseApp;
 if (!getApps().length) {
   app = initializeApp(firebaseConfig);
@@ -52,7 +60,23 @@ if (!getApps().length) {
 }
 
 const auth: Auth = getAuth(app);
-const db: Firestore = getFirestore(app);
+/**
+ * Firestore, forced onto long polling when we are talking to the emulator.
+ *
+ * The client normally sniffs whether the network will carry its streaming
+ * transport. That detection is unreliable in headless Chromium against the
+ * emulator: when it gets the answer wrong the stream opens and then simply
+ * never delivers, with no error and no deadline — reads hang for ever rather
+ * than failing. It is why the admin screen's dropdowns kept coming back empty
+ * on and off for a week while the same page was fine in a real browser and
+ * the emulator answered a Node client in milliseconds.
+ *
+ * Only under the emulator. Production keeps the default, where the detection
+ * works and streaming is the faster transport.
+ */
+const db: Firestore = USING_EMULATORS_EARLY
+  ? initializeFirestore(app, { experimentalForceLongPolling: true })
+  : getFirestore(app);
 const storage = getStorage(app);
 const functions: Functions = getFunctions(app);
 

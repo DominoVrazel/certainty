@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { collection, doc, getDoc, setDoc, getDocs } from "firebase/firestore";
 import { rangesOverlap } from "../services/seasons";
+import Modal from "./Modal";
+import {
+  bookingsInRange,
+  deleteSeason,
+  SeasonInUseError,
+  updateSeasonRange,
+} from "../services/seasonAdmin";
+import { explainFirebaseError } from "../services/resilience";
 import { db } from "../services/FirebaseService"; // Ensure this path is correct
 import { format, addDays, eachDayOfInterval } from "date-fns";
 
@@ -47,6 +55,16 @@ const AddSeasonData: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   /** What this slope already has, so a clash can be shown rather than saved. */
   const [existing, setExisting] = useState<ExistingSeason[]>([]);
+  /**
+   * How many bookings sit inside each season, so the bin can be dead before
+   * it is pressed. Asking "are you sure?" and only then refusing reads as a
+   * choice the admin has, right up to the moment it turns out not to be.
+   */
+  const [bookings, setBookings] = useState<Record<string, number>>({});
+  const [editing, setEditing] = useState<ExistingSeason | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingRange, setSavingRange] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchResorts = async () => {
@@ -121,13 +139,31 @@ const AddSeasonData: React.FC = () => {
             }))
             .sort((a, b) => a.startDate.localeCompare(b.startDate))
         );
+
+        // Counted on the server; a season can cover hundreds of bookings and
+        // the answer is only ever used to decide whether it is zero.
+        const counted = await Promise.all(
+          snapshot.docs.map(async (d) => {
+            const data = d.data();
+            if (!data.startDate || !data.endDate) return [d.id, 0] as const;
+            return [
+              d.id,
+              await bookingsInRange(
+                selectedCourse,
+                data.startDate,
+                data.endDate
+              ),
+            ] as const;
+          })
+        );
+        setBookings(Object.fromEntries(counted));
       } catch (err) {
         console.error("Chyba napájania sezón: ", err);
         setError("Existujúce sezóny sa nepodarilo načítať.");
       }
     };
     fetchExisting();
-  }, [selectedResort, selectedCourse]);
+  }, [selectedResort, selectedCourse, reloadKey]);
 
   /**
    * Why this season cannot be saved, or null when it can.
@@ -321,6 +357,122 @@ const AddSeasonData: React.FC = () => {
         </div>
       )}
 
+      {/*
+        Only the dates. A season's name is its document id, and the calendar
+        is stored under it — renaming would mean a new season that has
+        forgotten which days it covers.
+      */}
+      <Modal show={!!editing} onClose={() => setEditing(null)}>
+        {editing && (
+          <div className="season-edit" data-testid="season-edit">
+            <h3>{editing.season}</h3>
+
+            <div className="form-group">
+              <label className="form-label">
+                Začiatok sezóny:
+                <input
+                  type="date"
+                  className="form-string-input"
+                  value={editing.startDate}
+                  disabled={savingRange}
+                  onChange={(ev) =>
+                    setEditing({ ...editing, startDate: ev.target.value })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">
+                Koniec sezóny:
+                <input
+                  type="date"
+                  className="form-string-input"
+                  value={editing.endDate}
+                  disabled={savingRange}
+                  onChange={(ev) =>
+                    setEditing({ ...editing, endDate: ev.target.value })
+                  }
+                />
+              </label>
+            </div>
+
+            {editError && (
+              <p className="form-error" role="alert" data-testid="season-edit-error">
+                {editError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={savingRange}
+              onClick={async () => {
+                if (!selectedResort || !selectedCourse) return;
+                setEditError(null);
+
+                if (!editing.startDate || !editing.endDate) {
+                  setEditError("Vyplňte začiatok aj koniec sezóny.");
+                  return;
+                }
+                if (editing.endDate < editing.startDate) {
+                  setEditError("Koniec sezóny je pred jej začiatkom.");
+                  return;
+                }
+
+                // The same rule the new-season form applies, against every
+                // other season on this slope. Two calendars covering one day
+                // both render, one under the other.
+                const hit = existing.find(
+                  (other) =>
+                    other.id !== editing.id &&
+                    other.startDate &&
+                    other.endDate &&
+                    rangesOverlap(
+                      { startDate: editing.startDate, endDate: editing.endDate },
+                      { startDate: other.startDate, endDate: other.endDate }
+                    )
+                );
+                if (hit) {
+                  setEditError(
+                    `Prekrýva sa so sezónou „${hit.season}“ (${hit.startDate} – ${hit.endDate}).`
+                  );
+                  return;
+                }
+
+                const before = existing.find((x) => x.id === editing.id);
+                setSavingRange(true);
+                try {
+                  await updateSeasonRange(
+                    selectedResort,
+                    selectedCourse,
+                    editing.id,
+                    { startDate: editing.startDate, endDate: editing.endDate },
+                    {
+                      startDate: before?.startDate ?? editing.startDate,
+                      endDate: before?.endDate ?? editing.endDate,
+                    }
+                  );
+                  setEditing(null);
+                  setReloadKey((k) => k + 1);
+                } catch (err) {
+                  console.error("Obdobie sa nepodarilo uložiť: ", err);
+                  setEditError(
+                    err instanceof SeasonInUseError
+                      ? err.message
+                      : explainFirebaseError(err)
+                  );
+                } finally {
+                  setSavingRange(false);
+                }
+              }}
+            >
+              {savingRange ? "Ukladám…" : "Uložiť obdobie"}
+            </button>
+          </div>
+        )}
+      </Modal>
+
       {/* What the slope already has. Shown before the dates are typed, so a
           clash is apparent rather than something the save has to refuse. */}
       {selectedResort && selectedCourse && (
@@ -332,14 +484,73 @@ const AddSeasonData: React.FC = () => {
             </p>
           ) : (
             <ul className="existing-seasons-list">
-              {existing.map((e) => (
-                <li key={e.id}>
-                  <b>{e.season}</b>
-                  {e.startDate && e.endDate
-                    ? ` — ${e.startDate} až ${e.endDate}`
-                    : " — bez dátumov"}
-                </li>
-              ))}
+              {existing.map((e) => {
+                const used = bookings[e.id] ?? 0;
+                return (
+                  <li key={e.id}>
+                    <span className="season-text">
+                      <b>{e.season}</b>
+                      {e.startDate && e.endDate
+                        ? ` — ${e.startDate} až ${e.endDate}`
+                        : " — bez dátumov"}
+                    </span>
+                    <span className="course-actions">
+                      <button
+                        type="button"
+                        title="Upraviť obdobie"
+                        aria-label={`Upraviť ${e.season}`}
+                        onClick={() => {
+                          setEditError(null);
+                          setEditing({ ...e });
+                        }}
+                      >
+                        <i className="fas fa-pen"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className={used > 0 ? "danger locked" : "danger"}
+                        title={
+                          used > 0
+                            ? `Nedá sa zmazať — v tomto období je ${used} rezervácií`
+                            : "Zmazať sezónny kalendár"
+                        }
+                        aria-label={`Zmazať ${e.season}`}
+                        onClick={async () => {
+                          if (!selectedResort || !selectedCourse) return;
+                          if (used > 0) {
+                            alert(
+                              `Sezónny kalendár nemožno zmazať — v jeho období je ${used} ` +
+                                "rezervácií. Bez kalendára by sa nemali kde zobraziť, " +
+                                "hoci by v systéme zostali.\n\nPresuňte alebo zrušte " +
+                                "tie rezervácie a potom sa zmazať dá."
+                            );
+                            return;
+                          }
+                          if (
+                            !window.confirm(
+                              `Naozaj zmazať sezónny kalendár „${e.season}“?`
+                            )
+                          )
+                            return;
+                          try {
+                            await deleteSeason(selectedResort, selectedCourse, e);
+                            setReloadKey((k) => k + 1);
+                          } catch (err) {
+                            console.error("Sezónu sa nepodarilo zmazať: ", err);
+                            alert(
+                              err instanceof SeasonInUseError
+                                ? err.message
+                                : explainFirebaseError(err)
+                            );
+                          }
+                        }}
+                      >
+                        <i className="fas fa-trash-alt"></i>
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

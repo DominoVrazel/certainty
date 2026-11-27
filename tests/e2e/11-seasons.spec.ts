@@ -86,7 +86,7 @@ test("the admin screens call a slope a zjazdovka", async ({ page }) => {
   await page.getByText(/Tvorba strediska/i).first().click();
 
   await expect(
-    page.getByText("Názov tréningovej zjazdovky:", { exact: false })
+    page.getByText("Názov novej tréningovej zjazdovky:", { exact: false })
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Kapacita zjazdovky:")).toBeVisible();
 

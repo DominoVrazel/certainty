@@ -582,3 +582,96 @@ body {
   padding: 0.35vw 0.9vw;
   cursor: pointer;
 }
+
+/* The slopes a resort already has, listed above the form that adds another.
+   Same idea as .existing-seasons-list, with controls on each row. */
+.existing-courses-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  text-align: left;
+}
+
+.existing-courses-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6vw;
+  padding: 0.35vw 0;
+  border-bottom: 1px solid #e3e3e3;
+  font-size: 0.85vw;
+}
+
+.existing-courses-list li:last-child {
+  border-bottom: none;
+}
+
+.course-name {
+  font-weight: 600;
+  color: #333;
+  flex: 1 1 auto;
+}
+
+.course-meta {
+  color: #777;
+  white-space: nowrap;
+}
+
+.course-actions {
+  display: flex;
+  gap: 0.25vw;
+}
+
+.course-actions button {
+  background: transparent;
+  border: none;
+  color: #4a4a4a;
+  cursor: pointer;
+  padding: 0.2vw 0.35vw;
+  font-size: 0.95vw;
+  border-radius: 4px;
+}
+
+.course-actions button:hover {
+  background: #ececec;
+}
+
+.course-actions button.danger:hover {
+  background: #fdf3f3;
+  color: #9f3a38;
+}
+
+.course-session-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5vw;
+  margin-bottom: 0.4vw;
+}
+
+.course-detail code,
+.course-edit code {
+  font-size: 0.8em;
+  word-break: break-all;
+}
+
+/* A bin that cannot do anything: still visible, so the slope does not look
+   different from the others, but plainly not a button to press. */
+.course-actions button.locked {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.course-actions button.locked:hover {
+  background: transparent;
+  color: #4a4a4a;
+}
+
+/* Season rows carry the same controls as the slope rows above them. */
+.existing-seasons-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6vw;
+}
+
+.season-text {
+  flex: 1 1 auto;
+}

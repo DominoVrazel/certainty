@@ -159,6 +159,32 @@ describe("public catalogue", () => {
     await assertSucceeds(getDocs(collection(anon, "resorts")));
   });
 
+  test("only an admin may change or remove a slope", async () => {
+    // Every booking points at its slope by id and nothing enforces that, so
+    // a club able to rename or delete one could strand the lot.
+    await seed();
+    await assertFails(
+      updateDoc(doc(club, "resorts", "Bachledka", "courses", "C1"), {
+        name: "prepísané",
+      })
+    );
+    await assertFails(
+      deleteDoc(doc(club, "resorts", "Bachledka", "courses", "C1"))
+    );
+    await assertSucceeds(
+      updateDoc(doc(adminUser, "resorts", "Bachledka", "courses", "C1"), {
+        name: "premenované strediskom",
+      })
+    );
+  });
+
+  test("a logged-out visitor cannot touch a slope either", async () => {
+    await seed();
+    await assertFails(
+      deleteDoc(doc(anon, "resorts", "Bachledka", "courses", "C1"))
+    );
+  });
+
   test("FLOW anonymous visitor can read courses and seasons (calendar)", async () => {
     await seed();
     await assertSucceeds(
