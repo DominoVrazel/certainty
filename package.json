@@ -18,6 +18,7 @@
     "deploy:indexes": "firebase deploy --only firestore:indexes",
     "test:rules": "node scripts/with-jdk.mjs firebase emulators:exec --only firestore \"node --test tests/rules.test.mjs tests/rules-trainings.test.mjs tests/rules-maintenance.test.mjs tests/rules-roles.test.mjs\"",
     "test:e2e": "playwright test",
+    "test:storage": "node --test tests/storage-rules.test.mjs",
     "test:e2e:ui": "playwright test --ui",
     "db:verify": "node scripts/verify-orphans.mjs",
     "db:migrate:check": "node scripts/migrate-trainings.mjs --target=emulator --dry-run",

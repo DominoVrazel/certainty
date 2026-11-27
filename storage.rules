@@ -3,25 +3,83 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    function isAdmin() {
-      return request.auth != null
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    /*
+     * The role lives on the user's document in Firestore — the same two
+     * fields the database rules read — so these rules have to reach across
+     * services for it. Two things shape how that is written here.
+     *
+     * The document is read once, by `profile()`, and passed into the
+     * decisions as a value. Calling it from inside three nested helpers, the
+     * way firestore.rules does, left a resort administrator unable to upload
+     * their own logo while every refusal still worked: the read budget for a
+     * cross-service lookup is not the same as Firestore's, and the failure
+     * mode is a silent deny.
+     *
+     * And membership is tested with `in` rather than `data.get(field,
+     * default)`, which the Storage rules language does not have. Reading a
+     * field that is not there is an evaluation error, not a miss, and no
+     * account in the database had these two fields before roles existed.
+     *
+     * Mirrors `mayAdminister` in src/services/roles.ts and `administers` in
+     * firestore.rules. Covered by tests/storage-rules.test.mjs, which drives
+     * the real emulators — rules-unit-testing cannot see a test project's
+     * Firestore from in here, so every case there comes back denied and
+     * proves nothing.
+     */
+    function signedIn() {
+      return request.auth != null;
     }
 
-    // Resort logos render on the public landing page, so they stay readable by
-    // anyone. Only admins upload them, and only images, capped at 5 MB — with
-    // the previous open rule anyone could have filled the bucket.
+    function hasProfile() {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function profile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function superAdmin(user) {
+      return ('isSuperAdmin' in user) && user.isSuperAdmin == true;
+    }
+
+    /*
+     * An administrator with no `resortId` keeps the reach every admin had
+     * before roles existed. Every account predates them, and administrators
+     * of nothing would have locked each resort out of its own logo.
+     */
+    function administers(user, resort) {
+      return superAdmin(user)
+        || (user.isAdmin == true
+            && (!('resortId' in user) || user.resortId == resort));
+    }
+
+    // Resort logos render on the public landing page, so they stay readable
+    // by anyone. Only the resort's own administrator uploads one, and only an
+    // image, capped at 5 MB.
     match /resorts/{resortId}/logo/{fileName} {
       allow read: if true;
-      allow write: if isAdmin()
+      allow write: if hasProfile()
+                   && administers(profile(), resortId)
                    && request.resource.size < 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
     }
 
+    /*
+     * Everything else. Storage grants on *any* matching rule, so while this
+     * said `isAdmin()` it quietly handed every administrator write access to
+     * every path — including the logo path above, which made the image and
+     * size limits there unenforceable for exactly the people who upload
+     * logos. An admin could put an HTML file in the logo folder, and did, in
+     * the test that found this.
+     *
+     * Nothing in the app writes outside the logo path, so this is the
+     * superadministrator's: a way in, not a working path.
+     */
     match /{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if hasProfile() && superAdmin(profile());
     }
   }
 }
+

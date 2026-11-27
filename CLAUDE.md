@@ -35,6 +35,7 @@ Key points:
 npm run test:unit     # 66 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 131 — firestore.rules against the emulator
 npm run test:e2e      # 50 — Playwright, drives the real UI
+npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
 The E2E suite refuses to run while the load-test data is in the emulator, because
@@ -125,33 +126,7 @@ UUIDs included. `firestore.rules` and `storage.rules` here are least-privilege
 and tested; they just have not shipped. `npm run deploy:rules` is the step, and
 DEPLOY.md has the order.
 
-### 2. `storage.rules` is behind the role model, and weaker than it reads
-
-Two things, found on 2026-11-27 and left as they were rather than shipped
-unverified:
-
-- The logo rule gates `resorts/{resortId}/logo/` on `isAdmin()`, not on the
-  resort, so one resort's administrator could overwrite another's logo with the
-  SDK. The admin screen cannot — the upload is pinned to their own resort — and
-  Firestore is scoped properly, so this is the one place the role model stops
-  at the UI.
-- Worse, and not obvious from reading it: Storage grants on **any** matching
-  rule, and the catch-all `match /{allPaths=**}` also says `allow write: if
-  isAdmin()`. So the image-only and 5 MB limits on the logo rule above it do
-  nothing for the very people who upload logos. Verified against the emulator
-  with a real ID token: an admin can PUT `text/html` into the logo path today.
-
-Scoping both is a ten-line change that was written and then reverted, because
-it could not be proved. `@firebase/rules-unit-testing` cannot cover Storage
-rules here: they read the user document through `firestore.get`, and under the
-emulator that cross-service read does not see the test project's data, so every
-case comes back denied. Checking by hand against the running emulator is
-possible (sign in at the Auth emulator for an ID token, then POST to
-`127.0.0.1:9199/v0/b/<bucket>/o?uploadType=media&name=<path>`) but slow and
-easy to misread — a rules file with a syntax error leaves the **previous**
-ruleset in force, which looks exactly like a rule that passes.
-
-### 3. The admin screen is one 1000-line component
+### 2. The admin screen is one 1000-line component
 
 `AdminPage.tsx` holds the resort settings, the promo codes, the logo upload, the
 club list, the reservation browser and the statistics tab. The slope list and the
@@ -166,6 +141,30 @@ does not show the booking's note at all (only the calendar cell does), while the
 admin redesign in the design artifact lists it in the detail.
 
 ## Fixed
+
+### Storage rules, scoped to the resort
+
+`resorts/{resortId}/logo/` is the resort's own administrator's now, not every
+administrator's. The second half was the one that mattered: Storage grants on
+**any** matching rule, and the catch-all `match /{allPaths=**}` also said
+`allow write: if isAdmin()`, so the image-only and 5 MB limits on the logo rule
+above it did nothing for exactly the people who upload logos — an admin could
+put an HTML file in the logo folder, and did, in the test that found it. The
+catch-all is the superadministrator's now; nothing in the app writes there.
+
+`npm run test:storage` covers it, and needs the dev stack up: Storage rules
+read the role through `firestore.get`, which under the emulator cannot see a
+test project's Firestore, so `@firebase/rules-unit-testing` denies every case
+and proves nothing. Two traps worth knowing before touching that file:
+
+- a `storage.rules` with a syntax error leaves the **previous** ruleset in
+  force, and so does a shell redirect (`>`) that truncates the file — the
+  emulator logs `Rules content empty. Compilation aborted` and keeps what it
+  had. A rule that never loaded looks exactly like a rule that passes;
+- uploading with `fetch` to `?uploadType=media` stores the object as
+  `application/octet-stream` whatever the Content-Type header says, so the
+  image check refuses an image and the rule gets the blame. The test uploads
+  through the SDK, the way the admin screen does.
 
 ### Roles, and the rules that enforce them
 
