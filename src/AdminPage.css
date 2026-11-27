@@ -711,3 +711,29 @@ body {
   padding: 0.15vw 0.6vw;
   white-space: nowrap;
 }
+
+/* The resorts in the system, under the form that creates one. Same row shape
+   as the slope and season lists. */
+.existing-resorts-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  text-align: left;
+}
+
+.existing-resorts-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6vw;
+  padding: 0.35vw 0;
+  border-bottom: 1px solid #e3e3e3;
+  font-size: 0.85vw;
+}
+
+.existing-resorts-list li:last-child {
+  border-bottom: none;
+}
+
+.resort-text {
+  flex: 1 1 auto;
+}

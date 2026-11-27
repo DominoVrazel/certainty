@@ -23,6 +23,7 @@ import {
   readWithRetry,
 } from "../services/resilience";
 import MonthlyReport from "./admin/MonthlyReport";
+import ResortList from "./admin/ResortList";
 import { useAdminIdentity } from "../hooks/useAdminIdentity";
 import {
   administeredResorts,
@@ -588,20 +589,15 @@ function AdminPage() {
     setCurrentWeekIndex((prevIndex) => Math.max(prevIndex - 1, 0));
   };
 
-  const handleDeleteResort = async (resortId: string) => {
-    try {
-      await deleteDoc(doc(db, "resorts", resortId));
-      setResorts((prevResorts) =>
-        prevResorts.filter((resort) => resort.id !== resortId)
-      );
-      setSelectedResort(null);
-      setSelectedCourse(null);
-      setSelectedSeason(null);
-      setPromoCodes([]);
-    } catch (error) {
-      console.error("Error deleting resort: ", error);
-    }
-  };
+  /*
+   * Deleting a resort lives in ResortList now, under the form that creates
+   * one. What stood here deleted the document and nothing else: the slopes
+   * and season calendars underneath survived as orphans no query would ever
+   * list, every booking kept pointing at a resort that no longer existed, and
+   * a failure was swallowed into the console. There was also no question
+   * asked, next to a button labelled "Zrušiť" in the middle of the statistics
+   * tab.
+   */
 
   // Delete course from Firestore
   const handleDeleteCourse = async (courseId: string) => {
@@ -721,6 +717,10 @@ function AdminPage() {
                 {mayCreateResorts(who) && (
                   <div className="addResortData">
                     <AddResortData onUpdate={handleUpdate} />
+                    {/* What already exists, and the only place a resort can
+                        be removed. A resort nobody has booked on yet is a
+                        typo to undo; one with bookings is not. */}
+                    <ResortList onChanged={handleUpdate} />
                   </div>
                 )}
                 <div className="AddCourseData">
@@ -994,20 +994,6 @@ function AdminPage() {
                             </option>
                           ))}
                         </select>
-                        {/*
-                          Deleting a resort takes its slopes, calendars and
-                          every booking on them out of reach at once, so it
-                          stays with the superadministrator.
-                        */}
-                        {selectedResort && mayCreateResorts(who) && (
-                          <button
-                            className="cancel-button"
-                            onClick={() => handleDeleteResort(selectedResort)}
-                            style={{ marginLeft: "10px" }}
-                          >
-                            Zrušiť
-                          </button>
-                        )}
                       </div>
                     )}
 

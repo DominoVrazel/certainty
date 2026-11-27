@@ -123,7 +123,7 @@ superadministrator with `SEED_SUPERADMIN`.
 | `npm run db:migrate` | Run the migration against the emulator. |
 | `npm run db:migrate:persist` | Same, but saves the result to `./.emulator-data`. |
 | `npm run db:verify:migration` | Compare migrated data against the legacy shape. |
-| `npm run test:unit` | Pure-logic tests — deadlines, roles, seasons, slopes. No emulator needed. |
+| `npm run test:unit` | Pure-logic tests — deadlines, roles, seasons, slopes, resorts. No emulator needed. |
 | `npm run test:rules` | Security-rules tests. |
 | `npm run test:e2e` | End-to-end tests through the real UI. Clear the load data first. |
 | `npm run db:load` | Fill the calendar for load testing (`--days=`, `--per-day=`). |

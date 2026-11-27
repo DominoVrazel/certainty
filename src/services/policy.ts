@@ -174,6 +174,33 @@ export function wouldHideBookings(
   return null;
 }
 
+/**
+ * Why a resort cannot be removed, or null if it can.
+ *
+ * Deleting a resort is the widest delete in the app: it takes its slopes and
+ * their season calendars with it, and every booking and closure in the
+ * database points at it by a string that nothing enforces. So the bar is the
+ * same as for a slope, only one level up — nothing booked, nothing closed.
+ *
+ * Slopes and calendars do *not* block it. They are the resort's own, they go
+ * with it, and a resort created by mistake usually has one of each: refusing
+ * over those would leave no way to undo a typo.
+ */
+export function whyResortNotDeletable(usage: {
+  trainings: number;
+  closures: number;
+}): string | null {
+  if (usage.trainings === 0 && usage.closures === 0) return null;
+  return (
+    `Stredisko nemožno zmazať — je v ňom ${usage.trainings} rezervácií a ` +
+    `${usage.closures} uzávierok. Zmazaním by z kalendára zmizli, ale ` +
+    "v systéme aj v mesačnom reporte by zostali.\n\n" +
+    "Zmazať sa dá len stredisko, na ktorom sa ešte nerezervovalo. Ak ho " +
+    "chcete len prestať ponúkať, nechajte skončiť jeho sezónne kalendáre — " +
+    "bez nich sa v ňom nedá rezervovať."
+  );
+}
+
 /** Why a slope cannot be removed, or null if it can. */
 export function whyNotDeletable(usage: {
   trainings: number;

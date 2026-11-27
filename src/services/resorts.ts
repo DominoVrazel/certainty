@@ -1,6 +1,16 @@
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getCountFromServer,
+  getDoc,
+  getDocs,
+  query,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import { db } from "./FirebaseService";
-import { cutoffsFrom, type ResortCutoffs } from "./policy";
+import { cutoffsFrom, whyResortNotDeletable, type ResortCutoffs } from "./policy";
 import { assertWritable } from "./maintenance";
 
 /**
@@ -59,4 +69,95 @@ export async function setCutoffs(
   cutoffs: ResortCutoffs
 ): Promise<void> {
   await updateDoc(doc(db, "resorts", resortId), { ...cutoffs });
+}
+
+/* -------------------------------------------------------------- removing --- */
+
+export interface Resort {
+  id: string;
+  name: string;
+}
+
+/** What a resort carries, before anyone offers to delete it. */
+export interface ResortUsage {
+  trainings: number;
+  closures: number;
+  courses: number;
+}
+
+export class ResortInUseError extends Error {
+  readonly usage: ResortUsage;
+
+  constructor(message: string, usage: ResortUsage) {
+    super(message);
+    this.name = "ResortInUseError";
+    this.usage = usage;
+  }
+}
+
+export async function listResorts(): Promise<Resort[]> {
+  const snap = await getDocs(collection(db, "resorts"));
+  return snap.docs
+    .map((d) => ({ id: d.id, name: (d.data().name as string) ?? d.id }))
+    .sort((a, b) => a.name.localeCompare(b.name, "sk"));
+}
+
+/**
+ * How much of the database points at a resort.
+ *
+ * The two counts that decide it are aggregates: a resort in its second season
+ * has a couple of thousand trainings, and the question here is only ever
+ * whether the number is zero.
+ */
+export async function resortUsage(resortId: string): Promise<ResortUsage> {
+  const [trainings, closures, courses] = await Promise.all([
+    getCountFromServer(
+      query(collection(db, "trainings"), where("resortId", "==", resortId))
+    ),
+    getCountFromServer(
+      query(collection(db, "closures"), where("resortId", "==", resortId))
+    ),
+    getDocs(collection(db, "resorts", resortId, "courses")),
+  ]);
+  return {
+    trainings: trainings.data().count,
+    closures: closures.data().count,
+    courses: courses.size,
+  };
+}
+
+/**
+ * Removes a resort, with its slopes and their season calendars.
+ *
+ * Refused while anything is booked or closed on it. Firestore does not
+ * cascade and nothing ties a booking to its resort beyond a string, so the
+ * delete would leave those bookings in the database — out of every calendar,
+ * still counted by the monthly report, and pointing at a resort that no
+ * longer exists.
+ *
+ * The slopes and calendars underneath do go, and they have to go explicitly:
+ * a subcollection outlives its parent document in Firestore, so deleting the
+ * resort alone would leave them as orphans that no screen can reach and no
+ * query will ever list.
+ *
+ * This is the superadministrator's: `firestore.rules` allows the resort
+ * document to be deleted by nobody else. The "nothing booked" half of the
+ * rule is not expressible there — rules cannot query a collection — so it
+ * lives here, the same way the overlap check for seasons does.
+ */
+export async function deleteResort(resortId: string): Promise<void> {
+  assertWritable();
+
+  const usage = await resortUsage(resortId);
+  const blocked = whyResortNotDeletable(usage);
+  if (blocked) throw new ResortInUseError(blocked, usage);
+
+  const courses = await getDocs(collection(db, "resorts", resortId, "courses"));
+  for (const course of courses.docs) {
+    const seasons = await getDocs(collection(course.ref, "seasons"));
+    await Promise.all(seasons.docs.map((s) => deleteDoc(s.ref)));
+    await deleteDoc(course.ref);
+  }
+
+  await deleteDoc(doc(db, "resorts", resortId));
 }

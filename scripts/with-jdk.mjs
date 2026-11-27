@@ -38,6 +38,21 @@ if (!jdk.onPath) {
   console.log(`i  using JDK ${jdk.major} from ${jdk.dir}`);
 }
 
+/*
+ * The Firestore emulator is a Java process with the JVM's default heap, which
+ * is a quarter of the machine's RAM but capped low on some setups. With the
+ * load-test calendar in it (a couple of thousand trainings, plus whatever a
+ * long session of listeners and test runs accumulates) it ran out:
+ *
+ *   WARNING: Operation failed: Java heap space
+ *   java.lang.OutOfMemoryError: Java heap space
+ *
+ * and from then on every write came back as a 500 UNKNOWN, which reads like a
+ * broken rule or a broken script rather than a dead emulator. Giving it a
+ * roomy ceiling costs nothing — the JVM only commits what it uses.
+ */
+if (!env.JAVA_TOOL_OPTIONS) env.JAVA_TOOL_OPTIONS = "-Xmx4096m";
+
 // Re-quote arguments that contain spaces: npm has already split them, and the
 // shell would otherwise re-split things like "vite --mode emulator".
 const command = argv

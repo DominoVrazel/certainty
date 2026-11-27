@@ -21,15 +21,20 @@ Key points:
   transport auto-detection fails in headless Chromium often enough that the admin
   E2E spec failed five or six times in ten; pinned, it passed thirty times running.
 - `npm run dev:cloud` runs against production. Use deliberately, not by habit.
+- `scripts/with-jdk.mjs` hands the emulators `JAVA_TOOL_OPTIONS=-Xmx4096m`. With
+  the load-test calendar in it the Firestore emulator ran out of heap after a
+  long session, and from then on every write came back `500 UNKNOWN` — which
+  reads like a broken rule, not a dead emulator. If writes start failing that
+  way, `firestore-debug.log` says `OutOfMemoryError`; restart the stack.
 - `.firebase-seed/` holds a snapshot of real production user data. Gitignored, and
   must stay that way.
 
 ### Tests
 
 ```bash
-npm run test:unit     # 61 — pure logic, no Firebase (Node strip-types)
+npm run test:unit     # 66 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 131 — firestore.rules against the emulator
-npm run test:e2e      # 46 — Playwright, drives the real UI
+npm run test:e2e      # 48 — Playwright, drives the real UI
 ```
 
 The E2E suite refuses to run while the load-test data is in the emulator, because
@@ -152,14 +157,20 @@ administrator can no longer write a role at all. The old ruleset let any admin
 write any user document, which includes handing out the very flag it had just
 checked them for.
 
-### Slopes and season calendars can be changed
+### Resorts, slopes and season calendars can be changed
 
-Both could only be created. They now list what exists, with a pencil and a bin,
-and the slopes have a detail window. Nothing in Firestore ties a booking to its
-slope or its season, so deleting either — or merely shortening a season — would
-leave bookings in the database with no day to render them on. All three refuse
-while that is true, and the bin is dead on arrival with the counts in its title
-rather than asking first and refusing after.
+All three could only be created. They now list what exists, with a pencil and a
+bin, and the slopes have a detail window. Nothing in Firestore ties a booking to
+its resort, its slope or its season, so deleting any of them — or merely
+shortening a season — would leave bookings in the database with no day to render
+them on. Each refuses while that is true, and the bin is dead on arrival with the
+counts in its title rather than asking first and refusing after.
+
+Deleting a resort is the superadministrator's, and cascades: Firestore keeps a
+subcollection alive under a deleted document, so the slopes and season calendars
+have to be removed explicitly or they survive where no query will ever list
+them. The "nothing booked" half cannot live in the rules — they cannot query a
+collection — so it is in `deleteResort`, the way the season overlap check is.
 
 ### Deadlines are the resort's to set
 

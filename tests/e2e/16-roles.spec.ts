@@ -52,8 +52,10 @@ test("a resort administrator is never asked which resort", async ({ page }) => {
   await expect(page.getByTestId("existing-courses").getByText(/Krajňáka/))
     .toBeVisible({ timeout: 30_000 });
 
-  // Creating a resort is not theirs, so the form is not there.
+  // Creating a resort is not theirs, so neither the form nor the list of
+  // resorts to delete one from is there.
   await expect(page.locator(".add-resort-form")).toHaveCount(0);
+  await expect(page.getByTestId("existing-resorts")).toHaveCount(0);
 
   // Nor is handing out roles.
   await page.getByRole("button", { name: /Štatistiky strediska/ }).click();
