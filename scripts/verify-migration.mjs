@@ -2,22 +2,60 @@
  * Checks the migrated `trainings` / `closures` against the legacy collections
  * they came from. Read-only.
  *
- *   npm run db:verify:migration
+ *   npm run db:verify:migration                       (emulator)
+ *   node scripts/verify-migration.mjs --target=prod   (production, step 8)
  *
  * Verifies parity rather than re-deriving the same numbers the migration
  * printed: it reads both shapes and compares them, so a transform bug shows up
  * as a mismatch instead of being echoed back.
+ *
+ * Read-only, so the production run needs no --confirm. It does need
+ * Application Default Credentials, the same as pull-prod-data.mjs:
+ *   gcloud auth application-default login
  */
 import admin from "firebase-admin";
 import { createHash } from "node:crypto";
 
 const PROJECT_ID = "certaintyapp";
+const DEFAULT_EMULATOR = "127.0.0.1:8080";
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) {
-  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+const argv = process.argv.slice(2);
+const value = (name) => {
+  const hit = argv.find((a) => a.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : null;
+};
+
+const target = value("target") ?? "emulator";
+
+if (!["emulator", "prod"].includes(target)) {
+  console.error('✖ --target must be "emulator" or "prod".');
+  process.exit(1);
 }
 
-admin.initializeApp({ projectId: PROJECT_ID });
+// The same guards as migrate-trainings.mjs. The second one is the one that
+// matters here: without it, a production run with the variable still set reads
+// the emulator and prints a row of ticks about a database it never opened.
+if (target === "emulator") {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) {
+    process.env.FIRESTORE_EMULATOR_HOST = DEFAULT_EMULATOR;
+  }
+  console.log(`▸ target: emulator (${process.env.FIRESTORE_EMULATOR_HOST})`);
+} else {
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    console.error("✖ FIRESTORE_EMULATOR_HOST is set but --target=prod was requested.");
+    console.error("  Unset it, or you would be verifying the emulator while");
+    console.error("  believing you are verifying production.");
+    process.exit(1);
+  }
+  console.log("▸ target: PRODUCTION (read-only)");
+}
+
+admin.initializeApp({
+  projectId: PROJECT_ID,
+  ...(target === "prod"
+    ? { credential: admin.credential.applicationDefault() }
+    : {}),
+});
 const db = admin.firestore();
 
 const failures = [];

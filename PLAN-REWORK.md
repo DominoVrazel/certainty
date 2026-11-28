@@ -1,28 +1,28 @@
 # Plán: prestavba dátového modelu + výkon
 
-## Stav (aktualizované 27. 11. 2026)
+## Stav (aktualizované 28. 11. 2026)
 
 | krok | stav |
 |---|---|
 | 1 — zachytenie osirelých záznamov v snapshote | ✅ hotové |
 | 2 — migračný skript, overený a idempotentný | ✅ hotové |
 | 3 — prestavba frontendu (extrakcia + dátová vrstva) | ✅ hotové |
-| 4 — nasadenie indexov do produkcie | ✅ päť `READY`; **šiesty pribudol 27. 11. a nasadený nie je** |
+| 4 — nasadenie indexov do produkcie | ✅ všetkých šesť `READY` (šiesty nasadený 28. 11.) |
 | 4b — nové funkcionality | ✅ hotové |
 | 4c — role, správa stredísk/zjazdoviek/sezón, mobil | ✅ hotové 27. 11. |
 | 4d — generálka migrácie nad čerstvým snapshotom | ✅ hotové 27. 11. |
-| 5 — záloha tesne pred migráciou | ⬜ |
-| 6 — read-only build s bannerom | ⬜ |
-| 7 — migrácia produkcie | ⬜ |
+| 5 — záloha tesne pred migráciou | ✅ 28. 11. |
+| 6 — okno údržby: maintenance pravidlá + read-only build | ✅ 28. 11., **okno je otvorené** |
+| 7 — migrácia produkcie | 🔄 prebieha |
 | 8 — overenie | ⬜ |
 | 9 — nasadenie frontendu + pravidiel | ⬜ |
 | 10 — odležanie | ⬜ |
 | 11 — odstránenie starých kolekcií | ⬜ |
 
-Do produkcie zatiaľ išli **len indexy** — sú aditívne a stará appka ich
-nepoužíva. Appka samotná je stále tá pôvodná: overené 27. 11. tak, že živý
-bundle je jeden 800 kB súbor bez `participantUids`, čiže beží na starom modeli
-a pod starými pravidlami `allow read, write: if true`.
+**Od 28. 11. je produkcia v okne údržby** (kroky 5 a 6 nižšie). Do toho dňa
+tam išli len indexy — sú aditívne a stará appka ich nepoužívala; živý bundle
+bol jeden 800 kB súbor bez `participantUids`, teda stále starý model pod
+starými pravidlami `allow read, write: if true`.
 
 Testovacie siete: 131 testov pravidiel, 66 jednotkových, 50 E2E, test
 súbežnosti, overenie migrácie a overenie osirelých záznamov.
@@ -49,6 +49,29 @@ v skutočnosti migrované boli. A emulátor po dlhom behu spomalí tak, že záp
 padne na `DEADLINE_EXCEEDED`; po reštarte tá istá migrácia prejde. Produkčný
 Firestore sa takto nespráva, ale lokálne to vyzerá ako chyba migrácie.
 
+### Okno údržby (28. 11. 2026)
+
+Spustené na výslovný pokyn — sezóna sa ešte nezačala, takže okno nikoho
+nepripraví o tréning.
+
+- **4c** `npm run deploy:indexes` → `firebase firestore:indexes` potvrdzuje
+  šesť indexov vrátane nového `trainings: courseId + date`
+- **5** `npm run db:pull` → `.firebase-seed`: 775 `reservations` (709 živých
+  + 66 zmazaných rodičov, ktorým zostali `addedUsers`), 418 `closedTracks`,
+  107 `users`, 108 Auth účtov **aj s SCRYPT hashmi hesiel**, 1 súbor v Storage.
+  Sedí s generálkou. Druhá cesta späť je PITR (7 dní).
+- **6a** `npm run deploy:maintenance` — `firestore.rules.maintenance` v
+  produkcii: kalendár čitateľný, každý klientský zápis odmietnutý vrátane
+  adminovho. Funkcie bežia ďalej (Admin SDK obchádza pravidlá).
+- **6b** `npm run deploy:readonly` — banner a skryté ovládacie prvky.
+  Overené na živej adrese: banner je hore, rezervačné tlačidlá nikde.
+
+Dve veci, ktoré v okne vyzerajú ako porucha a nie sú: **prihlásenie
+nefunguje** (starý aj nový bundle si hľadá účet podľa e-mailu ešte pred
+prihlásením, čo je `list` nad `users` — presne to, čo pravidlá zakazujú), a
+**kalendár je prázdny**, lebo nasadený read-only build už číta `trainings`,
+ktorá v produkcii vznikne až krokom 7.
+
 ### Funkcionality
 
 | # | funkcionalita | commit |
@@ -72,31 +95,28 @@ Firestore sa takto nespráva, ale lokálne to vyzerá ako chyba migrácie.
 
 ## Kde pokračovať
 
-Lokálna časť je hotová: model, výkon aj všetky funkcionality beží proti
-migrovanému emulátoru a je pokrytá testami. **Ďalej už nasleduje len nasadenie,
-teda kroky 5–11 v sekcii *Poradie nasadenia*** — a ten prvý z nich sa dotýka
-produkcie, takže ich začíname až na výslovný pokyn.
+**Sme uprostred okna údržby.** Hotové je všetko po krok 6 vrátane; produkcia
+nič nezapíše a čaká na migráciu. Zostáva:
 
-Jedna vec navyše oproti pôvodnému plánu: **pribudol šiesty index**
-(`trainings`: `courseId + date`) pre poistku, ktorá nedovolí skrátiť alebo
-zmazať sezónu s rezerváciami. Emulátor indexy nepotrebuje, takže lokálne nič
-nenaznačí, že chýba — v produkcii by tá poistka nič neodmietla, ale spadla by.
-Nasadiť ho treba `npm run deploy:indexes` a počkať, kým sa postaví; patrí to
-pred krok 6, nie až k nemu.
+| | príkaz |
+|---|---|
+| **7** | `node scripts/migrate-trainings.mjs --target=prod --dry-run`, potom `--confirm` |
+| **8** | `node scripts/verify-migration.mjs --target=prod` nad **nedotknutými** dátami |
+| **9** | `npm run deploy` a hneď `npm run deploy:rules` — nový frontend a sprísnené pravidlá naraz |
+| **9b** | `node scripts/set-superadmin.mjs --email=dominikvrazel.sk@gmail.com --target=prod --confirm` |
+| **10** | nechať odležať cez otvárací víkend |
+| **11** | **nie dnes** — čerstvý `db:pull`, potom `drop-legacy-collections.mjs` |
 
-A **v produkcii zatiaľ nie je nikto správcom systému.** Role sú dve polia na
-dokumente používateľa a snapshot nemá ani jedno, takže po nasadení by každý
-dnešný admin bol „administrátor bez strediska" (vidí všetko, ako doteraz) a
-nikto by nevedel založiť stredisko ani prideliť rolu — pravidlá to dovolia len
-správcovi systému. Jeden zápis z konzoly to rieši: `users/<uid>` →
-`isSuperAdmin: true`.
+Ku kroku 9b: role sú dve polia na dokumente používateľa a snapshot nemá ani
+jedno. Po nasadení by každý dnešný admin bol „administrátor bez strediska"
+(vidí všetko, ako doteraz) a nikto by nevedel založiť stredisko ani prideliť
+rolu — pravidlá to dovolia len správcovi systému. Zápis musí prísť odtiaľ, kde
+pravidlá neplatia: z konzoly alebo cez `scripts/set-superadmin.mjs`, ktorý
+používa Admin SDK.
 
-Oboje, čo malo predchádzať kroku 5, je hotové: vetva je pushnutá a všetkých päť
-indexov je `READY`. Overené aj to, čo si plán žiadal overiť pred krokom 7 —
-projekt je na Blaze, **Point-in-Time Recovery je zapnutý** (7-dňové okno) a
-databáza má `DELETE_PROTECTION_ENABLED`. Zálohou teda nie je len `db:pull`.
-
-Celé poradie nasadenia je v tabuľke na konci.
+Overené pred krokom 7: projekt je na Blaze, **Point-in-Time Recovery je
+zapnutý** (7-dňové okno) a databáza má `DELETE_PROTECTION_ENABLED`. Zálohou
+teda nie je len `db:pull`.
 
 ---
 
@@ -268,9 +288,10 @@ neopodstatnené. Stačí krátke okno údržby.
 | 2 | migrácia otestovaná na emulátore, spustená dvakrát, parity skript zelený | lokálne |
 | 3 | frontend prerobený proti migrovanému emulátoru | lokálne |
 | 4 | `deploy --only firestore:indexes` — **s predstihom dní**, indexy sa stavajú asynchrónne | aditívne |
-| 4c | `npm run deploy:indexes` ešte raz — pribudol šiesty index (`trainings: courseId + date`) | aditívne |
-| 5 | `npm run db:pull` tesne pred oknom — **toto je záloha** | — |
-| 6 | nasadiť read-only build s bannerom „Prebieha údržba systému" | `hosting:rollback` |
+| 4c | `npm run deploy:indexes` ešte raz — pribudol šiesty index (`trainings: courseId + date`) ✅ 28. 11. | aditívne |
+| 5 | `npm run db:pull` tesne pred oknom — **toto je záloha** ✅ 28. 11. | — |
+| 6a | `npm run deploy:maintenance` — pravidlá odmietnu každý klientský zápis ✅ 28. 11. | nasadiť späť `firestore.rules` |
+| 6b | `npm run deploy:readonly` — banner „Prebieha údržba systému" ✅ 28. 11. | `hosting:rollback` |
 | 7 | `migrate-trainings.mjs --target=prod --confirm` — píše len nové kolekcie | zmazať 3 nové kolekcie |
 | 8 | overiť: 709 tréningov (3 s `__dup`), 418 uzávierok, 66 osirelých | — |
 | 9 | nasadiť nový frontend + sprísnené `firestore.rules` naraz | rollback + staré pravidlá |
@@ -342,9 +363,9 @@ odbisektovať v 1500-riadkovom súbore bez testov.
 | 1 | odhlásenie bez zrušenia ostatným | `participants.<uid>: deleteField()` v transakcii; posledný odchádzajúci → zmazať dokument; odchod vlastníka → povýšiť najstaršieho podľa `joinedAt`. Niet podkolekcie, niet čo osirieť. |
 | 2 | úprava rezervácie | tá istá transakcia, `racersTotal` prepočítané z prečítanej mapy |
 | 3 | tréneri + pretekári | polia už v schéme; či sa tréneri rátajú do kapacity = `capacityMode` na kurze |
-| 4 | check-in na tréningu | `participants.<uid>.checkedInAt` — jeden zápis, bez transakcie |
+| 4 | ~~check-in na tréningu~~ | zrušené — pozri tabuľku funkcionalít vyššie |
 | 5 | mesačný report | jeden dotaz `(resortId, date)` — ~200 dokumentov/mesiac; `clubs`, `racersTotal` to robia takmer zadarmo |
-| 6 | klub si potvrdzuje sám | `confirmedAt` + `confirmedCount`; `status` sa preklopí keď `confirmedCount === participantCount` |
+| 6 | potvrdzovanie strediskom | `status` + `confirmedBy: "auto" | "resort"`; kluby nepotvrdzujú nič, takže po `confirmedCount` nezostalo ani pole, ani text v bunke kalendára |
 | 7 | admin presúva/vytvára za kluby | `createdOnBehalfOf`; presun = transakcia nad starým a novým slotom, deterministické ID robí kontrolu kolízie čítaním jedného dokumentu |
 | 8 | blokovanie jednotlivých blokov | už navrhnuté v `closures`, `scope:"session"` — bez migrácie |
 | 9 | spoločná poznámka | `note` + `noteUpdatedBy/At`, pravidlo na `participantUids` |
