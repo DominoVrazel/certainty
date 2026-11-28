@@ -14,6 +14,7 @@ import {
 import { format, addDays, set } from "date-fns";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../services/FirebaseService";
+import { cancelForEveryone, confirmAndNotify, sendEmail } from "../services/bookingActions";
 import { Link } from "react-router-dom";
 
 import ReservationModal from "./ReservationModal";
@@ -28,7 +29,8 @@ import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
 import CalendarWeek from "./calendar/CalendarWeek";
 import MoveTrainingModal from "./MoveTrainingModal";
 import { slotKey, useTrainingWeek } from "../hooks/useTrainingWeek";
-import { currentSeasons, forwardLimit, todayIso } from "../services/seasons";
+import { calendarCourseOrder, currentSeasons, forwardLimit, todayIso } from "../services/seasons";
+import { contactFrom, type ResortContact } from "../services/resorts";
 import { cutoffsFrom, DEFAULT_CUTOFFS, type ResortCutoffs } from "../services/policy";
 import { readWithRetry } from "../services/resilience";
 import { useAdminIdentity } from "../hooks/useAdminIdentity";
@@ -63,15 +65,6 @@ import "../ResortPage.css";
 import "../Calendar.css";
 import "./calendar/ResortCalendar.css";
 import resortHero from "../assets/images/resort-hero.jpg";
-
-/**
- * The resort's contact for the banner, as the app already hardcodes it in
- * ShowInfoModal. Temporary: it becomes a setting in the admin screen, and then
- * comes from the resort document like the name does.
- */
-const RESORT_CONTACT: Record<string, { email: string; phone?: string }> = {
-  bachledka: { email: "skola@bachledka.sk" },
-};
 
 interface ResortPageProps {
   resortId: string;
@@ -172,6 +165,8 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   );
 
   const [resortEmail, setResortEmail] = useState<string | null>(null);
+  // The banner's contact, set by the resort in Nastavenia strediska.
+  const [contact, setContact] = useState<ResortContact>({ email: "", phone: "" });
   /** Shown in the banner; the id until the resort document arrives. */
   const [resortName, setResortName] = useState<string>(resortId);
   /** The calendar's picked day and block; see CalendarWeek. */
@@ -238,18 +233,15 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           }
         }
 
-        if (fetchedCourses.length > 1) {
-          const secondCourse = fetchedCourses.splice(1, 1)[0];
-          fetchedCourses.unshift(secondCourse);
-        }
+        const ordered = calendarCourseOrder(fetchedCourses);
 
-        setCourses(fetchedCourses);
+        setCourses(ordered);
         setSeasons(fetchedSeasons);
         setCourseCapacities(courseCapacities);
         setIndividualLineCapacities(individualLineCapacities);
 
-        if (fetchedCourses.length > 0) {
-          setSelectedCourse(fetchedCourses[0].id);
+        if (ordered.length > 0) {
+          setSelectedCourse(ordered[0].id);
         }
       } catch (error) {
         console.error("Error fetching data: ", error);
@@ -266,6 +258,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         if (resortDoc.exists()) {
           const resortData = resortDoc.data();
           setResortEmail(resortData.email);
+          setContact(contactFrom(resortData));
           if (resortData.name) setResortName(resortData.name);
           setCutoffs(cutoffsFrom(resortData));
         } else {
@@ -319,87 +312,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     return days;
   };
 
-
-  const sendEmail = async (
-    reservationId: string | undefined,
-    subject: string,
-    recipient: string,
-    course: string | undefined,
-    courseName: string | undefined,
-    date: string | undefined,
-    startTime: string | undefined,
-    endTime: string | undefined,
-    lineNumber: number | undefined,
-    racers: number | undefined,
-    discipline: string | undefined,
-    category: string | undefined,
-    tickets: number | undefined,
-    promoCodesString: string | undefined,
-    userFirstName: string,
-    userSecondName: string,
-    userTelNumber: string | undefined,
-    userEmail: string | undefined,
-    emailIdentifier: string,
-    /**
-     * Whether the booking was confirmed on the spot. Trailing and optional so
-     * the mails that have nothing to say about confirmation stay untouched.
-     */
-    autoConfirmed?: boolean
-  ) => {
-    const sendEmailFunction = httpsCallable<{
-      reservationId: string | undefined;
-      emailData: {
-        recipient: string;
-        subject: string;
-        course: string | undefined;
-        courseName: string | undefined;
-        date: string | undefined;
-        startTime: string | undefined;
-        endTime: string | undefined;
-        lineNumber: number | undefined;
-        racers: number | undefined;
-        discipline: string | undefined;
-        category: string | undefined;
-        tickets: number | undefined;
-        promoCodesString: string | undefined;
-        userFirstName: string;
-        userSecondName: string;
-        userTelNumber: string | undefined;
-        userEmail: string | undefined;
-        emailIdentifier: string;
-        autoConfirmed?: boolean;
-      };
-    }>(functions, "sendEmail");
-    try {
-      const result = await sendEmailFunction({
-        reservationId: reservationId,
-        emailData: {
-          recipient,
-          subject,
-          course,
-          courseName,
-          date,
-          endTime,
-          lineNumber,
-          startTime,
-          racers,
-          discipline,
-          category,
-          tickets,
-          promoCodesString,
-          userFirstName,
-          userSecondName,
-          userTelNumber,
-          userEmail,
-          emailIdentifier,
-          autoConfirmed,
-        },
-      });
-      console.log("Email sent:", result);
-    } catch (error) {
-      console.error("Error sending email:", error);
-    }
-  };
 
   /**
    * Opens the booking form for a free time block.
@@ -617,45 +529,12 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
     setVerifyLoadingState(LoaderState.Loading);
     try {
+      // Cancelling for everyone tells the clubs that lose the training; the
+      // recipients come off the training itself (see bookingActions).
       if (cancellingForEveryone) {
-        await cancelTraining(training.id);
+        await cancelForEveryone(training);
       } else {
         await leaveTraining(training.id, uid);
-      }
-
-      // The clubs that lose the training are the ones who need telling, so the
-      // recipients come off the training itself. Reading them from
-      // localStorage addressed the mail to whoever was clicking — which, since
-      // only an admin ever gets here, meant the admin told themselves and the
-      // affected clubs heard nothing.
-      if (cancellingForEveryone) {
-        await Promise.all(
-          Object.values(training.participants ?? {}).map((p) =>
-            p.email
-              ? sendEmail(
-                  undefined,
-                  `Zrušený tréning ${training.date} ${training.session.startTime}`,
-                  p.email,
-                  training.courseId,
-                  training.courseName ?? undefined,
-                  training.date,
-                  training.session.startTime,
-                  training.session.endTime,
-                  training.lineNumber,
-                  undefined,
-                  training.discipline ?? undefined,
-                  training.category ?? undefined,
-                  undefined,
-                  undefined,
-                  p.firstName ?? "",
-                  p.secondName ?? "",
-                  undefined,
-                  p.email,
-                  "USER_DELETE_RES"
-                )
-              : Promise.resolve()
-          )
-        );
       }
     } catch (error) {
       console.error("Error leaving training: ", error);
@@ -697,36 +576,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
     try {
       setVerifyLoadingState(LoaderState.Loading);
-      await confirmTraining(training.id);
-
-      // The clubs on it are the ones who need telling.
-      await Promise.all(
-        Object.values(training.participants ?? {}).map((p) =>
-          p.email
-            ? sendEmail(
-                training.id,
-                `Vaša rezervácia na ${training.date} bola potvrdená`,
-                p.email,
-                training.courseId,
-                training.courseName ?? undefined,
-                training.date,
-                training.session.startTime,
-                training.session.endTime,
-                training.lineNumber,
-                undefined,
-                training.discipline ?? undefined,
-                training.category ?? undefined,
-                undefined,
-                undefined,
-                p.firstName ?? "",
-                p.secondName ?? "",
-                undefined,
-                p.email,
-                "USER_ACCEPTED_RES"
-              )
-            : Promise.resolve()
-        )
-      );
+      await confirmAndNotify(training);
     } catch (error) {
       console.error("Error confirming training: ", error);
       alert(
@@ -1069,7 +919,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   );
 
   const courseSeasons = selectedCourse ? seasons[selectedCourse] ?? [] : [];
-  const contact = RESORT_CONTACT[resortId.toLowerCase()];
   // Every current season of the slope in one calendar: seasons may not
   // overlap (see seasons.ts), so their weeks never collide.
   const courseWeeks = useMemo(
@@ -1099,12 +948,14 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           <h1 className="rc-hero-h">{resortName}</h1>
           <p className="rc-hero-sub">Rezervácia tréningových tratí</p>
         </div>
-        {contact && (
+        {(contact.email || contact.phone) && (
           <div className="rc-hero-contact">
-            <a href={`mailto:${contact.email}`}>
-              <i className="fas fa-envelope" aria-hidden="true"></i>
-              {contact.email}
-            </a>
+            {contact.email && (
+              <a href={`mailto:${contact.email}`}>
+                <i className="fas fa-envelope" aria-hidden="true"></i>
+                {contact.email}
+              </a>
+            )}
             {contact.phone && (
               <a href={`tel:${contact.phone.replace(/\s+/g, "")}`} className="rc-num">
                 <i className="fas fa-phone-alt" aria-hidden="true"></i>
@@ -1292,6 +1143,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           {isShowInfoModalOpen && (
             <ShowInfoModal
               isOpen={isShowInfoModalOpen}
+              contactEmail={contact.email}
               onClose={() => setisShowInfoModalOpen(false)}
             />
           )}

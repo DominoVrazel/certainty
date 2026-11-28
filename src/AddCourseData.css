@@ -40,3 +40,9 @@
     visibility: visible;
     opacity: 1;
   }
+/* AdminPage.css still gives .add-course-form the old block's 2vw padding and
+   auto margin; inside the redesigned panel the form is the panel body. */
+.ad-panel .add-course-form {
+  padding: 18px;
+  margin: 0;
+}

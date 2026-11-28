@@ -5,6 +5,7 @@ import {
   createVerifiedAccount,
   openAccountMenu,
   uniqueEmail,
+  openAdminSection,
 } from "./helpers";
 
 /**
@@ -40,33 +41,36 @@ test("a resort administrator is never asked which resort", async ({ page }) => {
   await signIn(page, RESORT_ADMIN);
   await page.goto("/AdminPage");
 
-  // Each of the three places that used to ask says which resort instead.
-  for (const id of [
-    "course-resort-fixed",
-    "season-resort-fixed",
-    "settings-resort-fixed",
-  ]) {
-    await expect(page.getByTestId(id)).toContainText("Bachledka", {
-      timeout: 30_000,
-    });
-  }
-
-  // And the slope list is already loaded, rather than waiting for a choice.
-  await expect(page.getByTestId("existing-courses")).toBeVisible({
+  // The header says which resort instead of offering a picker — and that one
+  // place is what every section works on.
+  await expect(page.getByTestId("settings-resort-fixed")).toContainText("Bachledka", {
     timeout: 30_000,
   });
+  await expect(page.locator("#settings-resort")).toHaveCount(0);
+  await expect(page.locator(".ad-side-foot")).toContainText("administrátor — Bachledka");
+
+  // And the slope list is already loaded, rather than waiting for a choice.
+  await openAdminSection(page, "Zjazdovky");
   await expect(page.getByTestId("existing-courses").getByText(/Krajňáka/))
     .toBeVisible({ timeout: 30_000 });
 
-  // Creating a resort is not theirs, so neither the form nor the list of
-  // resorts to delete one from is there.
+  // Creating or deleting a resort is not theirs: the section is not offered.
+  await expect(page.locator(".ad-nav-item", { hasText: "Strediská" })).toHaveCount(0);
   await expect(page.locator(".add-resort-form")).toHaveCount(0);
   await expect(page.getByTestId("existing-resorts")).toHaveCount(0);
 
-  // Nor is handing out roles.
-  await page.getByRole("button", { name: /Štatistiky strediska/ }).click();
-  await expect(page.getByTestId("users-list")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".user-role-select")).toHaveCount(0);
+  // Roles, up to an administrator of their own resort — and not on their own
+  // account, nor on the superadministrator's.
+  await openAdminSection(page, "Používatelia");
+  const users = page.getByTestId("users-list");
+  await expect(users).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".user-role-select").first()).toBeVisible();
+  await expect(users.locator("tr", { hasText: RESORT_ADMIN }).locator("select")).toHaveCount(0);
+  await expect(users.locator("tr", { hasText: ADMIN_EMAIL }).locator("select")).toHaveCount(0);
+  await expect(page.locator(".user-role-select").first().locator("option")).toHaveText([
+    "klub",
+    "administrátor — Bachledka",
+  ]);
 });
 
 test("the superadministrator keeps the choice, and hands out roles", async ({
@@ -75,20 +79,22 @@ test("the superadministrator keeps the choice, and hands out roles", async ({
   await signIn(page, ADMIN_EMAIL);
   await page.goto("/AdminPage");
 
+  await expect(page.locator("#settings-resort")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("settings-resort-fixed")).toHaveCount(0);
+
+  await openAdminSection(page, "Strediská");
   await expect(page.locator(".add-resort-form")).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.locator("#settings-resort")).toBeVisible();
-  await expect(page.getByTestId("settings-resort-fixed")).toHaveCount(0);
 
-  await page.getByRole("button", { name: /Štatistiky strediska/ }).click();
+  await openAdminSection(page, "Používatelia");
   const roles = page.locator(".user-role-select").first();
   await expect(roles).toBeVisible({ timeout: 30_000 });
   // The resort's own administrator shows as exactly that.
   await expect(
     page
       .getByTestId("users-list")
-      .locator("li", { hasText: RESORT_ADMIN })
+      .locator("tr", { hasText: RESORT_ADMIN })
       .locator("select")
   ).toHaveValue("admin:Bachledka");
 });

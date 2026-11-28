@@ -1,11 +1,13 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { db } from "../services/FirebaseService"; // Ensure this path is correct
+import { db } from "../services/FirebaseService";
 
 interface AddPromoCodesProps {
   selectedResort: string | null;
   onUpdate: () => void;
 }
+
+const NO_FILE = "Žiadny súbor";
 
 function csvToJson(csvString: string): any[] {
   try {
@@ -28,23 +30,33 @@ function csvToJson(csvString: string): any[] {
   }
 }
 
+/**
+ * Ticket promo codes from a CSV, as one field of the "Logo a promokódy"
+ * panel: the parent owns the panel, this renders the label, the upload box
+ * and its button. The codes are appended to the resort's `promocodes` array.
+ */
 const AddPromocodes: React.FC<AddPromoCodesProps> = ({
   selectedResort,
   onUpdate,
 }) => {
   const [csvData, setCsvData] = useState<any[]>([]);
   const [csvFile, setCsvFile] = useState<File | null>(null);
-  const [fileName, setFileName] = useState<string>("Vybrať súbor...");
+  const [fileName, setFileName] = useState<string>(NO_FILE);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
+    setError(null);
+    setDone(null);
     const file = event.target.files?.[0];
     if (file) {
       if (file.type !== "text/csv") {
-        alert("Neplatný formát súboru. Prosím nahrajte CSV súbor.");
+        setError("Neplatný formát súboru. Vyberte CSV súbor.");
+        event.target.value = "";
         return;
       }
       setCsvFile(file);
@@ -55,21 +67,24 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
         const csvString = e.target?.result as string;
         const jsonData = csvToJson(csvString);
         setCsvData(jsonData);
-        console.log("Parsed CSV Data:", jsonData);
       };
       reader.readAsText(file);
     }
   };
 
   const handleAddPromoCodes = async () => {
-    if (!selectedResort || !csvFile) {
-      alert("Prosím vyberte stredisko a nahrajte CSV súbor.");
+    setError(null);
+    setDone(null);
+    if (!selectedResort) {
+      setError("Najprv vyberte stredisko.");
+      return;
+    }
+    if (!csvFile) {
+      setError("Najprv vyberte CSV súbor.");
       return;
     }
 
     setLoading(true);
-    setError(null);
-
     try {
       const resortDocRef = doc(db, "resorts", selectedResort);
       const resortDoc = await getDoc(resortDocRef);
@@ -78,39 +93,63 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
         const existingPromoCodes = data.promocodes || [];
         const updatedPromoCodes = [...existingPromoCodes, ...csvData];
         await updateDoc(resortDocRef, { promocodes: updatedPromoCodes });
-        alert("Promo kódy úspešne pridané!");
+        setDone(`Pridané promokódy: ${csvData.length}.`);
+        setCsvFile(null);
+        setCsvData([]);
+        setFileName(NO_FILE);
+        if (fileInputRef.current) fileInputRef.current.value = "";
         onUpdate();
       } else {
-        alert("Stredisko neexistuje.");
+        setError("Stredisko neexistuje.");
       }
     } catch (err) {
       console.error("Chyba pri pridávaní promo kódov: ", err);
-      setError("Chyba pri pridávaní promo kódov.");
+      setError("Promokódy sa nepodarilo pridať.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="add-promocodes-container">
-      <h3 className="content-label">Pridať Promo Kódy</h3>
-      <div>
-        <label className="custom-file-upload">
-          <input type="file" accept=".csv" onChange={handleFileUpload} hidden />
-          <span className="upload-icon">
-            <i className="fa fa-upload" aria-hidden="true"></i>
-          </span>{" "}
-          {fileName}
+    <div className="ad-field">
+      <span>Promokódy na lístky</span>
+      <div className="ad-upload">
+        <span className="file">{fileName}</span>
+        <label className="ad-btn sm ghost">
+          Vybrať CSV
+          <input
+            type="file"
+            className="ad-file-input"
+            accept=".csv"
+            onChange={handleFileUpload}
+            ref={fileInputRef}
+          />
         </label>
       </div>
-      <button
-        className="btn btn-primary"
-        onClick={handleAddPromoCodes}
-        disabled={loading}
-      >
-        {loading ? "Pridávam..." : "Pridať Promo Kódy"}
-      </button>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      <p className="ad-hint">
+        Kódy sa pridajú k existujúcim. Klub dostane kód e-mailom pri rezervácii
+        s lístkami.
+      </p>
+      {error && (
+        <p className="ad-msg-err" role="alert">
+          {error}
+        </p>
+      )}
+      {done && (
+        <p className="ad-msg-ok" role="status">
+          {done}
+        </p>
+      )}
+      <div className="ad-row">
+        <button
+          type="button"
+          className="ad-btn sm"
+          onClick={handleAddPromoCodes}
+          disabled={loading}
+        >
+          {loading ? "Pridávam…" : "Pridať promokódy"}
+        </button>
+      </div>
     </div>
   );
 };

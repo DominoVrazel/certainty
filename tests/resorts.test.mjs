@@ -10,7 +10,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { whyResortNotDeletable } from "../src/services/policy.ts";
+import { contactFrom, whyResortNotDeletable } from "../src/services/policy.ts";
 
 describe("deleting a resort", () => {
   test("an empty one goes", () => {
@@ -47,5 +47,29 @@ describe("deleting a resort", () => {
       whyResortNotDeletable({ trainings: 5, closures: 0 }) ?? "",
       /sezónne kalendáre/
     );
+  });
+});
+
+describe("the contact a resort's banner shows", () => {
+  test("is what the resort set", () => {
+    assert.deepEqual(
+      contactFrom({ email: "mail@x.sk", contact: { email: " a@b.sk ", phone: "0900 1" } }),
+      { email: "a@b.sk", phone: "0900 1" }
+    );
+  });
+
+  test("falls back to the booking address when never set", () => {
+    assert.deepEqual(contactFrom({ email: "skola@x.sk" }), {
+      email: "skola@x.sk",
+      phone: "",
+    });
+    assert.deepEqual(contactFrom(null), { email: "", phone: "" });
+  });
+
+  test("once set, an empty address stays empty", () => {
+    assert.deepEqual(contactFrom({ email: "skola@x.sk", contact: { email: "" } }), {
+      email: "",
+      phone: "",
+    });
   });
 });

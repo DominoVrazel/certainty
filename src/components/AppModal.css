@@ -326,6 +326,11 @@
   margin: 0;
   color: #121820;
 }
+.app-modal .rd-club {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
 .app-modal .rd-kv small {
   display: block;
   font-size: 12.5px;

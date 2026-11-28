@@ -128,13 +128,48 @@ service cloud.firestore {
                     && request.resource.data.get('isSuperAdmin', false) == false
                     && request.resource.data.get('resortId', '') == '';
 
-      // Roles are the superadministrator's to hand out. An administrator can
-      // still fix a club's phone number, but may not make another
-      // administrator — nor promote themselves past their own resort, which
-      // is what `isAdmin()` alone allowed: every admin could grant every
-      // power they did not have.
+      // The role on an account an administrator may change: a club's, or an
+      // administrator's of a resort they administer. Never a
+      // superadministrator's. Mirrors `mayChangeRole` in src/services/roles.ts.
+      function withinReach() {
+        return resource.data.get('isSuperAdmin', false) == false
+          && (resource.data.get('isAdmin', false) == false
+              || administers(resource.data.get('resortId', '')));
+      }
+
+      // The role an administrator may hand out: a club, or an administrator
+      // of a resort they administer. Not a superadministrator, and not an
+      // administrator with no resort, who would reach every resort. Mirrors
+      // `mayGrant`.
+      function grantable() {
+        return request.resource.data.get('isSuperAdmin', false) == false
+          && ((request.resource.data.get('isAdmin', false) == false
+               && request.resource.data.get('resortId', null) in [null, ''])
+              || (request.resource.data.get('isAdmin', false) == true
+                  && request.resource.data.get('resortId', null) is string
+                  && request.resource.data.resortId != ''
+                  && administers(request.resource.data.resortId)));
+      }
+
+      // A role change and nothing else, so it cannot carry a profile edit.
+      function roleOnly() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isAdmin', 'isSuperAdmin', 'resortId']);
+      }
+
+      // Every role is the superadministrator's to hand out. An administrator
+      // may make a club an administrator of their own resort, or take that
+      // back — but not touch a superadministrator, not grant more than they
+      // hold, and not change their own role. The old ruleset let any admin
+      // write any user document: every admin could grant every power they
+      // did not have.
       allow update: if isSuperAdmin()
                     || (isAdmin() && sameRole())
+                    || (isAdmin()
+                        && request.auth.uid != userId
+                        && roleOnly()
+                        && withinReach()
+                        && grantable())
                     || (signedIn()
                         && request.auth.uid == userId
                         && sameRole()

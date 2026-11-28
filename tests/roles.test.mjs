@@ -15,6 +15,8 @@ import {
   identityFrom,
   mayAdminister,
   mayAssignRoles,
+  mayChangeRole,
+  mayGrant,
   mayCreateResorts,
   needsResortAssignment,
   NOBODY,
@@ -67,6 +69,40 @@ describe("creating resorts and handing them out", () => {
       assert.equal(mayCreateResorts(who), false);
       assert.equal(mayAssignRoles(who), false);
     }
+  });
+});
+
+describe("changing somebody's role", () => {
+  const jasna = identityFrom({ isAdmin: true, resortId: "Jasna" });
+  const bachledkaAdmin = identityFrom({ isAdmin: true, resortId: "Bachledka" });
+
+  test("a resort administrator reaches clubs and their own resort's administrators", () => {
+    assert.equal(mayChangeRole(bachledka, club, false), true);
+    assert.equal(mayChangeRole(bachledka, bachledkaAdmin, false), true);
+    assert.equal(mayChangeRole(bachledka, jasna, false), false);
+    assert.equal(mayChangeRole(bachledka, legacy, false), false);
+    assert.equal(mayChangeRole(bachledka, sysadmin, false), false);
+  });
+
+  test("but never their own account", () => {
+    assert.equal(mayChangeRole(bachledka, bachledka, true), false);
+    assert.equal(mayChangeRole(sysadmin, sysadmin, true), true);
+  });
+
+  test("and grants at most an administrator of their own resort", () => {
+    assert.equal(mayGrant(bachledka, club), true);
+    assert.equal(mayGrant(bachledka, bachledkaAdmin), true);
+    assert.equal(mayGrant(bachledka, jasna), false);
+    assert.equal(mayGrant(bachledka, legacy), false);
+    assert.equal(mayGrant(bachledka, sysadmin), false);
+  });
+
+  test("the superadministrator grants anything, and a club nothing", () => {
+    for (const next of [club, bachledkaAdmin, legacy, sysadmin]) {
+      assert.equal(mayGrant(sysadmin, next), true);
+      assert.equal(mayGrant(club, next), false);
+    }
+    assert.equal(mayChangeRole(club, club, false), false);
   });
 });
 

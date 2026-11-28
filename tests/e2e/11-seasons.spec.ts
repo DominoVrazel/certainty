@@ -4,6 +4,7 @@ import {
   DEV_PASSWORD,
   deleteSeason,
   openAccountMenu,
+  openAdminSection,
   seasonIds,
 } from "./helpers";
 
@@ -81,27 +82,24 @@ test("the admin screens call a slope a zjazdovka", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
   await page.goto("/AdminPage");
-  await page.getByText(/Tvorba strediska/i).first().click();
+  await openAdminSection(page, "Zjazdovky");
 
-  await expect(
-    page.getByText("Názov novej tréningovej zjazdovky:", { exact: false })
-  ).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Kapacita zjazdovky:")).toBeVisible();
-
-  // The season block reveals its slope picker only once a resort is chosen.
-  const seasonBlock = page.locator(".add-season-form");
-  await seasonBlock.locator("select").first().selectOption("Bachledka");
-  await expect(
-    seasonBlock.getByText("Vybrať tréningovú zjazdovku:", { exact: false })
-  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Názov zjazdovky", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText("Počet tratí", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Pridať zjazdovku" })
   ).toBeVisible();
 
   // The per-line wording stays: these really are lines on a slope.
-  await expect(page.getByText("Maximum pretekárov na jednej trati.")).toHaveCount(
-    1
-  );
+  await expect(
+    page.getByText("Maximum na jednej trati v jednom bloku")
+  ).toHaveCount(1);
+
+  // The seasons are chosen by slope, under that name.
+  await openAdminSection(page, "Sezóny");
+  await expect(page.getByLabel("Zjazdovka")).toBeVisible({ timeout: 20_000 });
 });
 
 /**
@@ -130,23 +128,23 @@ test("the season form lists what exists and refuses an overlap", async ({
   await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
   await page.goto("/AdminPage");
-  await page.getByText(/Tvorba strediska/i).first().click();
+  await openAdminSection(page, "Sezóny");
 
+  // The resort comes from the header picker (Bachledka is the first); the
+  // slope from the select in the list's header.
   const form = page.locator(".add-season-form");
-  const selects = form.locator("select");
-  await expect(selects.first()).toBeVisible({ timeout: 30_000 });
-  await selects.first().selectOption("Bachledka");
-  await expect(selects.nth(1)).toBeVisible({ timeout: 20_000 });
-  await selects.nth(1).selectOption(KRAJNAKA);
+  const slope = page.getByLabel("Zjazdovka");
+  await expect(slope).toBeVisible({ timeout: 30_000 });
+  await slope.selectOption(KRAJNAKA);
 
   // What is already there, with the dates — which is the point: a clash should
   // be apparent before anything is typed.
   const list = page.getByTestId("existing-seasons");
   await expect(list).toContainText("dg 2026/2027", { timeout: 20_000 });
-  await expect(list).toContainText("2026-07-21");
-  await expect(list).toContainText("2027-01-21");
+  await expect(list).toContainText("21.07.2026");
+  await expect(list).toContainText("21.01.2027");
 
-  const name = form.getByPlaceholder("Zadajte názov");
+  const name = form.getByPlaceholder("Sezóna 2027/2028");
   const dates = form.locator('input[type="date"]');
   const save = form.getByRole("button", { name: /Pridať kalendár/ });
 

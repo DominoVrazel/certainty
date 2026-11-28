@@ -9,9 +9,12 @@ import uprava_mojej_rezervacie from "../assets/images/uprava_mojej_rezervacie.pn
 interface ShowInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** The resort's contact address, from Nastavenia strediska. */
+  contactEmail?: string;
 }
 
-const ShowInfoModal: React.FC<ShowInfoModalProps> = ({ isOpen, onClose }) => {
+const ShowInfoModal: React.FC<ShowInfoModalProps> = ({ isOpen, onClose, contactEmail }) => {
+  const email = contactEmail || "skola@bachledka.sk";
   const [activeTab, setActiveTab] = useState<string>("tab1");
 
   const renderContent = () => {
@@ -21,7 +24,7 @@ const ShowInfoModal: React.FC<ShowInfoModalProps> = ({ isOpen, onClose }) => {
           <div className="tab-content">
             <p className="article-heading">
               V prípade otázok píšte na emailovú adresu:{" "}
-              <b>skola@bachledka.sk</b>{" "}
+              <b>{email}</b>{" "}
             </p>
             <p className="article-heading">
               Pre <b>najaktúalnejšie informácie</b> pridajte sa do našej{" "}
@@ -46,7 +49,7 @@ const ShowInfoModal: React.FC<ShowInfoModalProps> = ({ isOpen, onClose }) => {
             <h3 className="article-heading">
               <b>
                 Ak je rezerácia potvrdená strediskom, nie je možné ju zmazať. Ak
-                chcete rezerváciu zmazať kontaktujte nás na skola@bachledka.sk
+                chcete rezerváciu zmazať kontaktujte nás na {email}
               </b>
             </h3>
             <h3 className="article-heading">

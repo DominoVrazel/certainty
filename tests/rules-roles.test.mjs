@@ -287,19 +287,64 @@ describe("handing out roles", () => {
     );
   });
 
-  test("an administrator cannot make another one", async () => {
+  // The writes the admin screen sends: all three fields, every time.
+  const asClub = { isAdmin: false, isSuperAdmin: false, resortId: null };
+  const adminOf = (resortId) => ({ isAdmin: true, isSuperAdmin: false, resortId });
+
+  test("an administrator makes a club an administrator of their own resort", async () => {
+    await assertSucceeds(
+      updateDoc(doc(bachledka, "users", CLUB), adminOf("Bachledka"))
+    );
+  });
+
+  test("and takes it back", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      updateDoc(doc(ctx.firestore(), "users", CLUB), adminOf("Bachledka"))
+    );
+    await assertSucceeds(updateDoc(doc(bachledka, "users", CLUB), asClub));
+  });
+
+  test("but grants nothing past an administrator of their own resort", async () => {
     // This is what the old ruleset allowed: any admin could write any user
     // document, which includes handing out the flag they were checked for.
+    await assertFails(
+      updateDoc(doc(bachledka, "users", CLUB), {
+        isAdmin: true,
+        isSuperAdmin: true,
+        resortId: null,
+      })
+    );
+    await assertFails(updateDoc(doc(bachledka, "users", CLUB), adminOf("Jasna")));
+    // No resort named would reach every resort.
+    await assertFails(updateDoc(doc(bachledka, "users", CLUB), adminOf(null)));
     await assertFails(updateDoc(doc(bachledka, "users", CLUB), { isAdmin: true }));
   });
 
-  test("an administrator cannot promote themselves past their resort", async () => {
+  test("and cannot touch another resort's administrator, or the superadministrator", async () => {
+    await assertFails(updateDoc(doc(bachledka, "users", JASNA_ADMIN), asClub));
+    await assertFails(updateDoc(doc(bachledka, "users", SYSADMIN), asClub));
+    await assertFails(
+      updateDoc(doc(bachledka, "users", SYSADMIN), adminOf("Bachledka"))
+    );
+  });
+
+  test("a role change carries nothing else with it", async () => {
+    await assertFails(
+      updateDoc(doc(bachledka, "users", CLUB), {
+        ...adminOf("Bachledka"),
+        isVerified: false,
+      })
+    );
+  });
+
+  test("an administrator cannot change their own role", async () => {
     await assertFails(
       updateDoc(doc(bachledka, "users", BACHLEDKA_ADMIN), { isSuperAdmin: true })
     );
     await assertFails(
       updateDoc(doc(bachledka, "users", BACHLEDKA_ADMIN), { resortId: "Jasna" })
     );
+    await assertFails(updateDoc(doc(bachledka, "users", BACHLEDKA_ADMIN), asClub));
   });
 
   test("but can still fix a club's details", async () => {
@@ -360,11 +405,26 @@ describe("an administrator nobody has assigned a resort to", () => {
     await assertSucceeds(deleteDoc(doc(legacy, "trainings", "t-Bachledka")));
   });
 
-  test("but still cannot create a resort or hand out a role", async () => {
+  test("but still cannot create a resort, or make an administrator like itself", async () => {
     await assertFails(
       setDoc(doc(legacy, "resorts", "Donovaly"), { name: "Donovaly" })
     );
     await assertFails(updateDoc(doc(legacy, "users", CLUB), { isAdmin: true }));
+    await assertFails(
+      updateDoc(doc(legacy, "users", CLUB), {
+        isAdmin: true,
+        isSuperAdmin: false,
+        resortId: null,
+      })
+    );
+    // A named resort is within its reach, like everything else is.
+    await assertSucceeds(
+      updateDoc(doc(legacy, "users", CLUB), {
+        isAdmin: true,
+        isSuperAdmin: false,
+        resortId: "Jasna",
+      })
+    );
   });
 });
 

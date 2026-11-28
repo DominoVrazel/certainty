@@ -4,6 +4,7 @@ import {
   DEV_PASSWORD,
   deleteMyTrainings,
   openAccountMenu,
+  openAdminSection,
   slotDetail,
 } from "./helpers";
 
@@ -152,19 +153,19 @@ test.describe("admin", () => {
   test("the admin page loads and lists clubs", async ({ page }) => {
     await page.goto("/AdminPage");
 
-    // The greeting names the role: this account is the superadministrator,
-    // a resort's own administrator reads "VITAJ, ADMINISTRÁTOR — <resort>".
-    await expect(page.getByText(/VITAJ, (ADMINISTR|SPRÁVCA)/i)).toBeVisible({
+    // The sidebar names the role: this account is the superadministrator,
+    // a resort's own administrator reads "administrátor — <resort>".
+    await expect(page.locator(".ad-side-foot")).toContainText(/správca systému|administrátor/, {
       timeout: 30_000,
     });
 
-    // The statistics tab lists every club — a read only an admin is allowed,
-    // so an empty list here means the token never reached Firestore.
-    await page.getByText(/Štatistiky strediska/i).first().click();
+    // Používatelia lists every club — a read only an admin is allowed, so an
+    // empty table here means the token never reached Firestore.
+    await openAdminSection(page, "Používatelia");
     await expect(page.getByText("Žiadni užívatelia")).toHaveCount(0, {
       timeout: 30_000,
     });
-    await expect(page.locator(".users-list li").first()).toBeVisible({
+    await expect(page.getByTestId("users-list").locator("tbody tr").first()).toBeVisible({
       timeout: 30_000,
     });
 
@@ -180,11 +181,14 @@ test.describe("admin", () => {
     const lockButton = page.locator("button.track-toggle-button").first();
     await expect(lockButton).toBeVisible();
 
-    page.once("dialog", (d) => d.accept());
-    await lockButton.click();
-
+    // The calendar re-renders once more while the admin's identity and the
+    // closures arrive, and a click on the button it replaces goes nowhere.
+    // Retry the click until the window is there, rather than guessing a wait.
     const reason = page.locator("textarea").first();
-    await expect(reason).toBeVisible({ timeout: 10_000 });
+    await expect(async () => {
+      if (!(await reason.isVisible())) await lockButton.click();
+      await expect(reason).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await reason.fill("E2E údržba");
     page.once("dialog", (d) => d.accept());
     await page

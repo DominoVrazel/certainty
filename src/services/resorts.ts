@@ -10,7 +10,14 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "./FirebaseService";
-import { cutoffsFrom, whyResortNotDeletable, type ResortCutoffs } from "./policy";
+import {
+  cutoffsFrom,
+  whyResortNotDeletable,
+  type ResortContact,
+  type ResortCutoffs,
+} from "./policy";
+
+export { contactFrom, type ResortContact } from "./policy";
 import { assertWritable } from "./maintenance";
 
 /**
@@ -69,6 +76,19 @@ export async function setCutoffs(
   cutoffs: ResortCutoffs
 ): Promise<void> {
   await updateDoc(doc(db, "resorts", resortId), { ...cutoffs });
+}
+
+/* --------------------------------------------------------------- contact --- */
+
+/** Only the resort's administrator, or a superadministrator; the rules say so. */
+export async function setContact(
+  resortId: string,
+  contact: ResortContact
+): Promise<void> {
+  assertWritable();
+  await updateDoc(doc(db, "resorts", resortId), {
+    contact: { email: contact.email.trim(), phone: contact.phone.trim() },
+  });
 }
 
 /* -------------------------------------------------------------- removing --- */

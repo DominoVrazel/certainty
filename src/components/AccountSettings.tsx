@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/FirebaseService";
 import { User } from "../App";
@@ -24,6 +25,20 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
   );
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Back to wherever they came from — the calendar, or the admin screen. A
+  // page opened straight from a link has nowhere to go back to in the app, so
+  // that one goes to the start page instead of out of the site.
+  const goBack = () => (location.key === "default" ? navigate("/") : navigate(-1));
+  const backButton = (
+    <button type="button" className="acc-back" onClick={goBack}>
+      <i className="fas fa-arrow-left" aria-hidden="true"></i> Späť
+    </button>
+  );
+  const [saving, setSaving] = useState(false);
+  const email = (formData as User & { email?: string }).email;
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -56,6 +71,7 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
       ...formData,
       [name]: value,
     });
+    setSaved(false);
   };
 
   const isValidPhoneNumber = (tel_number: string): boolean => {
@@ -97,7 +113,8 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
       return;
     }
 
-    if (!isValidZSL_code(formData.ZSL_code)) {
+    // Optional, as the form says: only a number that is there gets checked.
+    if (formData.ZSL_code && !isValidZSL_code(formData.ZSL_code)) {
       setErrorMessage(
         "Neplatné ZSL číslo. Zadajte pre klub: 3 číslie, pre pretekára: 6 číslie."
       );
@@ -108,6 +125,7 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
 
     if (userId) {
       const userDocRef = doc(db, "users", userId);
+      setSaving(true);
       try {
         await updateDoc(userDocRef, { ...formData });
         setUser(formData); // Update state in App component
@@ -116,19 +134,29 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
         localStorage.setItem("userSportClub", formData.sportClub);
         localStorage.setItem("userZSL_code", formData.ZSL_code);
         setErrorMessage(null);
-        alert("Nastavenia účtu boli úspešne aktualizované!");
+        setSaved(true);
       } catch (error) {
         console.error("Error updating account settings: ", error);
-        setErrorMessage("Failed to update account settings.");
+        setErrorMessage("Údaje sa nepodarilo uložiť. Skúste to znova.");
+      } finally {
+        setSaving(false);
       }
     } else {
       console.error("User ID is not available in localStorage.");
-      setErrorMessage("User ID is not available in localStorage.");
+      setErrorMessage("Nie ste prihlásený. Prihláste sa a skúste to znova.");
     }
   };
 
   if (!user) {
-    return <div>Nepríhlasený používateľ.</div>;
+    return (
+      <div className="acc-page">
+        <div className="acc-top">{backButton}</div>
+        <div className="acc-card">
+          <h1>Nastavenia účtu</h1>
+          <p className="acc-intro">Na zmenu údajov sa najprv prihláste.</p>
+        </div>
+      </div>
+    );
   }
 
   if (verifyLoadingState === LoaderState.Loading) {
@@ -140,50 +168,58 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
   }
 
   return (
-    <div className="account-settings-container">
-      <h2>Nastavenia účtu</h2>
-      <p>
-        V nastaveniach účtu môžete zmeniť Vaše osobné údaje. Jednoducho dané
-        údaje prepíšte a zakliknite "Upraviť nastavenia".
-      </p>
-      {errorMessage && <div className="error-message">{errorMessage}</div>}
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>
-            <b>Meno:</b>
+    <div className="acc-page">
+      <div className="acc-top">{backButton}</div>
+      <div className="acc-card">
+        <h1>Nastavenia účtu</h1>
+        <p className="acc-intro">
+          Údaje, pod ktorými rezervujete a ktoré stredisko vidí pri vašich
+          rezerváciách.
+        </p>
+        {email && (
+          <p className="acc-email">
+            <i className="fas fa-envelope" aria-hidden="true"></i> {email}
+          </p>
+        )}
+
+        <form className="acc-form" onSubmit={handleSubmit} noValidate>
+          <div className="acc-row">
+            <label className="acc-field">
+              <span>Meno</span>
+              <input
+                type="text"
+                name="firstName"
+                autoComplete="given-name"
+                value={formData.firstName}
+                onChange={handleInputChange}
+              />
+            </label>
+            <label className="acc-field">
+              <span>Priezvisko</span>
+              <input
+                type="text"
+                name="secondName"
+                autoComplete="family-name"
+                value={formData.secondName}
+                onChange={handleInputChange}
+              />
+            </label>
+          </div>
+          <label className="acc-field">
+            <span>Telefónne číslo</span>
             <input
-              type="text"
-              name="firstName"
-              value={formData.firstName}
-              onChange={handleInputChange}
-            />
-          </label>
-        </div>
-        <div>
-          <label>
-            <b>Priezvisko:</b>
-            <input
-              type="text"
-              name="secondName"
-              value={formData.secondName}
-              onChange={handleInputChange}
-            />
-          </label>
-        </div>
-        <div>
-          <label>
-            <b>Telefónne číslo:</b>
-            <input
-              type="text"
+              type="tel"
               name="tel_number"
+              autoComplete="tel"
+              className="acc-num"
+              placeholder="+421900000000"
               value={formData.tel_number}
               onChange={handleInputChange}
             />
+            <small>S predvoľbou, bez medzier.</small>
           </label>
-        </div>
-        <div>
-          <label>
-            <b>Športový klub:</b>
+          <label className="acc-field">
+            <span>Športový klub</span>
             <input
               type="text"
               name="sportClub"
@@ -191,20 +227,37 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
               onChange={handleInputChange}
             />
           </label>
-        </div>
-        <div>
-          <label>
-            <b>ZSL číslo:</b> (nepovinné, iba pre členov ZSL)
+          <label className="acc-field">
+            <span>
+              ZSL číslo <em>nepovinné</em>
+            </span>
             <input
               type="text"
               name="ZSL_code"
+              inputMode="numeric"
+              className="acc-num"
               value={formData.ZSL_code}
               onChange={handleInputChange}
             />
+            <small>Pre klub 3 číslice, pre pretekára 6 číslic.</small>
           </label>
-        </div>
-        <button type="submit">Upraviť nastavenia</button>
-      </form>
+
+          {errorMessage && (
+            <p className="acc-msg err" role="alert">
+              {errorMessage}
+            </p>
+          )}
+          {saved && (
+            <p className="acc-msg ok" role="status">
+              <i className="fas fa-check" aria-hidden="true"></i> Údaje sú uložené.
+            </p>
+          )}
+
+          <button type="submit" className="acc-submit" disabled={saving}>
+            {saving ? "Ukladám…" : "Uložiť zmeny"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 };

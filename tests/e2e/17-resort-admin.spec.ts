@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu } from "./helpers";
+import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu, openAdminSection } from "./helpers";
 
 /**
  * Removing a resort.
@@ -84,37 +84,38 @@ async function signInAsSuperadmin(page: Page) {
     .click();
   await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
   await page.goto("/AdminPage");
+  await openAdminSection(page, "Strediská");
   await expect(page.getByTestId("existing-resorts")).toBeVisible({
     timeout: 30_000,
   });
 }
 
 test("a resort with bookings cannot be removed", async ({ page }) => {
-  const refusals: string[] = [];
+  // The refusal is said on the row, never in a browser dialog.
+  const dialogs: string[] = [];
   page.on("dialog", (d) => {
-    refusals.push(d.message());
-    d.accept();
+    dialogs.push(d.message());
+    d.dismiss();
   });
 
   await signInAsSuperadmin(page);
 
   const bin = page.getByRole("button", { name: /^Zmazať Bachledka$/ });
   await expect(bin).toBeVisible({ timeout: 20_000 });
-  // Dead before it is pressed, and says why in the title.
   await expect(bin).toHaveClass(/locked/, { timeout: 20_000 });
   await expect(bin).toHaveAttribute("title", /Nedá sa zmazať — \d+ rezervácií/);
 
   await bin.click();
-  await expect
-    .poll(() => refusals.join(" | "), { timeout: 20_000 })
-    .toMatch(/nemožno zmazať/i);
-  // One dialog: the refusal. It never got as far as asking.
-  expect(refusals).toHaveLength(1);
-  expect(refusals.join(" ")).not.toMatch(/Naozaj/);
+  const list = page.getByTestId("existing-resorts");
+  const refusal = list.locator(".ad-confirm[role=alert]");
+  await expect(refusal).toContainText(/nemožno zmazať/i, { timeout: 20_000 });
+  // A refusal, not a question: there is nothing to confirm.
+  await expect(list.locator(".ad-confirm[role=alertdialog]")).toHaveCount(0);
+  await refusal.getByRole("button", { name: "Rozumiem" }).click();
+  await expect(refusal).toHaveCount(0);
+  expect(dialogs).toHaveLength(0);
 
-  await expect(
-    page.getByTestId("existing-resorts").getByText("Bachledka")
-  ).toBeVisible();
+  await expect(list.getByText("Bachledka", { exact: true })).toBeVisible();
   expect(await exists("resorts/Bachledka")).toBe(true);
 });
 
@@ -122,14 +123,16 @@ test("an empty resort goes, and takes its slopes and calendars with it", async (
   page,
 }) => {
   await createTempResort();
-  page.on("dialog", (d) => d.accept());
-
   await signInAsSuperadmin(page);
 
   const list = page.getByTestId("existing-resorts");
   await expect(list.getByText(TEMP_NAME)).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole("button", { name: `Zmazať ${TEMP_NAME}` }).click();
+  await list
+    .locator(".ad-confirm[role=alertdialog]")
+    .getByRole("button", { name: "Zmazať", exact: true })
+    .click();
 
   await expect(list.getByText(TEMP_NAME)).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(() => exists(`resorts/${TEMP_ID}`), { timeout: 20_000 }).toBe(

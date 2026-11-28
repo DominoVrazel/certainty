@@ -75,7 +75,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
             {/* Number of racers input */}
             <div className="form-group">
               <label htmlFor="racers">
-                Počet pretekárov: (maximum {individualLineCapacity})
+                Počet pretekárov (max. {individualLineCapacity}):
               </label>
               <input
                 className="form-control"

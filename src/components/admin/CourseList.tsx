@@ -22,18 +22,25 @@ import { whyNotDeletable } from "../../services/policy";
  * slope somebody made once and left behind — so the dropdown every club picks
  * from carried it for good.
  *
- * Laid out like the season calendars above it, which had the same problem and
- * the same answer.
+ * Rendered as the left panel of the "Zjazdovky" section (AddCourseData holds
+ * the add form on the right).
  */
 
 interface CourseListProps {
+  /** The resort chosen in the page header; null shows "pick one first". */
   resortId: string | null;
   /** Bumped by the parent after it adds a slope, so the list refreshes. */
   refreshKey?: number;
   onChanged?: () => void;
 }
 
+type Counts = { trainings: number; closures: number };
+
 const emptySession = (): TimeSession => ({ startTime: "", endTime: "" });
+
+/** 1 / 2–4 / 5+ (and 0), the way Slovak counts. */
+const plural = (n: number, one: string, few: string, many: string) =>
+  n === 1 ? one : n >= 2 && n <= 4 ? few : many;
 
 export default function CourseList({
   resortId,
@@ -42,17 +49,18 @@ export default function CourseList({
 }: CourseListProps) {
   const [courses, setCourses] = useState<Course[]>([]);
   /**
-   * How much each slope carries, so the bin can be dead before it is clicked.
-   *
-   * Asking "are you sure?" and only then refusing is a worse answer than not
-   * offering: it reads as a choice the admin has, right up to the moment it
-   * turns out not to be.
+   * How much each slope carries, so Zmazať can say "you can't" before it
+   * asks "are you sure?" — asking and only then refusing reads as a choice the
+   * admin has, right up to the moment it turns out not to be.
    */
-  const [counts, setCounts] = useState<
-    Record<string, { trainings: number; closures: number }>
-  >({});
+  const [counts, setCounts] = useState<Record<string, Counts>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /** The one slope whose inline delete confirm is open. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<Course | null>(null);
   const [detailUsage, setDetailUsage] = useState<CourseUsage | null>(null);
@@ -63,6 +71,7 @@ export default function CourseList({
   const load = async () => {
     if (!resortId) {
       setCourses([]);
+      setCounts({});
       return;
     }
     setLoading(true);
@@ -86,11 +95,15 @@ export default function CourseList({
   };
 
   useEffect(() => {
+    setConfirming(null);
+    setDetail(null);
+    setEditing(null);
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resortId, refreshKey]);
 
   const openDetail = async (course: Course) => {
+    setConfirming(null);
     setDetail(course);
     setDetailUsage(null);
     if (!resortId) return;
@@ -103,162 +116,257 @@ export default function CourseList({
     }
   };
 
+  const openEdit = (c: Course) => {
+    setConfirming(null);
+    setEditError(null);
+    setEditing({
+      ...c,
+      timeSessions: c.timeSessions.length
+        ? c.timeSessions.map((s) => ({ ...s }))
+        : [emptySession()],
+    });
+  };
+
   const remove = async (course: Course) => {
     if (!resortId) return;
-
-    // Checked before the question, not after it.
-    const blocked = whyNotDeletable(counts[course.id] ?? { trainings: 0, closures: 0 });
-    if (blocked) {
-      alert(blocked);
-      return;
-    }
-
-    if (
-      !window.confirm(
-        `Naozaj zmazať zjazdovku „${course.name}“? Zmažú sa aj jej sezónne kalendáre.`
-      )
-    )
-      return;
-
+    setDeleting(true);
+    setDeleteError(null);
     try {
       await deleteCourse(resortId, course.id);
+      setConfirming(null);
       await load();
       onChanged?.();
     } catch (err) {
       console.error("Zjazdovku sa nepodarilo zmazať: ", err);
-      alert(
-        err instanceof CourseInUseError ? err.message : explainFirebaseError(err)
-      );
+      if (err instanceof CourseInUseError) {
+        // Booked since the list was counted: the confirm turns into the
+        // refusal, with the fresh numbers.
+        const { trainings, closures } = err.usage;
+        setCounts((prev) => ({ ...prev, [course.id]: { trainings, closures } }));
+      } else {
+        setDeleteError(explainFirebaseError(err));
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
-  if (!resortId) return null;
+  const save = async () => {
+    if (!resortId || !editing) return;
+    setEditError(null);
+
+    if (!editing.name.trim()) {
+      setEditError("Zjazdovka musí mať názov.");
+      return;
+    }
+    if (editing.capacity < 1 || editing.individualLineCapacity < 1) {
+      setEditError("Počet tratí aj kapacita musia byť aspoň 1.");
+      return;
+    }
+    const bad = editing.timeSessions.find(
+      (s) => s.startTime && s.endTime && s.endTime <= s.startTime
+    );
+    if (bad) {
+      setEditError(`Blok ${bad.startTime} – ${bad.endTime} končí skôr, než začína.`);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // updateCourse runs policy.wouldHideBookings and throws its message
+      // ("Na trati … sú rezervácie…", "Na blokoch … sú rezervácie…").
+      await updateCourse(resortId, editing.id, {
+        name: editing.name,
+        capacity: editing.capacity,
+        individualLineCapacity: editing.individualLineCapacity,
+        timeSessions: editing.timeSessions,
+      });
+      setEditing(null);
+      await load();
+      onChanged?.();
+    } catch (err) {
+      console.error("Zjazdovku sa nepodarilo uložiť: ", err);
+      setEditError(
+        err instanceof CourseInUseError ? err.message : explainFirebaseError(err)
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setEditSession = (i: number, key: keyof TimeSession, value: string) => {
+    if (!editing) return;
+    const next = [...editing.timeSessions];
+    next[i] = { ...next[i], [key]: value };
+    setEditing({ ...editing, timeSessions: next });
+  };
+
+  const detailInUse =
+    !!detailUsage && (detailUsage.trainings > 0 || detailUsage.closures > 0);
 
   return (
-    <div className="form-group existing-courses" data-testid="existing-courses">
-      <span className="form-label">Existujúce tréningové zjazdovky:</span>
+    <section className="ad-panel" data-testid="existing-courses">
+      <div className="ad-panel-head">
+        <div>
+          <h2 className="ad-panel-title">Zjazdovky strediska</h2>
+          <p className="ad-panel-sub">Z týchto si kluby vyberajú pri rezervácii</p>
+        </div>
+      </div>
 
-      {loading && <p className="form-hint">Načítavam…</p>}
+      {!resortId ? (
+        <p className="ad-empty">Najprv vyberte stredisko.</p>
+      ) : error ? (
+        <div className="ad-panel-body">
+          <p className="ad-msg-err" role="alert">
+            {error}
+          </p>
+        </div>
+      ) : loading && courses.length === 0 ? (
+        <p className="ad-empty">Načítavam…</p>
+      ) : courses.length === 0 ? (
+        <p className="ad-empty">V tomto stredisku ešte žiadna zjazdovka nie je.</p>
+      ) : (
+        <ul className="ad-list">
+          {courses.map((c) => {
+            const lines = c.capacity;
+            const blocks = c.timeSessions.length;
+            const used = counts[c.id] ?? { trainings: 0, closures: 0 };
+            const inUse = whyNotDeletable(used) !== null;
+            return (
+              <li key={c.id}>
+                <span className="name">{c.name}</span>
+                <span className="meta">
+                  {lines} {plural(lines, "trať", "trate", "tratí")}
+                  {" · "}
+                  {c.individualLineCapacity} na trať
+                  {" · "}
+                  {blocks} {plural(blocks, "blok", "bloky", "blokov")}
+                </span>
+                <span className="actions">
+                  <button
+                    type="button"
+                    className="ad-btn sm ghost"
+                    aria-label={`Detail ${c.name}`}
+                    onClick={() => openDetail(c)}
+                  >
+                    Detail
+                  </button>
+                  <button
+                    type="button"
+                    className="ad-btn sm ghost"
+                    aria-label={`Upraviť ${c.name}`}
+                    onClick={() => openEdit(c)}
+                  >
+                    Upraviť
+                  </button>
+                  <button
+                    type="button"
+                    className="ad-btn sm ghost danger-text"
+                    aria-label={`Zmazať ${c.name}`}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setConfirming(confirming === c.id ? null : c.id);
+                    }}
+                  >
+                    Zmazať
+                  </button>
+                </span>
 
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {!loading && !error && courses.length === 0 && (
-        <p className="form-hint">V tomto stredisku ešte žiadna nie je.</p>
-      )}
-
-      {courses.length > 0 && (
-        <ul className="existing-courses-list">
-          {courses.map((c) => (
-            <li key={c.id}>
-              <span className="course-name">{c.name}</span>
-              <span className="course-meta">
-                {c.capacity} {c.capacity === 1 ? "trať" : c.capacity < 5 ? "trate" : "tratí"}
-                {" · "}
-                {c.individualLineCapacity} na trať
-                {" · "}
-                {c.timeSessions.length}{" "}
-                {c.timeSessions.length === 1 ? "blok" : c.timeSessions.length < 5 ? "bloky" : "blokov"}
-              </span>
-              <span className="course-actions">
-                <button
-                  type="button"
-                  title="Detail zjazdovky"
-                  aria-label={`Detail ${c.name}`}
-                  onClick={() => openDetail(c)}
-                >
-                  <i className="fas fa-info-circle"></i>
-                </button>
-                <button
-                  type="button"
-                  title="Upraviť zjazdovku"
-                  aria-label={`Upraviť ${c.name}`}
-                  onClick={() => {
-                    setEditError(null);
-                    setEditing({
-                      ...c,
-                      timeSessions: c.timeSessions.length
-                        ? c.timeSessions.map((s) => ({ ...s }))
-                        : [emptySession()],
-                    });
-                  }}
-                >
-                  <i className="fas fa-pen"></i>
-                </button>
-                {(() => {
-                  const used = counts[c.id];
-                  const locked = !!used && (used.trainings > 0 || used.closures > 0);
-                  return (
-                    <button
-                      type="button"
-                      className={locked ? "danger locked" : "danger"}
-                      title={
-                        locked
-                          ? `Nedá sa zmazať — ${used.trainings} rezervácií, ${used.closures} uzávierok`
-                          : "Zmazať zjazdovku"
-                      }
-                      aria-label={`Zmazať ${c.name}`}
-                      onClick={() => remove(c)}
-                    >
-                      <i className="fas fa-trash-alt"></i>
-                    </button>
-                  );
-                })()}
-              </span>
-            </li>
-          ))}
+                {confirming === c.id &&
+                  (inUse ? (
+                    <div className="ad-confirm" role="alert">
+                      <span className="grow" data-testid="course-usage">
+                        Zjazdovku nemožno zmazať, má{" "}
+                        <span className="ad-num">{used.trainings}</span> rezervácií
+                        a <span className="ad-num">{used.closures}</span>{" "}
+                        uzávierok. Presuňte rezervácie na inú zjazdovku (v
+                        kalendári tlačidlom Presunúť), alebo ju len prestaňte
+                        ponúkať tak, že necháte skončiť jej sezónny kalendár.
+                      </span>
+                      <button
+                        type="button"
+                        className="ad-btn sm ghost"
+                        onClick={() => setConfirming(null)}
+                      >
+                        Rozumiem
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="ad-confirm">
+                      <span className="grow">
+                        {deleteError ??
+                          `Zmazať zjazdovku „${c.name}“? Zmažú sa aj jej sezónne kalendáre.`}
+                      </span>
+                      <button
+                        type="button"
+                        className="ad-btn sm danger"
+                        disabled={deleting}
+                        onClick={() => remove(c)}
+                      >
+                        {deleting ? "Mažem…" : "Zmazať"}
+                      </button>
+                      <button
+                        type="button"
+                        className="ad-btn sm ghost"
+                        disabled={deleting}
+                        onClick={() => setConfirming(null)}
+                      >
+                        Ponechať
+                      </button>
+                    </div>
+                  ))}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {/* ------------------------------------------------------- detail --- */}
       <Modal show={!!detail} onClose={() => setDetail(null)}>
         {detail && (
-          <div className="course-detail" data-testid="course-detail">
-            <h3>{detail.name}</h3>
-            <p>
-              <b>Počet tratí:</b> {detail.capacity}
-              <br />
-              <b>Kapacita na jednu trať:</b> {detail.individualLineCapacity}{" "}
-              pretekárov
-            </p>
-            <p>
-              <b>Tréningové bloky:</b>
-            </p>
-            {detail.timeSessions.length === 0 ? (
-              <p className="form-hint">Žiadne — na tejto zjazdovke sa nedá rezervovať.</p>
-            ) : (
-              <ul>
-                {detail.timeSessions.map((s, i) => (
-                  <li key={`${s.startTime}-${i}`}>
-                    {s.startTime} – {s.endTime}
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="ad-modal" data-testid="course-detail">
+            <h2>{detail.name}</h2>
+            <dl className="ad-kv">
+              <dt>Počet tratí</dt>
+              <dd className="ad-num">{detail.capacity}</dd>
+              <dt>Na jednu trať</dt>
+              <dd>
+                <span className="ad-num">{detail.individualLineCapacity}</span>{" "}
+                pretekárov
+              </dd>
+              <dt>Rezervácií</dt>
+              <dd className="ad-num">{detailUsage ? detailUsage.trainings : "…"}</dd>
+              <dt>Uzávierok</dt>
+              <dd className="ad-num">{detailUsage ? detailUsage.closures : "…"}</dd>
+              <dt>Sezónnych kalendárov</dt>
+              <dd className="ad-num">{detailUsage ? detailUsage.seasons : "…"}</dd>
+            </dl>
 
-            {/* What it would cost to change or remove it. */}
-            {detailUsage && (
-              <p className="form-hint" data-testid="course-usage">
-                Rezervácií: <b>{detailUsage.trainings}</b> · uzávierok:{" "}
-                <b>{detailUsage.closures}</b> · sezónnych kalendárov:{" "}
-                <b>{detailUsage.seasons}</b>
-                {detailUsage.trainings > 0 && (
-                  <>
-                    <br />
-                    Kým sú na nej rezervácie, zmazať sa nedá. Presuňte ich na
-                    inú zjazdovku, alebo ju len prestaňte ponúkať tým, že jej
-                    necháte skončiť sezónny kalendár.
-                  </>
-                )}
+            <div className="ad-field">
+              <span>Tréningové bloky</span>
+              {detail.timeSessions.length === 0 ? (
+                <p className="ad-hint">Žiadne, na tejto zjazdovke sa nedá rezervovať.</p>
+              ) : (
+                <div className="ad-chips">
+                  {detail.timeSessions.map((s, i) => (
+                    <span className="ad-chip ad-num" key={`${s.startTime}-${i}`}>
+                      {s.startTime}–{s.endTime}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {detailInUse && (
+              <p className="ad-hint">
+                Kým sú na nej rezervácie, zmazať sa nedá. Presuňte ich na inú
+                zjazdovku, alebo nechajte skončiť jej sezónny kalendár.
               </p>
             )}
 
-            <p className="form-hint">
-              Identifikátor: <code>{detail.id}</code> — nemení sa ani pri
-              premenovaní, lebo sa naň odkazuje každá rezervácia.
+            <p className="ad-hint">
+              Identifikátor <code className="ad-code">{detail.id}</code> sa pri
+              premenovaní nemení, odkazuje sa naň každá rezervácia.
             </p>
           </div>
         )}
@@ -267,30 +375,26 @@ export default function CourseList({
       {/* --------------------------------------------------------- edit --- */}
       <Modal show={!!editing} onClose={() => setEditing(null)}>
         {editing && (
-          <div className="course-edit" data-testid="course-edit">
-            <h3>Upraviť zjazdovku</h3>
+          <div className="ad-modal" data-testid="course-edit">
+            <h2>Upraviť zjazdovku</h2>
 
-            <div className="form-group">
-              <label className="form-label">
-                Názov:
-                <input
-                  type="text"
-                  className="form-string-input"
-                  value={editing.name}
-                  disabled={saving}
-                  onChange={(e) =>
-                    setEditing({ ...editing, name: e.target.value })
-                  }
-                />
-              </label>
-            </div>
+            <label className="ad-field">
+              <span>Názov</span>
+              <input
+                type="text"
+                className="ad-input"
+                value={editing.name}
+                disabled={saving}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+              />
+            </label>
 
-            <div className="form-group">
-              <label className="form-label">
-                Počet tratí:
+            <div className="ad-row">
+              <label className="ad-field">
+                <span>Počet tratí</span>
                 <input
                   type="number"
-                  className="form-string-input"
+                  className="ad-input ad-num"
                   min={1}
                   value={editing.capacity}
                   disabled={saving}
@@ -299,14 +403,11 @@ export default function CourseList({
                   }
                 />
               </label>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">
-                Kapacita na jednu trať:
+              <label className="ad-field">
+                <span>Pretekárov na trať</span>
                 <input
                   type="number"
-                  className="form-string-input"
+                  className="ad-input ad-num"
                   min={1}
                   value={editing.individualLineCapacity}
                   disabled={saving}
@@ -320,123 +421,89 @@ export default function CourseList({
               </label>
             </div>
 
-            <div className="form-group">
-              <span className="form-label">Tréningové bloky:</span>
-              {editing.timeSessions.map((s, i) => (
-                <div className="course-session-row" key={i}>
-                  <input
-                    type="time"
-                    value={s.startTime}
-                    disabled={saving}
-                    onChange={(e) => {
-                      const next = [...editing.timeSessions];
-                      next[i] = { ...next[i], startTime: e.target.value };
-                      setEditing({ ...editing, timeSessions: next });
-                    }}
-                  />
-                  <span>–</span>
-                  <input
-                    type="time"
-                    value={s.endTime}
-                    disabled={saving}
-                    onChange={(e) => {
-                      const next = [...editing.timeSessions];
-                      next[i] = { ...next[i], endTime: e.target.value };
-                      setEditing({ ...editing, timeSessions: next });
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="danger"
-                    disabled={saving}
-                    onClick={() =>
-                      setEditing({
-                        ...editing,
-                        timeSessions: editing.timeSessions.filter(
-                          (_, j) => j !== i
-                        ),
-                      })
-                    }
-                  >
-                    Odobrať
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="training-times-button"
-                disabled={saving}
-                onClick={() =>
-                  setEditing({
-                    ...editing,
-                    timeSessions: [...editing.timeSessions, emptySession()],
-                  })
-                }
-              >
-                Pridať blok
-              </button>
+            <div className="ad-field">
+              <span>Tréningové bloky</span>
+              <div className="ad-sessions">
+                {editing.timeSessions.map((s, i) => (
+                  <div className="ad-session" key={i}>
+                    <input
+                      type="time"
+                      className="ad-input"
+                      aria-label="Začiatok bloku"
+                      value={s.startTime}
+                      disabled={saving}
+                      onChange={(e) => setEditSession(i, "startTime", e.target.value)}
+                    />
+                    <span>–</span>
+                    <input
+                      type="time"
+                      className="ad-input"
+                      aria-label="Koniec bloku"
+                      value={s.endTime}
+                      disabled={saving}
+                      onChange={(e) => setEditSession(i, "endTime", e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="ad-icon-btn danger"
+                      aria-label="Odobrať blok"
+                      disabled={saving}
+                      onClick={() =>
+                        setEditing({
+                          ...editing,
+                          timeSessions: editing.timeSessions.filter((_, j) => j !== i),
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <button
+                  type="button"
+                  className="ad-btn sm ghost"
+                  disabled={saving}
+                  onClick={() =>
+                    setEditing({
+                      ...editing,
+                      timeSessions: [...editing.timeSessions, emptySession()],
+                    })
+                  }
+                >
+                  + Pridať blok
+                </button>
+              </div>
             </div>
 
             {editError && (
-              <p className="form-error" role="alert" data-testid="course-edit-error">
+              <p className="ad-msg-err" role="alert" data-testid="course-edit-error">
                 {editError}
               </p>
             )}
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={saving}
-              onClick={async () => {
-                if (!resortId) return;
-                setEditError(null);
-
-                if (!editing.name.trim()) {
-                  setEditError("Zjazdovka musí mať názov.");
-                  return;
-                }
-                if (editing.capacity < 1 || editing.individualLineCapacity < 1) {
-                  setEditError("Počet tratí aj kapacita musia byť aspoň 1.");
-                  return;
-                }
-                const bad = editing.timeSessions.find(
-                  (s) => s.startTime && s.endTime && s.endTime <= s.startTime
-                );
-                if (bad) {
-                  setEditError(
-                    `Blok ${bad.startTime} – ${bad.endTime} končí skôr, než začína.`
-                  );
-                  return;
-                }
-
-                setSaving(true);
-                try {
-                  await updateCourse(resortId, editing.id, {
-                    name: editing.name,
-                    capacity: editing.capacity,
-                    individualLineCapacity: editing.individualLineCapacity,
-                    timeSessions: editing.timeSessions,
-                  });
-                  setEditing(null);
-                  await load();
-                  onChanged?.();
-                } catch (err) {
-                  console.error("Zjazdovku sa nepodarilo uložiť: ", err);
-                  setEditError(
-                    err instanceof CourseInUseError
-                      ? err.message
-                      : explainFirebaseError(err)
-                  );
-                } finally {
-                  setSaving(false);
-                }
-              }}
-            >
-              {saving ? "Ukladám…" : "Uložiť zmeny"}
-            </button>
+            <div className="ad-modal-actions">
+              <button
+                type="button"
+                className="ad-btn ghost"
+                disabled={saving}
+                onClick={() => setEditing(null)}
+              >
+                Zrušiť
+              </button>
+              <button
+                type="button"
+                className="ad-btn"
+                disabled={saving}
+                onClick={save}
+              >
+                {saving ? "Ukladám…" : "Uložiť zmeny"}
+              </button>
+            </div>
           </div>
         )}
       </Modal>
-    </div>
+    </section>
   );
 }

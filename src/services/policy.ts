@@ -217,3 +217,31 @@ export function whyNotDeletable(usage: {
     "nedá rezervovať."
   );
 }
+
+/* --------------------------------------------------------------- contact --- */
+
+/** What the resort's banner shows clubs: where to write, and where to call. */
+export interface ResortContact {
+  email: string;
+  phone: string;
+}
+
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/**
+ * The resort's contact, as its administrator set it.
+ *
+ * A resort that never set one falls back to its `email` — the address booking
+ * mail already goes to — which is what the banner showed, hardcoded, before
+ * this was a setting. Once `contact` exists it wins even when empty, so an
+ * administrator can take the address off the banner.
+ */
+export function contactFrom(resortData: unknown): ResortContact {
+  const data = (resortData ?? {}) as Record<string, unknown>;
+  const c = data.contact as Record<string, unknown> | undefined;
+  if (c && typeof c === "object") {
+    return { email: text(c.email), phone: text(c.phone) };
+  }
+  return { email: text(data.email), phone: "" };
+}
+

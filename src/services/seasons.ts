@@ -103,3 +103,17 @@ function isoAddDays(iso: string, days: number): string {
   const moved = new Date(y, m - 1, d + days);
   return new Intl.DateTimeFormat("sv-SE").format(moved);
 }
+
+/**
+ * The order a resort's slopes are offered in, and so which one a calendar
+ * opens on: the second slope first, then the rest as stored.
+ *
+ * The rule is old and arbitrary — it put Krajňáka ahead of Malá Franková on
+ * Bachledka — but the resort calendar has always opened that way, and the
+ * admin's season week opened on the other slope, with a different number of
+ * tracks. Both read it from here now, so they open on the same slope.
+ */
+export function calendarCourseOrder<T>(courses: T[]): T[] {
+  if (courses.length < 2) return [...courses];
+  return [courses[1], courses[0], ...courses.slice(2)];
+}

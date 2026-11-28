@@ -17,19 +17,28 @@ import AddPromocodes from "./AddPromocodes";
 import ImageUpload from "./ImageUpload";
 
 import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
-import { authReady, db } from "../services/FirebaseService";
+import { auth, authReady, db, logoutUser } from "../services/FirebaseService";
 import {
   explainFirebaseError,
   readWithRetry,
 } from "../services/resilience";
 import MonthlyReport from "./admin/MonthlyReport";
+import SeasonWeek from "./admin/SeasonWeek";
+import "./admin/AdminDesign.css";
+import ZSLLogo from "../assets/images/Logo-ZSL.png";
+import { Link } from "react-router-dom";
+import { READ_ONLY } from "../services/maintenance";
 import ResortList from "./admin/ResortList";
+import ResortContactPanel from "./admin/ResortContactPanel";
 import { useAdminIdentity } from "../hooks/useAdminIdentity";
 import {
   administeredResorts,
   fixedResort,
+  identityFrom,
   mayAssignRoles,
+  mayChangeRole,
   mayCreateResorts,
+  mayGrant,
   needsResortAssignment,
   type AdminIdentity,
 } from "../services/roles";
@@ -141,7 +150,8 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
   const [verifyLoadingState, setVerifyLoadingState] = useState(
     LoaderState.Loading
   );
-  const [activeTab, setActiveTab] = useState<string>("resortData");
+  /** Which section of the sidebar is open. */
+  const [section, setSection] = useState<Section>("overview");
 
   // Retrieve the user's details from session storage when the component mounts
   useEffect(() => {
@@ -390,10 +400,10 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
   /**
    * Gives somebody a role, or takes it away.
    *
-   * The superadministrator's own job: an administrator cannot promote
-   * themselves or anybody else (firestore.rules refuses a write that changes
-   * `isAdmin`, `isSuperAdmin` or `resortId` unless it comes from a
-   * superadministrator), so without this control a new resort would have a
+   * Every role is the superadministrator's to give; an administrator gives at
+   * most an administrator of their own resort, to an account in their reach
+   * that is not their own (`mayChangeRole` and `mayGrant`, which
+   * firestore.rules mirrors). Without this control a new resort would have a
    * calendar and nobody able to run it.
    *
    * All three fields are written every time, including the ones being
@@ -646,527 +656,390 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
     }
   };
 
+  const resortName =
+    resorts.find((r) => r.id === selectedResort)?.name ?? onlyResort?.name ?? "";
+  const nav = NAV.filter((n) => n.id !== "resorts" || mayCreateResorts(who));
+  const current = nav.find((n) => n.id === section) ?? nav[0];
+
+  const roleLine = who.isSuperAdmin
+    ? "správca systému"
+    : onlyResort
+    ? `administrátor — ${onlyResort.name}`
+    : "administrátor bez strediska";
+
+  const logout = async () => {
+    await logoutUser();
+    localStorage.clear();
+    window.location.href = "/";
+  };
+
+  const pickResort = (id: string) => {
+    setSelectedResort(id || null);
+    setPromoCodes([]);
+    setSelectedCourse(null);
+    setSelectedSeason(null);
+  };
+
   return (
-    <>
-      <div className="AppBody">
-        <div className="AppBody-header">
-          <p>
-            {who.isSuperAdmin
-              ? "VITAJ, SPRÁVCA SYSTÉMU"
-              : onlyResort
-              ? `VITAJ, ADMINISTRÁTOR — ${onlyResort.name.toUpperCase()}`
-              : "VITAJ, ADMINISTRÁTOR"}
-          </p>{" "}
-          <p className="info-text">
-            Personalizuj si kalendár svojho strediska, nahraj logo svojho
-            strediska či vytvor promokódy. Taktiež môžeš pozrieť kalendár so
-            štatistikou všetkých svojích rezervácii.{" "}
-          </p>
+    <div className="ad">
+      {READ_ONLY && (
+        <div className="ad-banner warn" role="status">
+          <span>
+            <b>Prebieha údržba systému.</b> Kalendár si môžete prezerať, ale
+            rezervácie sú na chvíľu pozastavené.
+          </span>
         </div>
+      )}
+      {resortsError && (
+        <div className="ad-banner err" role="alert" data-testid="resorts-error">
+          <span>{resortsError}</span>
+          <button type="button" className="ad-btn sm ghost" onClick={() => fetchResorts()}>
+            Skúsiť znova
+          </button>
+        </div>
+      )}
+      {/*
+        An administrator nobody has given a resort to keeps the reach every
+        admin had before roles existed — every resort — because the
+        alternative, on the day this shipped, was locking the resort out of its
+        own calendar. Said out loud rather than left as a quiet permission.
+      */}
+      {needsResortAssignment(who) && (
+        <div className="ad-banner warn" role="status" data-testid="no-resort-role">
+          <span>
+            Vidíte všetky strediská, pretože váš účet nemá pridelené žiadne.
+            Správca systému vám ho vie prideliť v sekcii Používatelia.
+          </span>
+        </div>
+      )}
 
-        {/*
-          An empty dropdown is indistinguishable from a resort that has none.
-          If the list could not be loaded, say so and offer the retry, rather
-          than leaving the screen looking finished.
-        */}
-        {/*
-          An administrator nobody has given a resort to. They keep the reach
-          every admin had before roles existed — every resort — because the
-          alternative, on the day this shipped, was locking the resort out of
-          its own calendar. Said out loud rather than left as a quiet
-          permission: it is the superadministrator who closes it.
-        */}
-        {needsResortAssignment(who) && (
-          <div className="load-error" role="status" data-testid="no-resort-role">
-            <span>
-              Vidíte všetky strediská, pretože váš účet nemá pridelené žiadne.
-              Správca systému vám ho vie prideliť v záloźke „Štatistiky
-              strediska“.
+      <div className="ad-shell">
+        <aside className="ad-side">
+          <Link to="/" className="ad-brand">
+            <img src={ZSLLogo} alt="Zväz slovenského lyžovania" />
+          </Link>
+          <nav className="ad-nav" aria-label="Sekcie administrácie">
+            <span className="ad-nav-label">Administrácia</span>
+            {nav.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className={"ad-nav-item" + (n.id === current.id ? " on" : "")}
+                aria-current={n.id === current.id ? "page" : undefined}
+                onClick={() => setSection(n.id)}
+              >
+                <i className={n.icon} aria-hidden="true"></i>
+                {n.label}
+              </button>
+            ))}
+          </nav>
+          <div className="ad-side-foot">
+            <span className="who">
+              {firstName} {secondName}
             </span>
-          </div>
-        )}
-
-        {resortsError && (
-          <div className="load-error" role="alert" data-testid="resorts-error">
-            <span>{resortsError}</span>
-            <button type="button" onClick={() => fetchResorts()}>
-              Skúsiť znova
+            <span className="muted">{localStorage.getItem("userEmail")}</span>
+            <span className="muted">{roleLine}</span>
+            <Link to="/account-settings">Nastavenia účtu</Link>
+            <button type="button" className="ad-linkbtn muted" onClick={logout}>
+              Odhlásiť
             </button>
           </div>
-        )}
+        </aside>
 
-        <div className="admin-tabs-menu">
-          <button
-            className={`creation-tabs-button ${
-              activeTab === "resortData" ? "active" : ""
-            }`}
-            onClick={() => setActiveTab("resortData")}
-          >
-            Tvorba strediska
-          </button>
-          <button
-            className={`stats-tabs-button ${
-              activeTab === "usersCalendar" ? "active" : ""
-            }`}
-            onClick={() => setActiveTab("usersCalendar")}
-          >
-            Štatistiky strediska
-          </button>
-        </div>
-        {activeTab === "resortData" && (
-          <>
-            <div className="creationTab">
-              <div className="resortSetupContainer">
-                {/*
-                  Bringing a new resort into the system is the
-                  superadministrator's alone. A resort administrator would see
-                  a form whose every write firestore.rules refuses.
-                */}
-                {mayCreateResorts(who) && (
-                  <div className="addResortData">
-                    <AddResortData onUpdate={handleUpdate} />
-                    {/* What already exists, and the only place a resort can
-                        be removed. A resort nobody has booked on yet is a
-                        typo to undo; one with bookings is not. */}
-                    <ResortList onChanged={handleUpdate} />
+        <main className="ad-main">
+          <div className="ad-top">
+            <h1 className="ad-h1">{current.title}</h1>
+            <div className="ad-top-actions">
+              {onlyResort ? (
+                <span className="ad-hint" data-testid="settings-resort-fixed">
+                  Stredisko: <b>{onlyResort.name}</b>
+                </span>
+              ) : (
+                <label>
+                  Stredisko
+                  <select
+                    id="settings-resort"
+                    className="ad-select"
+                    value={selectedResort || ""}
+                    onChange={(e) => pickResort(e.target.value)}
+                  >
+                    <option value="">Vyberte stredisko</option>
+                    {visibleResorts.map((resort) => (
+                      <option key={resort.id} value={resort.id}>
+                        {resort.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {selectedResort && (
+                <Link to={`/resort/${selectedResort}`} className="ad-btn ghost">
+                  Zobraziť kalendár
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="ad-content">
+            {current.id === "overview" && (
+              <>
+                <MonthlyReport resortId={selectedResort ?? undefined} />
+                <SeasonWeek
+                  resortId={selectedResort}
+                  courses={courses}
+                  autoConfirm={autoConfirm}
+                />
+              </>
+            )}
+
+            {current.id === "courses" && (
+              <AddCourseData
+                resortId={selectedResort}
+                resortName={resortName}
+                onUpdate={handleUpdate}
+              />
+            )}
+
+            {current.id === "seasons" && (
+              <AddSeasonData resortId={selectedResort} resortName={resortName} />
+            )}
+
+            {current.id === "settings" && (
+              <div className="ad-grid2">
+                <section className="ad-panel">
+                  <div className="ad-panel-head">
+                    <div>
+                      <h2 className="ad-panel-title">Pravidlá rezervácií</h2>
+                      <p className="ad-panel-sub">Ukladá sa hneď po zmene</p>
+                    </div>
                   </div>
-                )}
-                <div className="AddCourseData">
-                  <AddCourseData onUpdate={handleUpdate} lockedResort={onlyResort} />
-                </div>
-                <div className="AddSeasonData">
-                  <AddSeasonData lockedResort={onlyResort} />
-                </div>
-              </div>
-
-              <div className="add-content-container">
-                <h2 className="form-heading">
-                  Nastavenia strediska
-                </h2>
-                {onlyResort ? (
-                  <p className="form-hint" data-testid="settings-resort-fixed">
-                    Stredisko: <b>{onlyResort.name}</b>
-                  </p>
-                ) : (
-                  <div className="form-group">
-                    <label className="form-label-content">
-                      Vyberte si stredisko:
-                      <select
-                        id="settings-resort"
-                        value={selectedResort || ""}
-                        onChange={(e) => {
-                          setSelectedResort(e.target.value);
-                          setPromoCodes([]); // Reset promo codes when resort changes
-                        }}
-                      >
-                        <option value="">Vyberte stredisko</option>
-                        {visibleResorts.map((resort) => (
-                          <option key={resort.id} value={resort.id}>
-                            {resort.name}
-                          </option>
-                        ))}
-                      </select>
+                  <div className="ad-setting">
+                    <label className="ad-switch" htmlFor="auto-confirm">
+                      <input
+                        id="auto-confirm"
+                        type="checkbox"
+                        checked={autoConfirm}
+                        disabled={!selectedResort || savingAutoConfirm}
+                        onChange={(e) => handleAutoConfirmToggle(e.target.checked)}
+                      />
+                      <span>
+                        <b>Automaticky potvrdzovať rezervácie</b>
+                        {/* Both directions, not just the current state:
+                            confirming is what you get by switching this OFF. */}
+                        <span className="ad-hint" style={{ display: "block", marginTop: 4 }}>
+                          {autoConfirm
+                            ? "Rezervácia je potvrdená hneď po vytvorení. Po vypnutí potvrdzujete každú rezerváciu v kalendári vy."
+                            : "Každú rezerváciu potvrdzujete v kalendári tlačidlom Potvrdiť rezerváciu. Klub o potvrdení dostane e-mail."}
+                        </span>
+                      </span>
                     </label>
                   </div>
-                )}
-
-                <div className="form-group">
-                  <label className="form-label-content" htmlFor="auto-confirm">
-                    <input
-                      id="auto-confirm"
-                      type="checkbox"
-                      checked={autoConfirm}
-                      disabled={!selectedResort || savingAutoConfirm}
-                      onChange={(e) => handleAutoConfirmToggle(e.target.checked)}
-                    />{" "}
-                    Automaticky potvrdzovať rezervácie
-                  </label>
-                  {/*
-                    Both directions, not just the current state. Confirming is
-                    the thing you get by switching this OFF, so an admin reading
-                    only "what it does now" cannot tell how to reach it.
-                  */}
-                  <p className="form-hint">
-                    {autoConfirm
-                      ? "Zapnuté: rezervácia je potvrdená hneď po vytvorení a nikto nemusí nič robiť. Vypnutím preberáte potvrdzovanie na seba — každú rezerváciu potvrdíte v kalendári tlačidlom POTVRDIŤ REZERVÁCIU."
-                      : "Vypnuté: každú rezerváciu potvrdzujete vy, v kalendári tlačidlom POTVRDIŤ REZERVÁCIU. Klub o potvrdení dostane e-mail. Zapnutím sa rezervácie potvrdzujú automaticky."}
-                  </p>
-                </div>
-
-                {/*
-                  The two deadlines, below the toggle because they answer the
-                  same question from the other side: the toggle decides who
-                  confirms, these decide how late a club may still act.
-
-                  Both default to what the app did before they existed, so a
-                  resort that never opens this screen sees no change.
-                */}
-                <div className="form-group">
-                  <label className="form-label-content" htmlFor="booking-cutoff-mode">
-                    Dokedy sa dá rezervovať voľný termín
-                  </label>
-                  <div className="cutoff-row">
-                    <select
-                      id="booking-cutoff-mode"
-                      className="form-control"
-                      value={cutoffs.bookingCutoffMode}
-                      disabled={!selectedResort || savingCutoffs}
-                      onChange={(e) =>
-                        saveCutoffs({
-                          ...cutoffs,
-                          bookingCutoffMode: e.target.value as CutoffMode,
-                        })
-                      }
-                    >
-                      <option value="day">deň vopred (v deň tréningu už nie)</option>
-                      <option value="minutes">určitý čas pred začiatkom</option>
-                    </select>
-                    {cutoffs.bookingCutoffMode === "minutes" && (
-                      <label className="cutoff-minutes">
-                        <input
-                          id="booking-cutoff-minutes"
-                          className="form-control"
-                          type="number"
-                          min={1}
-                          value={cutoffs.bookingCutoffMinutes}
-                          disabled={!selectedResort || savingCutoffs}
-                          onChange={(e) =>
-                            setCutoffsState({
-                              ...cutoffs,
-                              bookingCutoffMinutes: Number(e.target.value),
-                            })
-                          }
-                          onBlur={() => saveCutoffs(cutoffs)}
-                        />{" "}
-                        minút pred začiatkom
-                      </label>
-                    )}
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label-content" htmlFor="change-cutoff-mode">
-                    Dokedy môže klub meniť a rušiť svoju rezerváciu
-                  </label>
-                  <div className="cutoff-row">
-                    <select
-                      id="change-cutoff-mode"
-                      className="form-control"
-                      value={cutoffs.changeCutoffMode}
-                      disabled={!selectedResort || savingCutoffs}
-                      onChange={(e) =>
-                        saveCutoffs({
-                          ...cutoffs,
-                          changeCutoffMode: e.target.value as CutoffMode,
-                        })
-                      }
-                    >
-                      <option value="day">deň vopred (v deň tréningu už nie)</option>
-                      <option value="minutes">určitý čas pred začiatkom</option>
-                    </select>
-                    {cutoffs.changeCutoffMode === "minutes" && (
-                      <label className="cutoff-minutes">
-                        <input
-                          id="change-cutoff-minutes"
-                          className="form-control"
-                          type="number"
-                          min={1}
-                          value={cutoffs.changeCutoffMinutes}
-                          disabled={!selectedResort || savingCutoffs}
-                          onChange={(e) =>
-                            setCutoffsState({
-                              ...cutoffs,
-                              changeCutoffMinutes: Number(e.target.value),
-                            })
-                          }
-                          onBlur={() => saveCutoffs(cutoffs)}
-                        />{" "}
-                        minút pred začiatkom
-                      </label>
-                    )}
-                  </div>
-                  <p className="form-hint">
-                    Vás ako stredisko sa tieto lehoty netýkajú — meniť a rušiť
-                    môžete aj potom.
-                  </p>
-                </div>
-
-                <div className="Image-promos-subcont">
-                  <AddPromocodes
-                    selectedResort={selectedResort}
-                    onUpdate={handleUpdate}
-                  />
-
-                  <ImageUpload
-                    selectedResort={selectedResort}
-                    onImageUpload={handleUpdate}
-                  />
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-        {activeTab === "usersCalendar" && (
-          <>
-            <div className="statisticsTab">
-              <MonthlyReport resortId={selectedResort ?? undefined} />
-              <div className="siteUsers">
-                <h4>Všetci používatelia</h4>
-                {users.length > 0 ? (
-                  <div className="users-list">
-                    <ul data-testid="users-list">
-                      {users.map((user) => (
-                        <li key={user.id}>
-                          <span className="user-text">
-                            {user.firstName} {user.secondName} ({user.email}) (
-                            {user.tel_number}) ({user.sportClub}) (
-                            {user.ZSL_code ? user.ZSL_code : "nezadaný ZSL kód"})
-                          </span>
-                          {/*
-                            Roles are the superadministrator's to hand out.
-                            Everybody else sees what the account is, because
-                            knowing who runs which resort is useful and
-                            changing it is not theirs.
-                          */}
-                          {mayAssignRoles(who) ? (
-                            <select
-                              className="user-role-select"
-                              aria-label={`Rola pre ${user.email}`}
-                              value={roleValue(user)}
-                              disabled={savingRole === user.id}
-                              onChange={(e) =>
-                                changeUserRole(user.id, e.target.value)
+                  {(
+                    [
+                      ["booking", "Dokedy sa dá rezervovať voľný termín", "Lehota na rezerváciu"],
+                      ["change", "Dokedy môže klub meniť a rušiť rezerváciu", "Lehota na zmeny"],
+                    ] as const
+                  ).map(([which, title, aria]) => {
+                    const modeKey = which === "booking" ? "bookingCutoffMode" : "changeCutoffMode";
+                    const minKey =
+                      which === "booking" ? "bookingCutoffMinutes" : "changeCutoffMinutes";
+                    const mode = cutoffs[modeKey];
+                    const disabled = !selectedResort || savingCutoffs;
+                    return (
+                      <div className="ad-setting" key={which}>
+                        <span className="ad-setting-title">{title}</span>
+                        <div className="ad-seg" role="group" aria-label={aria}>
+                          {(
+                            [
+                              ["day", "Deň vopred"],
+                              ["minutes", "Čas pred začiatkom"],
+                            ] as const
+                          ).map(([value, label]) => (
+                            <button
+                              key={value}
+                              type="button"
+                              className={mode === value ? "on" : ""}
+                              aria-pressed={mode === value}
+                              disabled={disabled}
+                              onClick={() =>
+                                saveCutoffs({ ...cutoffs, [modeKey]: value as CutoffMode })
                               }
                             >
-                              <option value="club">klub</option>
-                              {resorts.map((resort) => (
-                                <option
-                                  key={resort.id}
-                                  value={`admin:${resort.id}`}
-                                >
-                                  administrátor — {resort.name}
-                                </option>
-                              ))}
-                              {user.isAdmin && !user.resortId && !user.isSuperAdmin && (
-                                <option value="admin:">
-                                  administrátor — bez strediska
-                                </option>
-                              )}
-                              <option value="super">správca systému</option>
-                            </select>
-                          ) : (
-                            user.isAdmin && (
-                              <span className="user-role">
-                                {user.isSuperAdmin
-                                  ? "správca systému"
-                                  : `administrátor${
-                                      user.resortId ? ` — ${user.resortId}` : ""
-                                    }`}
-                              </span>
-                            )
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <p>Žiadni užívatelia</p>
-                )}
-              </div>
-
-              <div className="all-reservations">
-                <h4 className="all-reservations-heading">Moje rezervácie</h4>
-                <div className="block">
-                  <div className="dokument-managment">
-                    <h4>Výber kalendára</h4>
-                    {onlyResort ? (
-                      <p className="form-hint">
-                        Stredisko: <b>{onlyResort.name}</b>
-                      </p>
-                    ) : (
-                      <div style={{ display: "flex", alignItems: "center" }}>
-                        <label className="form-label">Vyberte si stredisko:</label>
-                        <select
-                          className="reservations-form-select"
-                          value={selectedResort || ""}
-                          onChange={(e) => {
-                            setSelectedResort(e.target.value);
-                            setSelectedCourse(null);
-                            setSelectedSeason(null);
-                          }}
-                        >
-                          <option value="">Vyberte stredisko</option>
-                          {visibleResorts.map((resort) => (
-                            <option key={resort.id} value={resort.id}>
-                              {resort.name}
-                            </option>
+                              {label}
+                            </button>
                           ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {selectedResort && (
-                      <div>
-                        <label className="form-label">Vyberte si zjazdovku:</label>
-                        <div style={{ display: "flex", alignItems: "center" }}>
-                          <select
-                            className="reservations-form-select"
-                            value={selectedCourse || ""}
-                            onChange={(e) => {
-                              setSelectedCourse(e.target.value);
-                              setSelectedSeason(null); // Reset selected season when course changes
-                            }}
-                          >
-                            <option value="">Vyberte zjazdovku</option>
-                            {courses.map((course) => (
-                              <option key={course.id} value={course.id}>
-                                {course.name}
-                              </option>
-                            ))}
-                          </select>
-                          {selectedCourse && (
-                            <button
-                              className="cancel-button"
-                              onClick={() => handleDeleteCourse(selectedCourse)}
-                              style={{ marginLeft: "10px" }}
-                            >
-                              Zrušiť
-                            </button>
-                          )}
                         </div>
+                        {mode === "minutes" && (
+                          <label className="ad-minutes">
+                            <input
+                              id={`${which}-cutoff-minutes`}
+                              className="ad-input"
+                              type="number"
+                              min={1}
+                              aria-label="Minút pred začiatkom"
+                              value={cutoffs[minKey]}
+                              disabled={disabled}
+                              onChange={(e) =>
+                                setCutoffsState({ ...cutoffs, [minKey]: Number(e.target.value) })
+                              }
+                              onBlur={() => saveCutoffs(cutoffs)}
+                            />
+                            minút pred začiatkom
+                          </label>
+                        )}
+                        <p className="ad-hint">
+                          {which === "change"
+                            ? "Vás ako stredisko sa lehoty netýkajú, meniť a rušiť môžete aj potom."
+                            : mode === "day"
+                            ? "V deň tréningu sa už voľný termín rezervovať nedá."
+                            : `Rezervovať sa dá najneskôr ${cutoffs[minKey]} minút pred začiatkom bloku.`}
+                        </p>
                       </div>
-                    )}
+                    );
+                  })}
+                </section>
 
-                    {selectedCourse && (
-                      <div>
-                        <label className="form-label">Vyberte si sezónu:</label>
-                        <div style={{ display: "flex", alignItems: "center" }}>
-                          <select
-                            className="reservations-form-select"
-                            value={selectedSeason || ""}
-                            onChange={(e) => setSelectedSeason(e.target.value)}
-                          >
-                            <option value="">Select Season</option>
-                            {seasons.map((season) => (
-                              <option key={season.id} value={season.id}>
-                                {season.season}
-                              </option>
-                            ))}
-                          </select>
-                          {selectedSeason && (
-                            <button
-                              className="cancel-button"
-                              onClick={() => handleDeleteSeason(selectedSeason)}
-                              style={{ marginLeft: "10px" }}
-                            >
-                              Zrušiť
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {selectedSeason && (
-                    <div className="seasons-container">
-                      {seasons
-                        .filter((season) => season.id === selectedSeason)
-                        .map((season) => (
-                          <div key={season.id} className="season">
-                            {/* <h3>{season.season}</h3> */}
-                            <div className="week-navigation2">
-                              <button
-                                onClick={handlePreviousWeek}
-                                disabled={currentWeekIndex === 0}
-                              >
-                                &#8592; {/* Left Arrow */}
-                              </button>
-                              <h4>
-                                Týždeň sezóny {currentWeekIndex + 1}. z{" "}
-                                {season.weeks.length}
-                              </h4>
-                              <button
-                                onClick={handleNextWeek}
-                                disabled={
-                                  currentWeekIndex >= season.weeks.length - 1
-                                }
-                              >
-                                &#8594; {/* Right Arrow */}
-                              </button>
-                            </div>
-                            {verifyLoadingState === LoaderState.Loading ? (
-                              <div className="loading-animation-container">
-                                <LoadingAnimation state={verifyLoadingState} />
-                              </div>
-                            ) : (
-                              season.weeks.length > 0 && (
-                                <div className="calendar-week2">
-                                  {season.weeks[currentWeekIndex].days.map(
-                                    (day: any) => (
-                                      <div
-                                        key={day.date}
-                                        className="calendar-day2"
-                                      >
-                                        <div className="day2">{`${day.dayOfWeek[lang]}, ${day.date}`}</div>
-
-                                        {reservations
-                                          .filter(
-                                            (reservation) =>
-                                              reservation.date === day.date &&
-                                              reservation.reservationDetails
-                                                .resort === selectedResort &&
-                                              reservation.reservationDetails
-                                                .course === selectedCourse
-                                          )
-                                          .map((reservation) => (
-                                            <div
-                                              key={reservation.id}
-                                              className="reservation2"
-                                            >
-                                              <br></br>
-                                              <p>
-                                                <b>{reservation.discipline}</b>
-                                              </p>
-                                              <p>
-                                                {reservation.user.sportClub}{" "}
-                                                <b>
-                                                  {reservation.user.ownRacers}
-                                                </b>
-                                              </p>
-                                              <hr></hr>
-                                              {reservation.addedUsers &&
-                                                reservation.addedUsers.map(
-                                                  (user) => (
-                                                    <div key={user.email}>
-                                                      <p>
-                                                        {user.sportClub}{" "}
-                                                        <b>{user.ownRacers}</b>
-                                                        <hr></hr>
-                                                      </p>
-                                                    </div>
-                                                  )
-                                                )}
-                                            </div>
-                                          ))}
-                                      </div>
-                                    )
-                                  )}
-                                </div>
-                              )
-                            )}
-                          </div>
-                        ))}
+                <div className="ad-col">
+                {selectedResort && <ResortContactPanel resortId={selectedResort} />}
+                <section className="ad-panel">
+                  <div className="ad-panel-head">
+                    <div>
+                      <h2 className="ad-panel-title">Logo a promokódy</h2>
+                      <p className="ad-panel-sub">
+                        Logo sa zobrazí v hlavičke namiesto názvu strediska
+                      </p>
                     </div>
-                  )}
+                  </div>
+                  <div className="ad-panel-body">
+                    <ImageUpload selectedResort={selectedResort} onImageUpload={handleUpdate} />
+                    <AddPromocodes selectedResort={selectedResort} onUpdate={handleUpdate} />
+                  </div>
+                </section>
                 </div>
               </div>
-            </div>
-          </>
-        )}
+            )}
+
+            {current.id === "resorts" && mayCreateResorts(who) && (
+              // Bringing a resort into the system, or removing one, is the
+              // superadministrator's alone.
+              <div className="ad-grid2">
+                <ResortList onChanged={handleUpdate} />
+                <AddResortData onUpdate={handleUpdate} />
+              </div>
+            )}
+
+            {current.id === "users" && (
+              <section className="ad-panel">
+                <div className="ad-panel-head">
+                  <div>
+                    <h2 className="ad-panel-title">Registrovaní používatelia</h2>
+                    <p className="ad-panel-sub">
+                      <span className="ad-num">{users.length}</span> účtov
+                    </p>
+                  </div>
+                </div>
+                {users.length === 0 ? (
+                  <p className="ad-empty">Žiadni užívatelia</p>
+                ) : (
+                  <div className="ad-table-wrap">
+                    <table className="ad-table" data-testid="users-list">
+                      <thead>
+                        <tr>
+                          <th>Meno</th>
+                          <th>E-mail</th>
+                          <th>Telefón</th>
+                          <th>Klub</th>
+                          <th>ZSL číslo</th>
+                          <th>Rola</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {users.map((user) => (
+                          <tr key={user.id}>
+                            <td>
+                              {user.firstName} {user.secondName}
+                            </td>
+                            <td>{user.email}</td>
+                            <td className="ad-num">{user.tel_number}</td>
+                            <td>{user.sportClub}</td>
+                            {user.ZSL_code ? (
+                              <td className="ad-num">{user.ZSL_code}</td>
+                            ) : (
+                              <td className="muted">nezadané</td>
+                            )}
+                            <td>
+                              {/* What this person may give this account; everybody
+                                  else sees what the account is. */}
+                              {mayChangeRole(
+                                who,
+                                identityFrom(user),
+                                user.id === auth.currentUser?.uid
+                              ) ? (
+                                <select
+                                  className="ad-select user-role-select"
+                                  style={{ height: 32, minWidth: 210 }}
+                                  aria-label={`Rola pre ${user.email}`}
+                                  value={roleValue(user)}
+                                  disabled={savingRole === user.id}
+                                  onChange={(e) => changeUserRole(user.id, e.target.value)}
+                                >
+                                  <option value="club">klub</option>
+                                  {resorts
+                                    .filter((resort) =>
+                                      mayGrant(who, {
+                                        isAdmin: true,
+                                        isSuperAdmin: false,
+                                        resortId: resort.id,
+                                      })
+                                    )
+                                    .map((resort) => (
+                                      <option key={resort.id} value={`admin:${resort.id}`}>
+                                        administrátor — {resort.name}
+                                      </option>
+                                    ))}
+                                  {user.isAdmin && !user.resortId && !user.isSuperAdmin && (
+                                    <option value="admin:">administrátor — bez strediska</option>
+                                  )}
+                                  {mayAssignRoles(who) && (
+                                    <option value="super">správca systému</option>
+                                  )}
+                                </select>
+                              ) : user.isAdmin ? (
+                                <span className="user-role">
+                                  {user.isSuperAdmin
+                                    ? "správca systému"
+                                    : `administrátor${user.resortId ? ` — ${user.resortId}` : ""}`}
+                                </span>
+                              ) : (
+                                <span className="ad-hint">klub</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+        </main>
       </div>
-    </>
+    </div>
   );
 }
+
+type Section = "overview" | "courses" | "seasons" | "settings" | "resorts" | "users";
+
+/** The sidebar, in order. Strediská is filtered out for all but the superadministrator. */
+const NAV: { id: Section; label: string; title: string; icon: string }[] = [
+  { id: "overview", label: "Prehľad", title: "Prehľad", icon: "fa fa-chart-bar" },
+  { id: "courses", label: "Zjazdovky", title: "Zjazdovky", icon: "fas fa-skiing" },
+  { id: "seasons", label: "Sezóny", title: "Sezónne kalendáre", icon: "fa fa-calendar-alt" },
+  { id: "settings", label: "Nastavenia strediska", title: "Nastavenia strediska", icon: "fa fa-sliders-h" },
+  { id: "resorts", label: "Strediská", title: "Strediská", icon: "fa fa-mountain" },
+  { id: "users", label: "Používatelia", title: "Používatelia", icon: "fa fa-users" },
+];
 
 /**
  * Who gets to see any of this.

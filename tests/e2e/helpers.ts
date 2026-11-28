@@ -714,3 +714,10 @@ export async function selectBookedCard(page: Page) {
   await card.click();
   return card;
 }
+
+/** Opens a section of the admin screen's sidebar (redesign). */
+export async function openAdminSection(page: Page, label: string) {
+  const item = page.locator(".ad-nav-item", { hasText: label });
+  await expect(item).toBeVisible({ timeout: 30_000 });
+  await item.click();
+}

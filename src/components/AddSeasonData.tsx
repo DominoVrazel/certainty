@@ -9,7 +9,7 @@ import {
   updateSeasonRange,
 } from "../services/seasonAdmin";
 import { explainFirebaseError } from "../services/resilience";
-import { db } from "../services/FirebaseService"; // Ensure this path is correct
+import { db } from "../services/FirebaseService";
 import { format, addDays, eachDayOfInterval } from "date-fns";
 
 const dayNames = {
@@ -25,10 +25,6 @@ const dayNames = {
   sk: ["Nedeľa", "Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"],
 };
 
-interface Resort {
-  id: string;
-  name: string;
-}
 interface Course {
   id: string;
   name: string;
@@ -43,97 +39,161 @@ interface ExistingSeason {
 /** The document id a season name maps to. Historic scheme, kept as it is. */
 const seasonDocId = (name: string) => name.replace(/[^a-zA-Z0-9]/g, "_");
 
-interface AddSeasonDataProps {
-  /**
-   * The resort this form is for, when there is nothing to choose — a resort
-   * administrator administers exactly one. `null` leaves the dropdown in,
-   * which is the superadministrator's case. See src/services/roles.ts.
-   */
-  lockedResort?: { id: string; name: string } | null;
+/** `YYYY-MM-DD` as the admin reads it, `dd.mm.yyyy`. */
+const skDate = (iso: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join(".") : iso;
+
+/** Every ISO date inside a message, rewritten for the reader. */
+const skDatesIn = (text: string) =>
+  text.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3.$2.$1");
+
+const weeksLabel = (n: number) =>
+  n === 1 ? "1 týždeň" : n >= 2 && n <= 4 ? `${n} týždne` : `${n} týždňov`;
+
+/**
+ * The weeks a season calendar is split into, Monday to Sunday, the last one
+ * cut short at the season's end. This is what is stored on the season.
+ */
+function generateWeeks(startDate: string, endDate: string) {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+
+  // Calculate the first Monday before or on the start date
+  const firstMonday =
+    start.getDay() === 0
+      ? addDays(start, 1)
+      : addDays(start, -((start.getDay() + 6) % 7));
+
+  const weeks = [];
+  let currentStart = firstMonday;
+
+  while (currentStart <= end) {
+    const weekEnd = addDays(currentStart, 6);
+    // If weekEnd exceeds end date, cap it at end date for incomplete weeks
+    const actualWeekEnd = weekEnd > end ? end : weekEnd;
+
+    const days = eachDayOfInterval({
+      start: currentStart,
+      end: actualWeekEnd,
+    }).map((currentDay) => {
+      const dayIndex = currentDay.getDay();
+      return {
+        date: format(currentDay, "yyyy-MM-dd"),
+        dayOfWeek: {
+          en: dayNames.en[dayIndex],
+          sk: dayNames.sk[dayIndex],
+        },
+      };
+    });
+
+    weeks.push({
+      startOfWeek: format(currentStart, "yyyy-MM-dd"),
+      endOfWeek: format(actualWeekEnd, "yyyy-MM-dd"),
+      days,
+    });
+
+    currentStart = addDays(currentStart, 7);
+  }
+
+  return weeks;
 }
 
-const AddSeasonData: React.FC<AddSeasonDataProps> = ({
-  lockedResort = null,
-}) => {
-  const [resorts, setResorts] = useState<Resort[]>([]);
-  const [chosenResort, setChosenResort] = useState<string>("");
-  const selectedResort = lockedResort ? lockedResort.id : chosenResort;
-  const setSelectedResort = setChosenResort;
+const weekCount = (s: ExistingSeason) =>
+  s.startDate && s.endDate && s.endDate >= s.startDate
+    ? generateWeeks(s.startDate, s.endDate).length
+    : 0;
+
+interface AddSeasonDataProps {
+  /** The resort the page header has chosen. `null` until there is one. */
+  resortId: string | null;
+  resortName?: string;
+}
+
+/**
+ * The "Sezóny" section of the admin screen: a slope's season calendars on the
+ * left, a new one on the right. One slope select, in the left panel's head,
+ * drives both.
+ */
+const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
+  const selectedResort = resortId ?? "";
   const [courses, setCourses] = useState<Course[]>([]);
+  const [coursesLoaded, setCoursesLoaded] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<string>("");
   const [seasonName, setSeasonName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   /** What this slope already has, so a clash can be shown rather than saved. */
   const [existing, setExisting] = useState<ExistingSeason[]>([]);
   /**
-   * How many bookings sit inside each season, so the bin can be dead before
-   * it is pressed. Asking "are you sure?" and only then refusing reads as a
+   * How many bookings sit inside each season, so the delete can say no before
+   * it is confirmed. Asking "are you sure?" and only then refusing reads as a
    * choice the admin has, right up to the moment it turns out not to be.
    */
   const [bookings, setBookings] = useState<Record<string, number>>({});
+  /** The season whose inline delete confirm is open. One at a time. */
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [detail, setDetail] = useState<ExistingSeason | null>(null);
   const [editing, setEditing] = useState<ExistingSeason | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [savingRange, setSavingRange] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Skipped when the resort is fixed: the list only fills a dropdown that is
-  // not shown.
-  useEffect(() => {
-    if (lockedResort) return;
-    const fetchResorts = async () => {
-      try {
-        const resortCollectionRef = collection(db, "resorts");
-        const resortSnapshot = await getDocs(resortCollectionRef);
-        const resortList = resortSnapshot.docs.map((doc) => ({
-          id: doc.id,
-          name: doc.data().name || doc.id, // Fallback to id if name field is missing
-        }));
-        setResorts(resortList); // Set the resorts in state
-      } catch (err) {
-        console.error("Chyba napájania kolekcie resorts: ", err);
-        setError("Chyba napájania kolekcie resorts.");
-      }
-    };
-    fetchResorts();
-  }, [lockedResort?.id]);
+  const courseName =
+    courses.find((c) => c.id === selectedCourse)?.name ?? "—";
 
+  // A different resort is a different set of slopes: start over.
   useEffect(() => {
-    const fetchCourses = async () => {
-      if (!selectedResort) return;
+    setCourses([]);
+    setCoursesLoaded(false);
+    setSelectedCourse("");
+    setError(null);
+    setOkMsg(null);
+    setListError(null);
+    setConfirming(null);
+    if (!selectedResort) return;
 
+    let cancelled = false;
+    (async () => {
       try {
-        const resortDocRef = collection(
-          db,
-          "resorts",
-          selectedResort,
-          "courses"
+        const coursesSnapshot = await getDocs(
+          collection(db, "resorts", selectedResort, "courses")
         );
-        const coursesSnapshot = await getDocs(resortDocRef);
-        const courseList = coursesSnapshot.docs.map((doc) => ({
-          id: doc.id,
-          name: doc.data().name || doc.id, // Fallback to id if name field is missing
+        if (cancelled) return;
+        const courseList = coursesSnapshot.docs.map((d) => ({
+          id: d.id,
+          name: d.data().name || d.id, // Fallback to id if name field is missing
         }));
-        setCourses(courseList); // Set the courses in state
+        setCourses(courseList);
+        setSelectedCourse(courseList[0]?.id ?? "");
       } catch (err) {
         console.error("Chyba napájania kolekcie courses: ", err);
-        setError("Chyba napájania kolekcie courses.");
+        if (!cancelled) setListError("Zjazdovky sa nepodarilo načítať.");
+      } finally {
+        if (!cancelled) setCoursesLoaded(true);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-    fetchCourses();
   }, [selectedResort]);
 
   // The seasons this slope already has. Loaded as soon as there is a slope,
   // because they are what the new one must not clash with — and because an
   // admin who can see them is unlikely to try.
   useEffect(() => {
-    const fetchExisting = async () => {
-      if (!selectedResort || !selectedCourse) {
-        setExisting([]);
-        return;
-      }
+    setConfirming(null);
+    if (!selectedResort || !selectedCourse) {
+      setExisting([]);
+      setBookings({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
       try {
         const snapshot = await getDocs(
           collection(
@@ -145,6 +205,8 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
             "seasons"
           )
         );
+        if (cancelled) return;
+        setListError(null);
         setExisting(
           snapshot.docs
             .map((d) => ({
@@ -172,13 +234,16 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
             ] as const;
           })
         );
-        setBookings(Object.fromEntries(counted));
+        if (!cancelled) setBookings(Object.fromEntries(counted));
       } catch (err) {
         console.error("Chyba napájania sezón: ", err);
-        setError("Existujúce sezóny sa nepodarilo načítať.");
+        if (!cancelled)
+          setListError("Existujúce sezóny sa nepodarilo načítať.");
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-    fetchExisting();
   }, [selectedResort, selectedCourse, reloadKey]);
 
   /**
@@ -204,8 +269,8 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
     if (overlapping) {
       return (
         `Prekrýva sa so sezónou „${overlapping.season}“ ` +
-        `(${overlapping.startDate} – ${overlapping.endDate}). ` +
-        `Zmeňte dátumy, alebo najprv zmažte tú existujúcu.`
+        `(${skDate(overlapping.startDate)} – ${skDate(overlapping.endDate)}). ` +
+        `Zmeňte dátumy alebo zmažte tú existujúcu.`
       );
     }
     // The id is the name with everything non-alphanumeric replaced, so two
@@ -218,67 +283,17 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
     return null;
   };
 
-  const generateSeasonData = () => {
-
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    // Calculate the first Monday before or on the start date
-    const firstMonday =
-      start.getDay() === 0
-        ? addDays(start, 1)
-        : addDays(start, -((start.getDay() + 6) % 7));
-
-    // Generate weeks from start to end
-    const weeks = [];
-    let currentStart = firstMonday;
-
-    while (currentStart <= end) {
-      // Calculate end of this week
-      const weekEnd = addDays(currentStart, 6);
-
-      // If weekEnd exceeds end date, cap it at end date for incomplete weeks
-      const actualWeekEnd = weekEnd > end ? end : weekEnd;
-
-      // Collect days for the current week, whether complete or incomplete
-      const days = eachDayOfInterval({
-        start: currentStart,
-        end: actualWeekEnd, // End on the last date if incomplete week
-      }).map((currentDay) => {
-        const dayIndex = currentDay.getDay();
-        return {
-          date: format(currentDay, "yyyy-MM-dd"),
-          dayOfWeek: {
-            en: dayNames.en[dayIndex],
-            sk: dayNames.sk[dayIndex],
-          },
-        };
-      });
-
-      // Add the week to the list
-      weeks.push({
-        startOfWeek: format(currentStart, "yyyy-MM-dd"),
-        endOfWeek: format(actualWeekEnd, "yyyy-MM-dd"),
-        days,
-      });
-
-      // Move to the start of the next week
-      currentStart = addDays(currentStart, 7);
-    }
-
-    return {
-      season: seasonName,
-      startDate,
-      endDate,
-      weeks,
-    };
-  };
-
-  const addSeasonToDatabase = async () => {
+  const addSeasonToDatabase = async (ev: React.FormEvent) => {
+    ev.preventDefault();
     setError(null);
+    setOkMsg(null);
 
-    if (!selectedResort || !selectedCourse) {
-      setError("Vyberte stredisko aj zjazdovku.");
+    if (!selectedResort) {
+      setError("Najprv vyberte stredisko.");
+      return;
+    }
+    if (!selectedCourse) {
+      setError("Najprv pridajte zjazdovku.");
       return;
     }
 
@@ -289,12 +304,12 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
     }
 
     setLoading(true);
-    const seasonData = generateSeasonData();
-    if (!seasonData) {
-      // Used to return with `loading` still true, leaving the form stuck.
-      setLoading(false);
-      return;
-    }
+    const seasonData = {
+      season: seasonName,
+      startDate,
+      endDate,
+      weeks: generateWeeks(startDate, endDate),
+    };
 
     try {
       const seasonDocRef = doc(
@@ -320,64 +335,367 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
         [...prev, { id: seasonDocRef.id, season: seasonName, startDate, endDate }]
           .sort((a, b) => a.startDate.localeCompare(b.startDate))
       );
+      setBookings((prev) => ({ ...prev, [seasonDocRef.id]: 0 }));
+      setOkMsg(`Kalendár „${seasonName}“ je pridaný.`);
       setSeasonName("");
       setStartDate("");
       setEndDate("");
-      alert("Kalendár úspešne pridaný!");
     } catch (err) {
       console.error("Chyba pri pridávaní kalendáru: ", err);
-      setError("Chyba pri pridávaní kalendáru.");
+      setError(explainFirebaseError(err));
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="add-season-form">
-      <h2 className="form-heading">Pridať sezónny kalendár</h2>
-      {lockedResort ? (
-        <p className="form-hint" data-testid="season-resort-fixed">
-          Stredisko: <b>{lockedResort.name}</b>
-        </p>
-      ) : (
-        <div className="form-group">
-          <label className="form-label">
-            Vybrať stredisko:
-            <select
-              value={selectedResort}
-              onChange={(e) => setSelectedResort(e.target.value)}
-              disabled={loading}
-            >
-              <option value="">-- Vybrať stredisko --</option>
-              {resorts.map((resort) => (
-                <option key={resort.id} value={resort.id}>
-                  {resort.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
+  const removeSeason = async (e: ExistingSeason) => {
+    if (!selectedResort || !selectedCourse) return;
+    setDeleting(true);
+    setListError(null);
+    try {
+      await deleteSeason(selectedResort, selectedCourse, e);
+      setConfirming(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      console.error("Sezónu sa nepodarilo zmazať: ", err);
+      if (err instanceof SeasonInUseError) {
+        // Booked since the list was loaded: the confirm turns into the refusal.
+        const count = err.bookings;
+        setBookings((prev) => ({ ...prev, [e.id]: count }));
+      } else {
+        setConfirming(null);
+        setListError(explainFirebaseError(err));
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
 
-      {selectedResort && (
-        <div className="form-group">
-          <label className="form-label">
-            Vybrať tréningovú zjazdovku:
-            <select
-              value={selectedCourse}
-              onChange={(e) => setSelectedCourse(e.target.value)}
-              disabled={loading}
-            >
-              <option value="">-- Vybrať zjazdovku --</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.name}
-                </option>
-              ))}
-            </select>
-          </label>
+  const saveRange = async () => {
+    if (!editing || !selectedResort || !selectedCourse) return;
+    setEditError(null);
+
+    if (!editing.startDate || !editing.endDate) {
+      setEditError("Vyplňte oba dátumy.");
+      return;
+    }
+    if (editing.endDate < editing.startDate) {
+      setEditError("Koniec sezóny je pred jej začiatkom.");
+      return;
+    }
+
+    // The same rule the new-season form applies, against every other season
+    // on this slope. Two calendars covering one day both render, one under
+    // the other.
+    const hit = existing.find(
+      (other) =>
+        other.id !== editing.id &&
+        other.startDate &&
+        other.endDate &&
+        rangesOverlap(
+          { startDate: editing.startDate, endDate: editing.endDate },
+          { startDate: other.startDate, endDate: other.endDate }
+        )
+    );
+    if (hit) {
+      setEditError(
+        `Prekrýva sa so sezónou „${hit.season}“ ` +
+          `(${skDate(hit.startDate)} – ${skDate(hit.endDate)}).`
+      );
+      return;
+    }
+
+    const before = existing.find((x) => x.id === editing.id);
+    setSavingRange(true);
+    try {
+      await updateSeasonRange(
+        selectedResort,
+        selectedCourse,
+        editing.id,
+        { startDate: editing.startDate, endDate: editing.endDate },
+        {
+          startDate: before?.startDate ?? editing.startDate,
+          endDate: before?.endDate ?? editing.endDate,
+        }
+      );
+      setEditing(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      console.error("Obdobie sa nepodarilo uložiť: ", err);
+      setEditError(
+        err instanceof SeasonInUseError
+          ? skDatesIn(err.message)
+          : explainFirebaseError(err)
+      );
+    } finally {
+      setSavingRange(false);
+    }
+  };
+
+  const noResort = (
+    <p className="ad-empty">Najprv vyberte stredisko.</p>
+  );
+
+  const detailUsed = detail ? bookings[detail.id] : undefined;
+
+  return (
+    <div className="ad-grid2">
+      {/* ---- the slope's calendars ---- */}
+      <section className="ad-panel">
+        <div className="ad-panel-head">
+          <div>
+            <h2 className="ad-panel-title">Sezónne kalendáre</h2>
+            <p className="ad-panel-sub">
+              Kalendár sa klubom zobrazuje podľa dátumov sezóny
+            </p>
+          </div>
+          <select
+            className="ad-select"
+            style={{ width: 170 }}
+            aria-label="Zjazdovka"
+            value={selectedCourse}
+            onChange={(e) => {
+              setSelectedCourse(e.target.value);
+              setError(null);
+              setOkMsg(null);
+            }}
+            disabled={!selectedResort || courses.length === 0 || loading}
+          >
+            {courses.length === 0 && <option value="">—</option>}
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.name}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
+
+        {listError && (
+          <div className="ad-panel-body">
+            <p className="ad-msg-err" role="alert">
+              {listError}
+            </p>
+          </div>
+        )}
+
+        {!selectedResort ? (
+          noResort
+        ) : coursesLoaded && courses.length === 0 ? (
+          <p className="ad-empty">Stredisko zatiaľ nemá žiadnu zjazdovku.</p>
+        ) : selectedCourse ? (
+          // What the slope already has. Shown before the dates are typed, so a
+          // clash is apparent rather than something the save has to refuse.
+          <div data-testid="existing-seasons">
+            {existing.length === 0 ? (
+              <p className="ad-empty">
+                Na tejto zjazdovke ešte žiadny kalendár nie je.
+              </p>
+            ) : (
+              <ul className="ad-list">
+                {existing.map((e) => {
+                  const used = bookings[e.id] ?? 0;
+                  const weeks = weekCount(e);
+                  return (
+                    <li key={e.id}>
+                      <span className="name">{e.season}</span>
+                      {e.startDate && e.endDate ? (
+                        <>
+                          <span className="meta ad-num">
+                            {skDate(e.startDate)} – {skDate(e.endDate)}
+                          </span>
+                          <span className="meta">{weeksLabel(weeks)}</span>
+                        </>
+                      ) : (
+                        <span className="meta">bez dátumov</span>
+                      )}
+                      <span className="actions">
+                        <button
+                          type="button"
+                          className="ad-btn sm ghost"
+                          aria-label={`Detail ${e.season}`}
+                          onClick={() => setDetail(e)}
+                        >
+                          Detail
+                        </button>
+                        <button
+                          type="button"
+                          className="ad-btn sm ghost"
+                          aria-label={`Upraviť ${e.season}`}
+                          onClick={() => {
+                            setEditError(null);
+                            setEditing({ ...e });
+                          }}
+                        >
+                          Upraviť
+                        </button>
+                        <button
+                          type="button"
+                          className="ad-btn sm ghost danger-text"
+                          aria-label={`Zmazať ${e.season}`}
+                          onClick={() => setConfirming(e.id)}
+                        >
+                          Zmazať
+                        </button>
+                      </span>
+
+                      {confirming === e.id &&
+                        (used > 0 ? (
+                          <div className="ad-confirm" role="alert">
+                            <span className="grow">
+                              Kalendár nemožno zmazať, v jeho období je {used}{" "}
+                              rezervácií. Bez kalendára by sa nemali kde
+                              zobraziť. Najprv ich presuňte alebo zrušte.
+                            </span>
+                            <button
+                              type="button"
+                              className="ad-btn sm ghost"
+                              onClick={() => setConfirming(null)}
+                            >
+                              Rozumiem
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="ad-confirm">
+                            <span className="grow">
+                              Zmazať kalendár „{e.season}“? Zjazdovka v tomto
+                              období prestane byť rezervovateľná.
+                            </span>
+                            <button
+                              type="button"
+                              className="ad-btn sm danger"
+                              disabled={deleting}
+                              onClick={() => removeSeason(e)}
+                            >
+                              Zmazať
+                            </button>
+                            <button
+                              type="button"
+                              className="ad-btn sm ghost"
+                              disabled={deleting}
+                              onClick={() => setConfirming(null)}
+                            >
+                              Ponechať
+                            </button>
+                          </div>
+                        ))}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </section>
+
+      {/* ---- a new calendar for the chosen slope ---- */}
+      <section className="ad-panel">
+        <div className="ad-panel-head">
+          <div>
+            <h2 className="ad-panel-title">Nový kalendár</h2>
+            <p className="ad-panel-sub">Pre zjazdovku {courseName}</p>
+          </div>
+        </div>
+        {!selectedResort ? (
+          noResort
+        ) : (
+          <form
+            className="add-season-form ad-panel-body"
+            onSubmit={addSeasonToDatabase}
+            noValidate
+          >
+            <div className="ad-field">
+              <label className="ad-field">
+                <span>Názov sezóny</span>
+                <input
+                  type="text"
+                  className="ad-input"
+                  value={seasonName}
+                  onChange={(e) => setSeasonName(e.target.value)}
+                  disabled={loading}
+                  placeholder="Sezóna 2027/2028"
+                />
+              </label>
+              <p className="ad-hint">Uveďte rok sezóny v tvare 2027/2028.</p>
+            </div>
+
+            <div className="ad-row">
+              <label className="ad-field">
+                <span>Začiatok</span>
+                <input
+                  type="date"
+                  className="ad-input ad-num"
+                  value={startDate}
+                  disabled={loading}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </label>
+              <label className="ad-field">
+                <span>Koniec</span>
+                <input
+                  type="date"
+                  className="ad-input ad-num"
+                  value={endDate}
+                  disabled={loading}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <p className="ad-hint">
+              Kalendár sa rozdelí na týždne od pondelka. Nesmie sa prekrývať s
+              iným kalendárom tejto zjazdovky.
+            </p>
+
+            {error && (
+              <p className="ad-msg-err" data-testid="season-error" role="alert">
+                {error}
+              </p>
+            )}
+            {okMsg && (
+              <p className="ad-msg-ok" role="status">
+                {okMsg}
+              </p>
+            )}
+
+            <div>
+              <button type="submit" className="ad-btn" disabled={loading}>
+                {loading ? "Pridávam…" : "Pridať kalendár"}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      {/* ---- detail ---- */}
+      <Modal show={!!detail} onClose={() => setDetail(null)}>
+        {detail && (
+          <div className="ad-modal" data-testid="season-detail">
+            <h2>{detail.season}</h2>
+            <dl className="ad-kv">
+              <dt>Zjazdovka</dt>
+              <dd>{courseName}</dd>
+              <dt>Začiatok</dt>
+              <dd className="ad-num">{skDate(detail.startDate) || "—"}</dd>
+              <dt>Koniec</dt>
+              <dd className="ad-num">{skDate(detail.endDate) || "—"}</dd>
+              <dt>Týždňov</dt>
+              <dd className="ad-num">{weekCount(detail)}</dd>
+              <dt>Rezervácií v období</dt>
+              <dd className="ad-num">{detailUsed ?? "…"}</dd>
+            </dl>
+            <p className="ad-hint">
+              Kalendár sa klubom zobrazuje podľa týchto dátumov, nie podľa
+              názvu. Týždne začínajú pondelkom.
+            </p>
+            {(detailUsed ?? 0) > 0 && (
+              <p className="ad-hint">
+                Kým sú v období rezervácie, kalendár sa nedá zmazať ani skrátiť
+                o dni, na ktorých sú.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/*
         Only the dates. A season's name is its document id, and the calendar
@@ -386,15 +704,23 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
       */}
       <Modal show={!!editing} onClose={() => setEditing(null)}>
         {editing && (
-          <div className="season-edit" data-testid="season-edit">
-            <h3>{editing.season}</h3>
+          <div className="ad-modal" data-testid="season-edit">
+            <h2>Upraviť kalendár</h2>
 
-            <div className="form-group">
-              <label className="form-label">
-                Začiatok sezóny:
+            <div className="ad-field">
+              <span>Názov</span>
+              <b>{editing.season}</b>
+              <p className="ad-hint">
+                Názov sa nemení, kalendár si podľa neho pamätá svoje dni.
+              </p>
+            </div>
+
+            <div className="ad-row">
+              <label className="ad-field">
+                <span>Začiatok</span>
                 <input
                   type="date"
-                  className="form-string-input"
+                  className="ad-input ad-num"
                   value={editing.startDate}
                   disabled={savingRange}
                   onChange={(ev) =>
@@ -402,14 +728,11 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
                   }
                 />
               </label>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">
-                Koniec sezóny:
+              <label className="ad-field">
+                <span>Koniec</span>
                 <input
                   type="date"
-                  className="form-string-input"
+                  className="ad-input ad-num"
                   value={editing.endDate}
                   disabled={savingRange}
                   onChange={(ev) =>
@@ -419,217 +742,42 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({
               </label>
             </div>
 
+            <p className="ad-hint">
+              Predĺžiť sa dá vždy. Skrátiť len o dni, na ktorých nie sú
+              rezervácie.
+            </p>
+
             {editError && (
-              <p className="form-error" role="alert" data-testid="season-edit-error">
+              <p
+                className="ad-msg-err"
+                role="alert"
+                data-testid="season-edit-error"
+              >
                 {editError}
               </p>
             )}
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={savingRange}
-              onClick={async () => {
-                if (!selectedResort || !selectedCourse) return;
-                setEditError(null);
-
-                if (!editing.startDate || !editing.endDate) {
-                  setEditError("Vyplňte začiatok aj koniec sezóny.");
-                  return;
-                }
-                if (editing.endDate < editing.startDate) {
-                  setEditError("Koniec sezóny je pred jej začiatkom.");
-                  return;
-                }
-
-                // The same rule the new-season form applies, against every
-                // other season on this slope. Two calendars covering one day
-                // both render, one under the other.
-                const hit = existing.find(
-                  (other) =>
-                    other.id !== editing.id &&
-                    other.startDate &&
-                    other.endDate &&
-                    rangesOverlap(
-                      { startDate: editing.startDate, endDate: editing.endDate },
-                      { startDate: other.startDate, endDate: other.endDate }
-                    )
-                );
-                if (hit) {
-                  setEditError(
-                    `Prekrýva sa so sezónou „${hit.season}“ (${hit.startDate} – ${hit.endDate}).`
-                  );
-                  return;
-                }
-
-                const before = existing.find((x) => x.id === editing.id);
-                setSavingRange(true);
-                try {
-                  await updateSeasonRange(
-                    selectedResort,
-                    selectedCourse,
-                    editing.id,
-                    { startDate: editing.startDate, endDate: editing.endDate },
-                    {
-                      startDate: before?.startDate ?? editing.startDate,
-                      endDate: before?.endDate ?? editing.endDate,
-                    }
-                  );
-                  setEditing(null);
-                  setReloadKey((k) => k + 1);
-                } catch (err) {
-                  console.error("Obdobie sa nepodarilo uložiť: ", err);
-                  setEditError(
-                    err instanceof SeasonInUseError
-                      ? err.message
-                      : explainFirebaseError(err)
-                  );
-                } finally {
-                  setSavingRange(false);
-                }
-              }}
-            >
-              {savingRange ? "Ukladám…" : "Uložiť obdobie"}
-            </button>
+            <div className="ad-modal-actions">
+              <button
+                type="button"
+                className="ad-btn ghost"
+                disabled={savingRange}
+                onClick={() => setEditing(null)}
+              >
+                Zrušiť
+              </button>
+              <button
+                type="button"
+                className="ad-btn"
+                disabled={savingRange}
+                onClick={saveRange}
+              >
+                {savingRange ? "Ukladám…" : "Uložiť dátumy"}
+              </button>
+            </div>
           </div>
         )}
       </Modal>
-
-      {/* What the slope already has. Shown before the dates are typed, so a
-          clash is apparent rather than something the save has to refuse. */}
-      {selectedResort && selectedCourse && (
-        <div className="form-group existing-seasons" data-testid="existing-seasons">
-          <span className="form-label">Existujúce sezónne kalendáre:</span>
-          {existing.length === 0 ? (
-            <p className="form-hint">
-              Na tejto zjazdovke ešte žiadny nie je.
-            </p>
-          ) : (
-            <ul className="existing-seasons-list">
-              {existing.map((e) => {
-                const used = bookings[e.id] ?? 0;
-                return (
-                  <li key={e.id}>
-                    <span className="season-text">
-                      <b>{e.season}</b>
-                      {e.startDate && e.endDate
-                        ? ` — ${e.startDate} až ${e.endDate}`
-                        : " — bez dátumov"}
-                    </span>
-                    <span className="course-actions">
-                      <button
-                        type="button"
-                        title="Upraviť obdobie"
-                        aria-label={`Upraviť ${e.season}`}
-                        onClick={() => {
-                          setEditError(null);
-                          setEditing({ ...e });
-                        }}
-                      >
-                        <i className="fas fa-pen"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className={used > 0 ? "danger locked" : "danger"}
-                        title={
-                          used > 0
-                            ? `Nedá sa zmazať — v tomto období je ${used} rezervácií`
-                            : "Zmazať sezónny kalendár"
-                        }
-                        aria-label={`Zmazať ${e.season}`}
-                        onClick={async () => {
-                          if (!selectedResort || !selectedCourse) return;
-                          if (used > 0) {
-                            alert(
-                              `Sezónny kalendár nemožno zmazať — v jeho období je ${used} ` +
-                                "rezervácií. Bez kalendára by sa nemali kde zobraziť, " +
-                                "hoci by v systéme zostali.\n\nPresuňte alebo zrušte " +
-                                "tie rezervácie a potom sa zmazať dá."
-                            );
-                            return;
-                          }
-                          if (
-                            !window.confirm(
-                              `Naozaj zmazať sezónny kalendár „${e.season}“?`
-                            )
-                          )
-                            return;
-                          try {
-                            await deleteSeason(selectedResort, selectedCourse, e);
-                            setReloadKey((k) => k + 1);
-                          } catch (err) {
-                            console.error("Sezónu sa nepodarilo zmazať: ", err);
-                            alert(
-                              err instanceof SeasonInUseError
-                                ? err.message
-                                : explainFirebaseError(err)
-                            );
-                          }
-                        }}
-                      >
-                        <i className="fas fa-trash-alt"></i>
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-
-      <div className="form-group">
-        <label className="form-label">
-          Názov nového sezónneho kalendára:
-          <span className="info-icon">
-            <i className="fas fa-info-circle"></i>
-            <span className="tooltip-text">
-              Musí obsahovať v názve rok sezóny v tvare 2024/2025, príklad:
-              sezóna 2024/2025.
-            </span>
-          </span>
-          <input
-            type="text"
-            className="form-string-input"
-            value={seasonName}
-            onChange={(e) => setSeasonName(e.target.value)}
-            disabled={loading}
-            placeholder="Zadajte názov"
-          />
-        </label>
-      </div>
-      <div className="form-group">
-        <label className="form-label">
-          Začiatok sezóny:
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="form-group">
-        <label className="form-label">
-          Koniec sezóny:
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
-        </label>
-      </div>
-      <button
-        className="btn btn-primary"
-        onClick={addSeasonToDatabase}
-        disabled={loading}
-      >
-        {loading ? "Pridávam..." : "Pridať kalendár"}
-      </button>
-      {error && (
-        <p className="form-error" data-testid="season-error" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   );
 };

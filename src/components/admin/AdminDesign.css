@@ -1,0 +1,819 @@
+/*
+  The admin screen, as designed in "ZSL Admin nahlad" (design artifact):
+  a sidebar and one work area of quiet panels. Same tokens and fonts as the
+  resort page (ResortCalendar.css), so moving between the calendar and the
+  admin reads as one app.
+
+  Every class is prefixed ad- so nothing here collides with the old
+  AdminPage.css (.block, .btn-primary, .form-group, h2 at 1vw) that the rest
+  of the admin still loads. App.css makes every button:hover transparent with
+  !important, so hover colours here are !important as well.
+*/
+.ad {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #121820;
+  --muted: #5b6573;
+  --line: #e2e6eb;
+  --line-strong: #cfd5dc;
+  --accent: #1a6191;
+  --accent-soft: #eef4f8;
+  --gate-red: #c8352a;
+  --danger-soft: #fbeceb;
+  --ok: #17804a;
+  --ok-soft: #e7f4ec;
+  --warn: #7a5a00;
+  --warn-soft: #fff5d6;
+  --free: #2e7d4f;
+  --f-ui: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-num: "Roboto", system-ui, sans-serif;
+  --f-head: "DM Sans", "Noto Sans", sans-serif;
+
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.45 var(--f-ui);
+  text-align: left;
+}
+.ad *,
+.ad *::before,
+.ad *::after {
+  box-sizing: border-box;
+}
+:where(.ad) button,
+:where(.ad) input,
+:where(.ad) select,
+:where(.ad) textarea {
+  font: inherit;
+  color: inherit;
+}
+.ad h1,
+.ad h2,
+.ad h3 {
+  font-family: var(--f-head);
+  text-align: left;
+}
+.ad a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.ad a:hover {
+  text-decoration: underline;
+}
+.ad :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ad-num {
+  font-family: var(--f-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- banners above the shell ---- */
+.ad-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 32px;
+  font-size: 13px;
+}
+.ad-banner.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-bottom: 1px solid #eedc9a;
+}
+.ad-banner.err {
+  background: var(--danger-soft);
+  color: #8f241c;
+  border-bottom: 1px solid #f0c9c5;
+}
+
+/* ---- shell: sidebar + main ---- */
+.ad-shell {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+.ad-side {
+  flex: 1 1 220px;
+  max-width: 240px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.ad-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+}
+.ad-brand img {
+  height: 30px;
+  width: auto;
+}
+.ad-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ad-nav-label {
+  padding: 0 8px 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ad-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+  /* Calendar.css gives every button a focus/hover shadow. */
+  box-shadow: none !important;
+}
+.ad-nav-item i {
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+}
+.ad-nav-item:hover {
+  background: var(--bg) !important;
+  color: var(--ink);
+}
+.ad-nav-item.on,
+.ad-nav-item.on:hover {
+  background: var(--accent-soft) !important;
+  color: var(--accent);
+  font-weight: 600;
+}
+.ad-side-foot {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 14px 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.ad-side-foot .who {
+  font-weight: 600;
+}
+.ad-side-foot .muted {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ad-linkbtn {
+  border: 0;
+  background: none !important;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+}
+.ad-linkbtn.muted {
+  color: var(--muted);
+}
+.ad-linkbtn:hover {
+  text-decoration: underline;
+}
+
+.ad-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ad-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 32px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.ad-h1 {
+  margin: 0;
+  font-family: var(--f-head);
+  font-size: 26px !important;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.ad-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ad-top-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+  margin: 0;
+}
+/* A picker in the top bar or a panel head sits with 36 px buttons, so it
+   matches them: the same field, one size down. */
+.ad-top-actions .ad-select,
+.ad-panel-head .ad-select {
+  height: 36px;
+  font-size: 14px !important;
+}
+.ad-top-actions .ad-select {
+  width: 180px;
+}
+.ad-content {
+  padding: 24px 32px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1180px;
+  width: 100%;
+}
+
+/* ---- panels ---- */
+.ad-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.ad-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.ad-panel-title {
+  margin: 0 !important;
+  font-family: var(--f-head);
+  font-size: 16px !important;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left !important;
+}
+.ad-panel-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ad-panel-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ad-grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+/* Two panels stacked in one column of .ad-grid2. */
+.ad-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ---- buttons ---- */
+.ad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none !important;
+  box-shadow: none !important;
+}
+.ad-btn:hover {
+  background: #2a333e !important;
+  border-color: #2a333e;
+  color: #fff;
+}
+.ad-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ad-btn.ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.ad-btn.ghost:hover {
+  background: var(--bg) !important;
+  color: var(--ink);
+}
+.ad-btn.danger {
+  background: var(--gate-red);
+  border-color: var(--gate-red);
+  color: #fff;
+}
+.ad-btn.danger:hover {
+  background: #a92c22 !important;
+}
+.ad-btn.ok {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.ad-btn.ok:hover {
+  background: #13693d !important;
+}
+.ad-btn.go {
+  background: var(--free);
+  border-color: var(--free);
+  color: #fff;
+}
+.ad-btn.go:hover {
+  background: #23653f !important;
+}
+.ad-btn.danger-text {
+  color: var(--gate-red);
+}
+.ad-btn.danger-text:hover {
+  background: var(--danger-soft) !important;
+  border-color: #f0c9c5;
+  color: var(--gate-red);
+}
+.ad-btn.sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.ad-btn.block {
+  width: 100%;
+  justify-content: flex-start;
+}
+.ad-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+.ad-icon-btn:hover {
+  background: var(--bg) !important;
+  color: var(--ink);
+}
+.ad-icon-btn.danger:hover {
+  background: var(--danger-soft) !important;
+  color: var(--gate-red);
+}
+.ad-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---- forms ---- */
+.ad-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.ad-field > span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.ad-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ad-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.ad-row > .ad-field {
+  flex: 1 1 140px;
+}
+/* One field for the whole admin, the same as the user view's windows
+   (AppModal.css): 40 px, 16 px text — or iOS zooms in on focus. Text, numbers,
+   dates, times and selects all share it, in a panel or in a window. */
+.ad-input,
+.ad-select,
+.app-modal .ad-input {
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0 12px !important;
+  min-width: 0;
+  width: 100%;
+  font-size: 16px !important;
+  color: var(--ink);
+}
+.ad-input::placeholder {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ad-input.ad-num {
+  font-family: var(--f-num);
+  font-variant-numeric: tabular-nums;
+}
+.ad-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 28px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath fill='%235b6573' d='M31.3 192h257.3c17.8 0 26.7 21.5 14.1 34.1L174.1 354.8c-7.8 7.8-20.5 7.8-28.3 0L17.2 226.1C4.6 213.5 13.5 192 31.3 192z'/%3E%3C/svg%3E")
+    no-repeat right 10px center / 8px 12px;
+}
+.ad-input:focus,
+.ad-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+textarea.ad-input {
+  height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+.ad-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ad-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+.ad-session .ad-input {
+  font-family: var(--f-num);
+}
+.ad-switch {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  cursor: pointer;
+  margin: 0;
+  font-weight: 400;
+}
+.ad-switch input {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  position: relative;
+  margin: 1px 0 0;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ad-switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.ad-switch input:checked {
+  background: var(--accent);
+}
+.ad-switch input:checked::after {
+  transform: translateX(16px);
+}
+.ad-switch b {
+  display: block;
+  font-weight: 600;
+}
+.ad-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+.ad-seg button {
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+.ad-seg button.on,
+.ad-seg button.on:hover {
+  background: var(--surface) !important;
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.ad-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--line);
+}
+.ad-setting:first-child {
+  border-top: 0;
+}
+.ad-setting-title {
+  font-weight: 600;
+}
+.ad-minutes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+}
+.ad-minutes .ad-input {
+  width: 120px;
+  font-family: var(--f-num);
+}
+.ad-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+}
+.ad-upload .file {
+  flex: 1 1 160px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ad-upload label.ad-btn {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+}
+.ad-file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  font-size: 0;
+  cursor: pointer;
+}
+
+/* ---- lists, confirms, messages ---- */
+.ad-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ad-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+.ad-list li:first-child {
+  border-top: 0;
+}
+.ad-list .name {
+  font-weight: 600;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.ad-list .meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ad-list .actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.ad-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: #8f241c;
+  font-size: 13px;
+}
+.ad-confirm .grow {
+  flex: 1 1 200px;
+}
+.ad-empty {
+  padding: 22px 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ad-msg-err,
+.ad-msg-ok {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.ad-msg-err {
+  background: var(--danger-soft);
+  color: #8f241c;
+}
+.ad-msg-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.ad-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.ad-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ad-toast {
+  margin: 10px 18px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 13px;
+}
+
+/* ---- tables ---- */
+.ad-table-wrap {
+  overflow-x: auto;
+}
+.ad-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13.5px;
+}
+.ad-table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.ad-table td {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.ad-table tr:last-child td {
+  border-bottom: 0;
+}
+.ad-table td.n,
+.ad-table th.n {
+  text-align: right;
+  font-family: var(--f-num);
+  font-variant-numeric: tabular-nums;
+}
+.ad-table td.muted {
+  color: var(--muted);
+}
+
+/* ---- key-value lists (detail windows) ---- */
+dl.ad-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+dl.ad-kv dt {
+  color: var(--muted);
+  font-weight: 400;
+}
+dl.ad-kv dd {
+  margin: 0;
+}
+.ad code,
+.app-modal .ad-code {
+  font: 12px var(--f-num, "Roboto", sans-serif);
+  background: #f4f6f8;
+  padding: 1px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Windows opened from the admin use the shared Modal (AppModal.css); these
+   give their bodies the panel spacing and a right-aligned button row. */
+.app-modal .ad-modal {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  font: 14px/1.45 "Noto Sans", system-ui, sans-serif;
+  color: #121820;
+}
+.app-modal .ad-modal h2 {
+  margin: 0 40px 0 0 !important;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-size: 20px !important;
+  font-weight: 700;
+  text-align: left !important;
+}
+.app-modal .ad-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---- phone ---- */
+@media (max-width: 720px) {
+  .ad-side {
+    flex-basis: 100%;
+    max-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    gap: 12px;
+    padding: 14px 12px;
+  }
+  .ad-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .ad-nav-label {
+    display: none;
+  }
+  .ad-nav-item {
+    width: auto;
+  }
+  .ad-side-foot {
+    display: none;
+  }
+  .ad-top {
+    padding: 16px 14px 14px;
+  }
+  .ad-content {
+    padding: 16px 12px 32px;
+  }
+  .ad-banner {
+    padding: 10px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad * {
+    transition: none !important;
+  }
+}

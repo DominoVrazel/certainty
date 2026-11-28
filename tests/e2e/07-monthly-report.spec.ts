@@ -23,8 +23,8 @@ test("the admin report counts clubs and trainings for a month of history", async
     .click();
   await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
+  // The report opens with the admin screen: it is the first block of Prehľad.
   await page.goto("/AdminPage");
-  await page.getByText(/Štatistiky strediska/i).first().click();
 
   await expect(page.getByRole("heading", { name: "Mesačný report" }))
     .toBeVisible({ timeout: 30_000 });
@@ -45,20 +45,20 @@ test("the admin report counts clubs and trainings for a month of history", async
     .poll(
       async () =>
         Number(
-          (await summary.innerText()).match(/Tréningov:\s*(\d+)/)?.[1] ?? "0"
+          (await summary.innerText()).match(/(\d+)\s+tréning/)?.[1] ?? "0"
         ),
       { timeout: 30_000 }
     )
     .toBeGreaterThan(100);
 
   const sessions = Number(
-    (await summary.innerText()).match(/Tréningov:\s*(\d+)/)?.[1] ?? "0"
+    (await summary.innerText()).match(/(\d+)\s+tréning/)?.[1] ?? "0"
   );
 
   // Every training has at least one club on it, and a club trains more than
   // once in a busy month, so there are fewer clubs than trainings.
   const clubs = Number(
-    (await summary.innerText()).match(/Klubov:\s*(\d+)/)?.[1] ?? "0"
+    (await summary.innerText()).match(/(\d+)\s+klub/)?.[1] ?? "0"
   );
   expect(clubs).toBeGreaterThan(0);
   expect(clubs).toBeLessThan(sessions);
@@ -67,8 +67,9 @@ test("the admin report counts clubs and trainings for a month of history", async
   // screen for who trained and how often.
   expect(await summary.innerText()).not.toMatch(/Pretekárov|Trénerov/);
 
-  // The per-club breakdown is what the resort actually wants to read.
-  const rows = page.locator(".report-table tbody tr");
+  // The per-club breakdown is what the resort actually wants to read: one
+  // strip of days per club.
+  const rows = page.locator(".rep-days[role=img]");
   await expect(rows.first()).toBeVisible();
   expect(await rows.count()).toBeGreaterThan(5);
 

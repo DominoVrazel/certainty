@@ -80,9 +80,44 @@ export function mayCreateResorts(who: AdminIdentity): boolean {
   return who.isSuperAdmin;
 }
 
-/** Only a superadministrator hands a resort to an administrator. */
+/** Only a superadministrator may hand out every role, their own included. */
 export function mayAssignRoles(who: AdminIdentity): boolean {
   return who.isSuperAdmin;
+}
+
+/**
+ * Whether this person may change the role on somebody else's account at all.
+ *
+ * A resort administrator runs the resort's people as well as its calendar:
+ * they may make a club an administrator beside them, or take that back. What
+ * they reach is the same as everywhere else — clubs, and administrators of a
+ * resort they administer. Never a superadministrator, and never their own
+ * account: an administrator who demotes themselves has locked the resort out
+ * with nobody left to undo it.
+ */
+export function mayChangeRole(
+  who: AdminIdentity,
+  target: AdminIdentity,
+  isSelf: boolean
+): boolean {
+  if (who.isSuperAdmin) return true;
+  if (!who.isAdmin || isSelf) return false;
+  if (target.isSuperAdmin) return false;
+  return !target.isAdmin || mayAdminister(who, target.resortId);
+}
+
+/**
+ * Whether this person may hand out this particular role.
+ *
+ * At most an administrator, and only of a resort they administer themselves.
+ * An administrator with no resort named would reach every resort, so that one
+ * is the superadministrator's to give, like the superadministrator role.
+ */
+export function mayGrant(who: AdminIdentity, next: AdminIdentity): boolean {
+  if (who.isSuperAdmin) return true;
+  if (!who.isAdmin || next.isSuperAdmin) return false;
+  if (!next.isAdmin) return true;
+  return !!next.resortId && mayAdminister(who, next.resortId);
 }
 
 /**

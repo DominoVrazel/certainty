@@ -1,59 +1,164 @@
-.account-settings-container {
-  margin-top: 2vw !important;
+/*
+  Nastavenia účtu, in the redesign's look: the grey page and white card of the
+  GDPR page, and the fields of the app's windows (AppModal.css) — 40 px, 16 px
+  text, the accent on focus. Everything sits under .acc- so none of it reaches
+  another screen.
+*/
+.acc-page {
+  min-height: calc(100vh - 60px);
+  padding: 32px 16px 48px;
+  background: #f4f6f8;
+  font: 15px/1.5 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #121820;
+}
+.acc-top {
+  max-width: 560px;
+  margin: 0 auto 12px;
+}
+.acc-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #121820;
+  font: 500 14px "Noto Sans", sans-serif;
+  cursor: pointer;
+}
+.acc-back:hover {
+  background: #eef1f4 !important;
+}
+.acc-back i {
+  font-size: 12px;
+  color: #5b6573;
+}
+.acc-card {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 30px 32px 28px;
+  background: #fff;
+  border: 1px solid #e2e6eb;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(18, 24, 32, 0.06);
+}
+.acc-card h1 {
+  margin: 0 0 6px;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-size: 26px !important;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #121820;
+  text-align: left;
+}
+.acc-intro {
+  margin: 0;
+  color: #5b6573;
+}
+.acc-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 5px 12px;
+  border: 1px solid #e2e6eb;
+  border-radius: 999px;
+  background: #f4f6f8;
+  font-size: 14px;
+}
+.acc-email i {
+  color: #5b6573;
+}
+.acc-form {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background-color: #f8f8f8;
-  padding: 20px;
+  gap: 16px;
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid #e2e6eb;
+}
+.acc-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+.acc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  font-weight: 400;
+}
+.acc-field > span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.acc-field em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 400;
+  color: #8a94a1;
+}
+.acc-field input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cfd5dc;
   border-radius: 8px;
-  border: #ebeaea 2px solid;
-  max-width: 600px;
-  margin: 0 auto;
-  font-family: "Roboto", sans-serif !important;
-}
-
-.account-settings-container h2 {
-  margin-bottom: 20px;
-}
-
-.account-settings-container p {
-  font-size: 16px;
-  line-height: 1.5;
-  margin-bottom: 20px;
-  text-align: center;
-}
-
-.account-settings-container form {
-  width: 100%;
-}
-
-.account-settings-container label {
-  display: block;
-  margin-bottom: 10px;
-}
-
-.account-settings-container input {
-  width: 100%;
-  padding: 10px;
-  margin-bottom: 20px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  box-sizing: border-box;
+  background: #fff;
   font-size: 16px !important;
+  color: #121820;
 }
-
-.account-settings-container button {
-  padding: 10px 20px;
-  background-color: #4f84e7;
+.acc-field input::placeholder {
+  font-size: 14px;
+  color: #8a94a1;
+}
+.acc-field input:focus {
+  outline: none;
+  border-color: #1a6191;
+  box-shadow: 0 0 0 3px rgba(26, 97, 145, 0.15);
+}
+.acc-field input.acc-num {
+  font-family: "Roboto", "Noto Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.acc-field small {
+  font-size: 12.5px;
+  color: #5b6573;
+}
+.acc-msg {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.acc-msg.err {
+  background: #fbeceb;
+  color: #a12a21;
+}
+.acc-msg.ok {
+  background: #e7f4ec;
+  color: #17804a;
+}
+.acc-submit {
+  height: 42px;
+  border: 0;
+  border-radius: 8px;
+  background: #1a6191;
   color: #fff;
-  border: none;
-  border-radius: 4px;
+  font: 600 15px "Noto Sans", sans-serif;
   cursor: pointer;
-  font-size: 16px;
-  font-weight: 500;
 }
-
-.account-settings-container button:hover {
-  background-color: #354b75 !important;
+.acc-submit:hover {
+  background: #154f77 !important;
+}
+.acc-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (max-width: 520px) {
+  .acc-card {
+    padding: 22px 18px;
+  }
 }

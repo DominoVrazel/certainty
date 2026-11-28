@@ -5,8 +5,14 @@ import type { Training } from "../services/trainings";
 
 interface ReservationDetailsModalProps {
   training: Training;
-  /** Kept for callers that still pass it; the panel shows free space now. */
+  /** Capacity of one track, for "Pretekárov spolu {n} z {cap}" in the full view. */
   individualLineCapacity?: number;
+  /**
+   * Everything about the booking. The admin's season week opens it with no
+   * panel beside it; the calendar opens the short version, because its panel
+   * already shows the rest.
+   */
+  full?: boolean;
   onClose: () => void;
 }
 
@@ -18,8 +24,12 @@ interface ReservationDetailsModalProps {
  * button is in. What is left is who made it, when, how it came to be
  * confirmed, and the totals across clubs.
  */
+const DAYS = ["Nedeľa", "Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"];
+
 const ReservationDetailsModal: React.FC<ReservationDetailsModalProps> = ({
   training,
+  individualLineCapacity,
+  full,
   onClose,
 }) => {
   const participants = Object.values(training.participants ?? {});
@@ -31,6 +41,58 @@ const ReservationDetailsModal: React.FC<ReservationDetailsModalProps> = ({
       : training.confirmedBy === "resort"
       ? "Potvrdená strediskom"
       : "Potvrdená automaticky";
+
+  if (full) {
+    return (
+      <Modal show={true} onClose={onClose}>
+        <div className="reservation-details-modal">
+          <h2 className="heading">Detail rezervácie</h2>
+          <dl className="rd-kv">
+            <dt>Deň</dt>
+            <dd>
+              {DAYS[new Date(training.date).getDay()]} {formatDate(training.date)}
+            </dd>
+            <dt>Čas</dt>
+            <dd className="rc-num">
+              {training.session.startTime}–{training.session.endTime}
+            </dd>
+            <dt>Trať</dt>
+            <dd>{training.lineNumber}</dd>
+            <dt>Disciplína</dt>
+            <dd>{training.discipline || "—"}</dd>
+            <dt>Kategória</dt>
+            <dd>{training.category || "—"}</dd>
+            <dt>Stav</dt>
+            <dd>{status}</dd>
+            <dt>Pretekárov spolu</dt>
+            <dd>
+              {training.racersTotal}
+              {individualLineCapacity ? ` z ${individualLineCapacity}` : ""}
+            </dd>
+            <dt>Vytvoril</dt>
+            <dd>
+              {owner?.firstName} {owner?.secondName}
+              <small>{formatTimestamp(training.createdAt)}</small>
+            </dd>
+            <dt>Poznámka</dt>
+            <dd style={{ whiteSpace: "pre-line" }}>{training.note || "Bez poznámky"}</dd>
+            <dt>Prihlásené kluby</dt>
+            <dd>
+              {participants.map((p, i) => (
+                <div key={i} className="rd-club">
+                  <span>
+                    {p.sportClub}
+                    {p.tel_number ? ` · ${p.tel_number}` : ""}
+                  </span>
+                  <span className="rc-num">{p.racers}</span>
+                </div>
+              ))}
+            </dd>
+          </dl>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal show={true} onClose={onClose}>

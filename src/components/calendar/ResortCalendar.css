@@ -742,7 +742,8 @@
 /* ---- detail panel ---- */
 .rc-side {
   position: relative;
-  flex: 1 1 300px;
+  /* 350 px beside the grid on a desktop; 300 px from a tablet down. */
+  flex: 0 0 350px;
   min-width: 0;
   border: 1px solid var(--rc-line);
   border-radius: 10px;
@@ -867,6 +868,12 @@
 .rc-sheet-x,
 .rc-sheet-back {
   display: none;
+}
+
+@media (max-width: 1024px) {
+  .rc-side {
+    flex: 1 1 300px;
+  }
 }
 
 /* ---- phone: one column, details as a sheet from the bottom ---- */

@@ -1,0 +1,260 @@
+/* "Rezervácie v sezóne" in the admin overview (design: ZSL Admin nahlad). */
+.ad-panel-head.sw-nav {
+  justify-content: center;
+  gap: 8px;
+}
+.sw-label {
+  min-width: 170px;
+  text-align: center;
+  font-weight: 500;
+}
+.sw-cal {
+  overflow-x: auto;
+}
+.sw-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(126px, 1fr));
+  min-width: 882px;
+}
+.sw-day {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+.sw-day:first-child {
+  border-left: 0;
+}
+.sw-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sw-day-head .d {
+  font-weight: 600;
+}
+.sw-day-head .dt {
+  font: 12px var(--f-num);
+  color: var(--muted);
+}
+.sw-day.weekend .sw-day-head {
+  background: var(--bg);
+}
+.sw-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.sw-track:last-child {
+  border-bottom: 0;
+}
+.sw-track-label {
+  padding: 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sw-empty {
+  padding: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sw-booking {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.sw-booking.wait {
+  border-color: #ecd78a;
+  background: #fffcf0;
+}
+.sw-booking .ad-confirm {
+  padding: 8px;
+  font-size: 12px;
+}
+.sw-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: -2px -3px 0;
+}
+.sw-actions .left {
+  display: flex;
+  gap: 2px;
+}
+.sw-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sw-ico:hover {
+  background: var(--bg) !important;
+}
+.sw-ico.del {
+  color: var(--gate-red);
+}
+.sw-ico.del:hover {
+  background: var(--danger-soft) !important;
+}
+.sw-more {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sw-more:hover {
+  background: var(--bg) !important;
+  color: var(--ink);
+}
+.sw-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.sw-time {
+  font: 500 13px var(--f-num);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sw-disc {
+  font-weight: 600;
+  font-size: 13px;
+}
+.sw-club {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sw-club .cn {
+  overflow-wrap: anywhere;
+}
+.sw-club .cr {
+  flex: none;
+  font-family: var(--f-num);
+  color: var(--muted);
+}
+.sw-club.sep {
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-strong);
+}
+.sw-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.sw-dot.ok {
+  background: var(--ok);
+}
+.sw-dot.wait {
+  background: #d9a300;
+}
+.sw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.sw-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The "⋯" menu: a small bubble at the button, no dimming. */
+.sw-catch {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  background: transparent !important;
+  cursor: default;
+}
+.sw-pop {
+  position: fixed;
+  z-index: 41;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(18, 24, 32, 0.14);
+  font-size: 13px;
+}
+.sw-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.sw-pop-head .ad-icon-btn {
+  width: 24px;
+  height: 24px;
+  font-size: 16px;
+}
+.sw-pop-sub {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sw-status {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sw-status.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.sw-status.wait {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.sw-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.sw-menu .ad-btn {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 8px;
+}

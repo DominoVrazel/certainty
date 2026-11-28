@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import {
   BrowserRouter as Router,
   Route,
@@ -6,6 +6,7 @@ import {
   Link,
   NavLink,
   Navigate,
+  useLocation,
 } from "react-router-dom";
 import RegisterModal from "./components/RegisterModal";
 import LoginModal from "./components/LoginModal";
@@ -192,6 +193,7 @@ function App() {
         tabs, and the account. Administration lives in the account menu now
         rather than as a tab beside the resorts.
       */}
+      <AdminAwareHeader isAdmin={!!user?.isAdmin}>
       <header className="app-topbar">
         <div className="app-topbar-in">
         <a
@@ -267,6 +269,7 @@ function App() {
         </div>
         </div>
       </header>
+      </AdminAwareHeader>
 
       {/* Register modal closing functionality */}
       <Modal
@@ -345,6 +348,24 @@ function App() {
       </Suspense>
     </Router>
   );
+}
+
+/**
+ * The admin screen brings its own sidebar with the logo and the account, as
+ * the design has it, so the app header steps aside there — but only for an
+ * administrator. Anybody else on /AdminPage gets the refusal, and still needs
+ * the header to get back out.
+ */
+function AdminAwareHeader({
+  isAdmin,
+  children,
+}: {
+  isAdmin: boolean;
+  children: ReactNode;
+}) {
+  const { pathname } = useLocation();
+  if (isAdmin && pathname.toLowerCase().startsWith("/adminpage")) return null;
+  return <>{children}</>;
 }
 
 export default App;

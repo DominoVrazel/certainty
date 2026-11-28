@@ -6,6 +6,7 @@ import {
   createVerifiedAccount,
   getResortAutoConfirm,
   openAccountMenu,
+  openAdminSection,
   selectBookedCard,
   setResortAutoConfirm,
   slotDetail,
@@ -125,10 +126,9 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
   await signIn(page, ADMIN_EMAIL);
 
   await page.goto("/AdminPage");
-  await page.getByText(/Tvorba strediska/i).first().click();
+  await openAdminSection(page, "Nastavenia strediska");
 
-  // Several dropdowns on this screen list resorts; this is the one the
-  // settings below it follow.
+  // The resort picker in the admin screen's header; the settings follow it.
   const picker = page.locator("#settings-resort");
   await expect(picker).toBeVisible({ timeout: 30_000 });
   await picker.selectOption("Bachledka");
@@ -146,7 +146,7 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
   // And it survives a reload, which is what proves the screen reads the
   // setting back rather than only remembering it.
   await page.reload();
-  await page.getByText(/Tvorba strediska/i).first().click();
+  await openAdminSection(page, "Nastavenia strediska");
   await picker.selectOption("Bachledka");
   await expect(page.locator("#auto-confirm")).not.toBeChecked({
     timeout: 20_000,

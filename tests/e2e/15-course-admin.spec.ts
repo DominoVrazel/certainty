@@ -3,6 +3,7 @@ import {
   ADMIN_EMAIL,
   DEV_PASSWORD,
   openAccountMenu,
+  openAdminSection,
 } from "./helpers";
 
 /**
@@ -89,12 +90,13 @@ async function signInAsAdmin(page: Page) {
   await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
-/** Opens the admin screen with Bachledka picked in the slope block. */
+/**
+ * Opens the admin screen's Zjazdovky section. Bachledka is the resort the
+ * header picker starts on, and the only one in the seed.
+ */
 async function openSlopeBlock(page: Page) {
   await page.goto("/AdminPage");
-  const picker = page.locator(".add-course-form select").first();
-  await expect(picker).toBeVisible({ timeout: 30_000 });
-  await picker.selectOption("Bachledka");
+  await openAdminSection(page, "Zjazdovky");
   await expect(page.getByTestId("existing-courses")).toBeVisible({
     timeout: 20_000,
   });
@@ -117,17 +119,16 @@ test("the slopes a resort has are listed, with what is on them", async ({
   await expect(detail).toBeVisible({ timeout: 20_000 });
   await expect(detail.getByText(/Počet tratí/)).toBeVisible();
   await expect(detail.getByText(/09:00/)).toBeVisible();
-  await expect(page.getByTestId("course-usage")).toContainText(/Rezervácií/, {
-    timeout: 20_000,
-  });
+  await expect(detail).toContainText(/Rezervácií/, { timeout: 20_000 });
 });
 
 test("a slope with bookings cannot be deleted, and says what to do", async ({
   page,
 }) => {
-  const refusals: string[] = [];
+  // No browser dialogs any more: the answer is a row under the slope.
+  const dialogs: string[] = [];
   page.on("dialog", (d) => {
-    refusals.push(d.message());
+    dialogs.push(d.message());
     d.accept();
   });
 
@@ -136,11 +137,10 @@ test("a slope with bookings cannot be deleted, and says what to do", async ({
 
   await page.getByRole("button", { name: /^Zmazať .*Krajňáka/ }).click();
 
-  // Two dialogs: the confirmation, then the refusal.
-  await expect
-    .poll(() => refusals.join(" | "), { timeout: 25_000 })
-    .toMatch(/nemožno zmazať/i);
-  await expect(refusals.join(" | ")).toMatch(/PRESUNÚŤ/);
+  const refusal = page.getByTestId("course-usage");
+  await expect(refusal).toContainText(/nemožno zmazať/i, { timeout: 25_000 });
+  await expect(refusal).toContainText(/Presunúť/);
+  expect(dialogs).toEqual([]);
 
   // And it is still there.
   await expect(
@@ -152,7 +152,6 @@ test("a slope nobody has booked can be renamed and removed", async ({
   page,
 }) => {
   await putTempCourse();
-  page.on("dialog", (d) => d.accept());
 
   await signInAsAdmin(page);
   await openSlopeBlock(page);
@@ -173,8 +172,13 @@ test("a slope nobody has booked can be renamed and removed", async ({
   });
   expect(await tempCourseExists()).toBe(true);
 
-  // Then remove it.
+  // Then remove it: the row button asks, the button in the row confirms.
   await page.getByRole("button", { name: /^Zmazať E2E premenovaná/ }).click();
+  await list
+    .locator("li", { hasText: "E2E premenovaná" })
+    .locator(".ad-confirm")
+    .getByRole("button", { name: "Zmazať", exact: true })
+    .click();
   await expect(list.getByText("E2E premenovaná")).toHaveCount(0, {
     timeout: 20_000,
   });

@@ -22,7 +22,11 @@ import assert from "node:assert/strict";
  * breaks when somebody writes ordinary TypeScript in the file under test is a
  * trap rather than a safety net.
  */
-import { currentSeasons, rangesOverlap } from "../src/services/seasons.ts";
+import {
+  calendarCourseOrder,
+  currentSeasons,
+  rangesOverlap,
+} from "../src/services/seasons.ts";
 
 const season = (name, startDate, endDate) => ({
   id: name,
@@ -141,5 +145,22 @@ describe("rangesOverlap", () => {
     const inner = { startDate: "2027-01-01", endDate: "2027-02-01" };
     assert.equal(rangesOverlap(a, inner), true);
     assert.equal(rangesOverlap(inner, a), true);
+  });
+});
+
+describe("the order a resort's slopes are offered in", () => {
+  test("the second slope first, the rest as stored", () => {
+    assert.deepEqual(calendarCourseOrder(["a", "b", "c"]), ["b", "a", "c"]);
+  });
+
+  test("one slope, or none, stays as it is", () => {
+    assert.deepEqual(calendarCourseOrder(["a"]), ["a"]);
+    assert.deepEqual(calendarCourseOrder([]), []);
+  });
+
+  test("the stored list is left alone", () => {
+    const stored = ["a", "b"];
+    calendarCourseOrder(stored);
+    assert.deepEqual(stored, ["a", "b"]);
   });
 });

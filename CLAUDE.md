@@ -32,9 +32,9 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 66 — pure logic, no Firebase (Node strip-types)
-npm run test:rules    # 131 — firestore.rules against the emulator
-npm run test:e2e      # 50 — Playwright, drives the real UI
+npm run test:unit     # 76 — pure logic, no Firebase (Node strip-types)
+npm run test:rules    # 135 — firestore.rules against the emulator
+npm run test:e2e      # 51 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
@@ -106,6 +106,49 @@ a phone. The header carries the account menu, with Administrácia in it.
 - On phones the slopes are a native `<select>` (`.rc-seg-select`); the button
   row is for wider screens. Both stay in the DOM, CSS picks one.
 
+### The admin screen (redesign, branch `dizajn`)
+
+Built from the design artifact's "ZSL Admin nahlad". Its own sidebar instead
+of the site header (`AdminAwareHeader` in `App.tsx` hides the header on
+`/adminpage` for an administrator): Prehľad, Zjazdovky, Sezóny, Nastavenia
+strediska, Strediská (superadministrator only) and Používatelia, with the
+account and Odhlásiť at its foot. A resort picker sits in the top bar only for
+someone who has a choice to make.
+
+- `src/components/admin/AdminDesign.css` — the `ad-` design system (panels,
+  buttons, fields, switch, segmented control, tables, inline confirms). Every
+  class is prefixed because `AdminPage.css` still styles `.block`,
+  `.btn-primary`, `.form-group` and more for the whole app, and `App.css`
+  makes every button hover transparent — hovers carry `!important`.
+- One field style for every input, select, date and time in the admin, in a
+  panel or a window: `.ad-input`/`.ad-select`, 40 px and 16 px text like the
+  user view's windows. Pickers in the top bar and panel heads are the same
+  field at 36 px, to sit with the buttons. No steppers: numbers are plain
+  fields, as they are in the edit windows.
+- `admin/SeasonWeek.tsx` — "Rezervácie v sezóne" on Prehľad: a week of the
+  chosen slope and season, live, with cancel (inline confirm), edit, and a
+  "⋯" menu for confirm, un-confirm, detail and move. It opens on the season
+  running today, else the latest.
+- `src/services/bookingActions.ts` — `sendEmail`, `cancelForEveryone` and
+  `confirmAndNotify`, shared by the resort calendar and the season week, so an
+  admin acting from either sends the same mails.
+- Deleting a slope or a resort asks on the row (`.ad-confirm`), and a refusal
+  says why on the row too — no `window.confirm`/`alert` left in these lists,
+  so E2E clicks the row's button rather than accepting a dialog.
+- `ReservationDetailsModal` has a `full` variant for the season week, which has
+  no panel beside it: every fact including the note and the clubs.
+- The season week opens on the same slope as the resort calendar:
+  `calendarCourseOrder` in `seasons.ts` is the one place that puts the second
+  slope first (an old rule of the calendar's), and both read it.
+- "Kontakt strediska" (`admin/ResortContactPanel.tsx`) sets `contact: {email,
+  phone}` on the resort document; the banner and the Návod window read it
+  through `contactFrom` in `policy.ts`. A resort that never set one falls back
+  to its `email` (where booking mail goes). Whoever administers the resort may
+  write it — the existing resort update rule.
+- Nastavenia účtu (`AccountSettings.tsx`, `src/AccountSettings.css`) is the
+  GDPR page's card with the windows' fields, all under `.acc-`. The ZSL number
+  is really optional now; it used to be refused when empty.
+
 ## Roles
 
 Two kinds of administrator, on the user document:
@@ -113,8 +156,13 @@ Two kinds of administrator, on the user document:
 - `isAdmin: true` with `resortId: "<resort>"` — administers that one resort. The
   admin screen asks them nothing: no resort dropdown anywhere.
 - `isSuperAdmin: true` — administers all of them, and is the only one who can
-  create or delete a resort, or hand a resort to an administrator. Every
-  `isAdmin` check stays true for them.
+  create or delete a resort, or make a superadministrator. Every `isAdmin`
+  check stays true for them.
+
+Roles on the Používatelia list: the superadministrator gives any. A resort
+administrator gives at most an administrator of their own resort — to a club,
+or back to a club from one of their resort's administrators — and never on
+their own account or a superadministrator's (`mayChangeRole`, `mayGrant`).
 
 An administrator with no `resortId` keeps the reach every admin had before roles
 existed — over every resort. Every account in the database predates them, and
@@ -144,19 +192,15 @@ reconciles that direction too, by signing out.
 
 ## Known issues — need fixing
 
-### 1. The admin screen is one 1000-line component
+### 1. The admin screen is still one 1000-line component
 
-`AdminPage.tsx` holds the resort settings, the promo codes, the logo upload, the
-club list, the reservation browser and the statistics tab. The slope list and the
-monthly report are already their own components under `src/components/admin/`;
-the rest would follow the same way.
+The redesign split the screen into sections, but `AdminPage.tsx` still holds
+the settings, the user list, the role select and the shell itself. The slope
+list, season week and monthly report are already their own components under
+`src/components/admin/`; the rest would follow the same way.
 
 Smaller, still open: no email when the owner leaves a shared training, and none
-when the resort un-confirms one; "Select Season" is the last English string on
-the admin screen; the *Moje rezervácie* block needs three selects before it shows
-anything, and its season list includes expired seasons; `ReservationDetailsModal`
-does not show the booking's note at all (only the calendar cell does), while the
-admin redesign in the design artifact lists it in the detail.
+when the resort un-confirms one.
 
 ## Fixed
 
@@ -225,9 +269,10 @@ and proves nothing. Two traps worth knowing before touching that file:
 See above. Worth knowing why two refusals are new rather than narrower: creating
 or deleting a resort is the superadministrator's alone, since one write puts a
 resort's slopes, calendars and every booking on them out of reach; and an
-administrator can no longer write a role at all. The old ruleset let any admin
-write any user document, which includes handing out the very flag it had just
-checked them for.
+administrator writes a role only within their own resort (see Roles above), as
+a write that changes nothing else. The old ruleset let any admin write any user
+document, which includes handing out the very flag it had just checked them
+for.
 
 ### Resorts, slopes and season calendars can be changed
 

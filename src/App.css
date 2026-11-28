@@ -350,11 +350,11 @@ button:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
-  padding: 12px 32px;
+  gap: 12px 28px;
+  padding: 18px 32px;
 }
 .app-topbar .ZSL-logo {
-  height: 34px;
+  height: 42px;
   width: auto;
 }
 /* As the old header had it: "NAŠE PARTNERSKÉ / STREDISKÁ" in two lines next
@@ -368,10 +368,10 @@ button:hover {
 }
 .app-resorts-lbl {
   flex: none;
-  max-width: 132px;
-  padding-right: 14px;
+  max-width: 156px;
+  padding-right: 16px;
   border-right: 1px solid #cfd5dc;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: 0.08em;
@@ -389,13 +389,13 @@ button:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  padding: 8px 14px;
   border-radius: 8px;
   color: #5b6573;
   text-decoration: none;
   font-family: "DM Sans", "Noto Sans", sans-serif;
   font-weight: 500;
-  font-size: 15px;
+  font-size: 17px;
 }
 .app-resort:hover {
   background: #f4f6f8;
@@ -408,7 +408,7 @@ button:hover {
 }
 .app-resort-logo {
   display: block;
-  height: 24px;
+  height: 30px;
   width: auto;
 }
 .app-account {
@@ -418,7 +418,7 @@ button:hover {
   margin-left: auto;
 }
 .app-who {
-  font-size: 13px;
+  font-size: 15px;
   text-align: right;
   line-height: 1.25;
   color: #121820;
@@ -426,20 +426,20 @@ button:hover {
 .app-who span {
   display: block;
   color: #5b6573;
-  font-size: 12px;
+  font-size: 13.5px;
 }
 .app-account .app-account-btn,
 .app-account .app-account-btn:hover,
 .app-account .app-account-btn:focus,
 .app-account .app-account-btn:active,
 .app-account .show > .app-account-btn {
-  height: 30px;
-  padding: 0 10px;
+  height: 38px;
+  padding: 0 14px;
   border-radius: 8px;
   border: 1px solid #cfd5dc;
   background: #fff;
   color: #121820;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   box-shadow: none;
 }
@@ -454,9 +454,9 @@ button:hover {
   box-shadow: 0 8px 24px rgba(18, 24, 32, 0.14);
 }
 .app-account .dropdown-item {
-  padding: 8px 10px;
+  padding: 9px 12px;
   border-radius: 7px;
-  font-size: 14px;
+  font-size: 15px;
   color: #121820;
 }
 .app-account .dropdown-item:hover {
@@ -464,13 +464,13 @@ button:hover {
 }
 @media (max-width: 640px) {
   .app-topbar-in {
-    gap: 8px 12px;
-    padding: 10px 14px;
+    gap: 10px 12px;
+    padding: 14px 16px;
   }
   /* The old header hid .ZSL-logo on phones; the new one keeps it. */
   .app-topbar .ZSL-logo {
     display: block;
-    height: 28px;
+    height: 34px;
   }
   .app-resorts-wrap {
     order: 3;
@@ -478,9 +478,9 @@ button:hover {
     gap: 10px;
   }
   .app-resorts-lbl {
-    max-width: 116px;
-    padding-right: 10px;
-    font-size: 9.5px;
+    max-width: 130px;
+    padding-right: 12px;
+    font-size: 10.5px;
   }
   .app-resorts {
     flex-wrap: nowrap;
@@ -488,7 +488,7 @@ button:hover {
   }
   .app-resort {
     white-space: nowrap;
-    padding: 6px 10px;
+    padding: 7px 12px;
   }
   .app-who {
     display: none;

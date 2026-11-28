@@ -7,6 +7,12 @@ interface ImageUploadProps {
   onImageUpload: (file: File) => void;
 }
 
+const NO_FILE = "Žiadny súbor";
+
+/**
+ * The resort's logo, as one field of the "Logo a promokódy" panel: the parent
+ * owns the panel, this renders the label, the upload box and its button.
+ */
 const ImageUpload: React.FC<ImageUploadProps> = ({
   selectedResort,
   onImageUpload,
@@ -14,16 +20,20 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [fileName, setFileName] = useState<string>("Nahrať obrázok...");
+  const [fileName, setFileName] = useState<string>(NO_FILE);
 
   const handleFileUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
+    setError(null);
+    setDone(null);
     const file = event.target.files?.[0];
     if (file) {
       if (!file.type.startsWith("image/")) {
-        alert("Neplatný formát súboru. Prosím nahrajte obrázok.");
+        setError("Neplatný formát súboru. Vyberte obrázok.");
+        event.target.value = "";
         return;
       }
       setSelectedFile(file);
@@ -32,62 +42,74 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
   };
 
   const handleAddImages = async () => {
-    if (selectedFile && selectedResort) {
-      setLoading(true);
-      setError(null);
+    setError(null);
+    setDone(null);
+    if (!selectedResort) {
+      setError("Najprv vyberte stredisko.");
+      return;
+    }
+    if (!selectedFile) {
+      setError("Najprv vyberte obrázok.");
+      return;
+    }
 
-      try {
-        const sanitizedResortName = selectedResort.replace(
-          /[^a-zA-Z0-9]/g,
-          "_"
-        );
-        const storageRef = ref(
-          storage,
-          `resorts/${sanitizedResortName}/logo/${selectedFile.name}`
-        );
-        await uploadBytes(storageRef, selectedFile);
-        alert("Obrázok úspešne uložený!");
-        onImageUpload(selectedFile);
-        setSelectedFile(null);
-        setFileName("Nahrať obrázok...");
-      } catch (error) {
-        console.error("Chyba pri ukladaní obrázka: ", error);
-        setError("Chyba pri ukladaní obrázka:");
-      } finally {
-        setLoading(false);
-      }
-    } else {
-      alert("Prosím vyberte stredisko a obrázok.");
+    setLoading(true);
+    try {
+      const sanitizedResortName = selectedResort.replace(/[^a-zA-Z0-9]/g, "_");
+      const storageRef = ref(
+        storage,
+        `resorts/${sanitizedResortName}/logo/${selectedFile.name}`
+      );
+      await uploadBytes(storageRef, selectedFile);
+      setDone("Logo je nahraté.");
+      onImageUpload(selectedFile);
+      setSelectedFile(null);
+      setFileName(NO_FILE);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (err) {
+      console.error("Chyba pri ukladaní obrázka: ", err);
+      setError("Logo sa nepodarilo nahrať.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="add-image-container">
-      <h3 className="content-label">Pridať logo strediska</h3>
-      <div>
-        <label className="custom-file-upload">
+    <div className="ad-field">
+      <span>Logo strediska</span>
+      <div className="ad-upload">
+        <span className="file">{fileName}</span>
+        <label className="ad-btn sm ghost">
+          Vybrať obrázok
           <input
             type="file"
+            className="ad-file-input"
             accept="image/*"
             onChange={handleFileUpload}
             ref={fileInputRef}
-            hidden
           />
-          <span className="upload-icon">
-            <i className="fa fa-upload" aria-hidden="true"></i>
-          </span>{" "}
-          {fileName}
         </label>
       </div>
-
-      <button
-        className="btn btn-primary"
-        onClick={handleAddImages}
-        disabled={loading}
-      >
-        {loading ? "Pridávam..." : "Pridať Obrázok"}
-      </button>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && (
+        <p className="ad-msg-err" role="alert">
+          {error}
+        </p>
+      )}
+      {done && (
+        <p className="ad-msg-ok" role="status">
+          {done}
+        </p>
+      )}
+      <div className="ad-row">
+        <button
+          type="button"
+          className="ad-btn sm"
+          onClick={handleAddImages}
+          disabled={loading}
+        >
+          {loading ? "Nahrávam…" : "Nahrať logo"}
+        </button>
+      </div>
     </div>
   );
 };
