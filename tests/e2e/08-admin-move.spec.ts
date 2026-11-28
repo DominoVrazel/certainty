@@ -5,6 +5,8 @@ import {
   clearFutureTrainings,
   createVerifiedAccount,
   openAccountMenu,
+  selectBookedCard,
+  slotDetail,
   uniqueEmail,
 } from "./helpers";
 
@@ -22,7 +24,7 @@ async function signIn(page: any, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test("an admin moves a booking and every club on it comes along", async ({
@@ -53,7 +55,8 @@ test("an admin moves a booking and every club on it comes along", async ({
     await expect(a.getByText(/VOĽNÝCH:\s*41\s*\/\s*50/).first()).toBeVisible({
       timeout: 20_000,
     });
-    await a.getByRole("button", { name: /PRESUNÚŤ/ }).first().click();
+    await selectBookedCard(a);
+    await slotDetail(a).getByRole("button", { name: /Presunúť/ }).click();
 
     await expect(a.locator("#move-track")).toBeVisible({ timeout: 10_000 });
     await a.locator("#move-track").selectOption("2");
@@ -76,7 +79,8 @@ test("an admin moves a booking and every club on it comes along", async ({
       timeout: 20_000,
     });
 
-    await a.locator(".handler-delete").first().click();
+    await selectBookedCard(a);
+    await slotDetail(a).locator(".handler-delete").click();
   } finally {
     await clubCtx.close();
     await adminCtx.close();

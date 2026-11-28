@@ -30,7 +30,10 @@ const GDPRPage = () => {
         <p>
           Máte právo na prístup, opravu alebo vymazanie svojich údajov. Ak
           chcete uplatniť svoje práva, kontaktujte nás na{" "}
-          <b>rezervacia.treningzsl@gmail.com</b>.
+          <a href="mailto:rezervacia.treningzsl@gmail.com">
+            rezervacia.treningzsl@gmail.com
+          </a>
+          .
         </p>
 
         <h2>Kontakt</h2>

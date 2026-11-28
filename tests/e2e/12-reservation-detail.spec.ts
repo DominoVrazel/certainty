@@ -51,7 +51,7 @@ async function signIn(page: Page, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Books a slot as a fresh club and returns the link the resort was mailed. */
@@ -64,7 +64,7 @@ async function bookAndReadResortLink(page: Page): Promise<string> {
   await page.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
   await page.locator("#racers").fill("4");
   await page.locator(".RegButton").last().click();
-  await expect(page.getByText(/POTVRDENÉ/).first()).toBeVisible({
+  await expect(page.locator(".rc-cell.mine").first()).toBeVisible({
     timeout: 20_000,
   });
 

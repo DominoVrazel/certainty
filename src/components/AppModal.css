@@ -1,0 +1,286 @@
+/*
+  The shared modal (login, registration, joining a training, the admin's
+  edit windows), as designed in "ZSL Stredisko nahlad": a dimmed page, a white
+  card, the app's fonts and the logo's blue for the primary button.
+
+  Modal.css sizes all of this in vw and marks a good part of it !important,
+  so the rules here are scoped to .app-modal and repeat !important where they
+  have to win.
+*/
+.app-modal.modal-backdrop {
+  position: fixed !important;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(18, 24, 32, 0.38) !important;
+  opacity: 1 !important;
+  z-index: 1000 !important;
+  font: 14px/1.45 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #121820;
+}
+.app-modal .modal-container {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+  width: 100%;
+  max-width: 460px !important;
+  max-height: 90vh !important;
+  overflow: auto;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #fff !important;
+  border-radius: 14px !important;
+  box-shadow: 0 16px 48px rgba(18, 24, 32, 0.22) !important;
+  font-size: 14px !important;
+}
+.app-modal .modal-close.container {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  z-index: 1;
+}
+.app-modal button.modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  color: #5b6573;
+}
+.app-modal button.modal-close:hover {
+  background: #f4f6f8;
+  color: #121820;
+}
+.app-modal .modal-content {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+/* ---- the forms inside: login, registration, forgotten password ---- */
+.app-modal .regcontainer {
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 22px 24px 24px !important;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.app-modal .heading,
+.app-modal h2 {
+  margin: 0 40px 18px 0 !important;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-size: 20px !important;
+  font-weight: 700;
+  text-align: left !important;
+  color: #121820;
+}
+.app-modal .mb3 {
+  margin-bottom: 14px !important;
+}
+.app-modal .mb3 label,
+.app-modal .form-label {
+  display: block;
+  margin-bottom: 6px !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  color: #121820;
+}
+.app-modal .form-control,
+.app-modal input[type="text"],
+.app-modal input[type="email"],
+.app-modal input[type="password"],
+.app-modal input[type="tel"],
+.app-modal input[type="number"],
+.app-modal select {
+  height: 40px;
+  padding: 0 12px !important;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  background: #fff;
+  /* 16 px, or iOS zooms into the field on focus. */
+  font-size: 16px !important;
+  color: #121820;
+}
+.app-modal .form-control::placeholder {
+  font-size: 14px !important;
+  color: #8a94a1;
+}
+.app-modal .form-control:focus,
+.app-modal input:focus,
+.app-modal select:focus {
+  border-color: #1a6191;
+  box-shadow: 0 0 0 3px rgba(26, 97, 145, 0.15) !important;
+  outline: none;
+}
+.app-modal .RegButton {
+  width: 100%;
+  height: 42px;
+  margin-top: 6px !important;
+  padding: 0 14px !important;
+  border: 0;
+  border-radius: 8px !important;
+  background: #1a6191 !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 600;
+}
+.app-modal .RegButton:hover {
+  background: #15506f !important;
+}
+.app-modal .ForgottenPassCon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 14px;
+}
+.app-modal .ForgottenPassText {
+  margin: 0;
+  font-size: 13px !important;
+  color: #5b6573;
+}
+.app-modal .ForgottenPassButton {
+  padding: 0;
+  border: 0;
+  background: none !important;
+  color: #1a6191 !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.app-modal .ForgottenPassButton:hover {
+  color: #15506f !important;
+  text-decoration-thickness: 2px;
+}
+
+/* The password reset window: a line of help and a way back to login. */
+.app-modal .modal-help {
+  margin: -8px 0 16px;
+  font-size: 13.5px;
+  color: #5b6573;
+}
+.app-modal .modal-back {
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #121820;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.app-modal .modal-back:hover {
+  background: #f4f6f8;
+  border-color: #aeb7c1;
+}
+.app-modal .notice-message {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #e7f4ec;
+  color: #17804a;
+  font-size: 13px;
+}
+.app-modal .error-message {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbeceb;
+  color: #b83a3a;
+  font-size: 13px;
+}
+
+/* ---- registration: pairs of fields side by side, so the form fits ---- */
+.app-modal .modal-container:has(#acceptCheckbox) {
+  max-width: 560px !important;
+}
+.app-modal form:has(#acceptCheckbox) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 12px;
+}
+.app-modal form:has(#acceptCheckbox) > * {
+  grid-column: 1 / -1;
+}
+/* Meno + priezvisko, heslo + potvrdenie, klub + telefón. */
+.app-modal form:has(#acceptCheckbox) > .mb3:nth-child(1),
+.app-modal form:has(#acceptCheckbox) > .mb3:nth-child(2),
+.app-modal form:has(#acceptCheckbox) > .mb3:nth-child(4),
+.app-modal form:has(#acceptCheckbox) > .mb3:nth-child(5),
+.app-modal form:has(#acceptCheckbox) > .mb3:nth-child(6),
+.app-modal form:has(#acceptCheckbox) > .mb3:nth-child(7) {
+  grid-column: auto;
+}
+.app-modal .register-info-req-fields {
+  margin: -10px 0 14px !important;
+  font-size: 12.5px !important;
+  color: #5b6573;
+}
+.app-modal .register-devider {
+  display: none !important;
+}
+.app-modal .info-icon {
+  color: #1a6191;
+  font-size: 12px !important;
+  margin-left: 4px;
+}
+.app-modal .GDPR-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f4f6f8;
+}
+.app-modal .GDPR-checkbox input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #1a6191;
+}
+.app-modal .GDPR-checkbox label {
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.5;
+  color: #5b6573 !important;
+}
+.app-modal .GDPR-checkbox a {
+  margin-left: 0 !important;
+  color: #1a6191 !important;
+  font-weight: 600;
+}
+
+/* ---- phone: the window comes up from the bottom ---- */
+@media (max-width: 640px) {
+  .app-modal.modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .app-modal .modal-container {
+    max-width: none !important;
+    max-height: 92vh !important;
+    border-radius: 14px 14px 0 0 !important;
+  }
+  .app-modal form:has(#acceptCheckbox) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-modal form:has(#acceptCheckbox) > .mb3 {
+    grid-column: 1 / -1 !important;
+  }
+}

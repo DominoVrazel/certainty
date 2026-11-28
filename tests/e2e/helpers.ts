@@ -655,3 +655,62 @@ async function clearFutureIn(collectionId: string): Promise<number> {
   );
   return names.length;
 }
+
+/*
+ * The resort calendar (redesign): a strip of day tabs, one day's grid of
+ * cards, and the selected card's details in a panel beside it. Actions other
+ * than booking a free block live in that panel, so a test selects a card
+ * first and then clicks inside `.rc-side`.
+ */
+
+/** The day tabs of the visible week. */
+export function dayTabs(page: Page) {
+  return page.getByRole("tablist", { name: "Dni týždňa" }).getByRole("tab");
+}
+
+/** The panel showing the selected block. */
+export function slotDetail(page: Page) {
+  return page.getByTestId("slot-detail");
+}
+
+/** Selects a card: the first booked card of the signed-in club, by default. */
+export async function selectMyCard(page: Page) {
+  const mine = page.locator(".rc-cell.mine").first();
+  await expect(mine).toBeVisible({ timeout: 20_000 });
+  await mine.click();
+  return mine;
+}
+
+/**
+ * Cancels or leaves every training of the signed-in club in the visible week,
+ * day by day, through the detail panel. Stops at a card it cannot remove
+ * (confirmed by the resort, past the deadline) rather than looping on it.
+ */
+export async function deleteMyTrainings(page: Page) {
+  const tabs = dayTabs(page);
+  const days = await tabs.count();
+  for (let d = 0; d < days; d += 1) {
+    await tabs.nth(d).click();
+    for (let i = 0; i < 6; i += 1) {
+      const mine = page.locator(".rc-cell.mine");
+      const before = await mine.count();
+      if (!before) break;
+      await mine.first().click();
+      const del = slotDetail(page).locator(".handler-delete");
+      if (!(await del.count())) break;
+      page.once("dialog", (dlg) => dlg.accept());
+      await del.click();
+      await expect
+        .poll(() => mine.count(), { timeout: 15_000 })
+        .toBeLessThan(before);
+    }
+  }
+}
+
+/** Selects the first booked card that still has room (any club's). */
+export async function selectBookedCard(page: Page) {
+  const card = page.locator(".rc-cell", { hasText: "VOĽNÝCH" }).first();
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await card.click();
+  return card;
+}

@@ -1,6 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { addDays, format } from "date-fns";
-import DayColumn from "./DayColumn";
 import type { Training } from "../../services/trainings";
 import type {
   CalendarActions,
@@ -9,7 +8,10 @@ import type {
   Viewer,
   Week,
 } from "../../types/calendar";
-import type { ResortCutoffs } from "../../services/policy";
+import { describeCutoff, type ResortCutoffs } from "../../services/policy";
+import { slotState, type SlotState } from "./slotState";
+import SlotCard, { freeCount } from "./SlotCard";
+import SlotDetail from "./SlotDetail";
 
 interface CalendarWeekProps {
   weeks: Week[];
@@ -33,19 +35,33 @@ interface CalendarWeekProps {
   actions: CalendarActions;
   onPreviousWeek: () => void;
   onNextWeek: () => void;
-  onShowInfo: () => void;
   /**
    * Latest date the navigation may reach, `YYYY-MM-DD`. Computed by the page
    * from the role and the loaded days — see `forwardLimit` in the seasons
    * service — so the arrow and the handler cannot disagree about where to stop.
    */
   forwardLimit: string;
-  /** Weekday name in the active language, keyed by date. */
-  dayLabel: (day: Day) => string;
   lang: string;
+  /**
+   * The picked day and block, owned by the page: the page swaps the calendar
+   * for a loader while an action runs, and state kept in here was lost with it
+   * — confirming a booking threw the selection back to the first free block.
+   */
+  selection: { date: string | null; key: string | null };
+  onSelectionChange: (selection: { date: string | null; key: string | null }) => void;
 }
 
-/** The seven-day grid, its navigation and its legend. */
+/** "Piatok" → "Pi": the strip has room for two letters a day. */
+const short = (name: string) => name.slice(0, 2);
+
+/**
+ * The week as a strip of days, one day as a grid of time × track, and the
+ * selected block in a panel beside it (a sheet from the bottom on a phone).
+ *
+ * It used to draw the whole week at once with every action inside every
+ * cell. Seven days of two tracks of three blocks, each with up to seven
+ * buttons, was the wall of capitals the redesign set out to replace.
+ */
 const CalendarWeek: React.FC<CalendarWeekProps> = ({
   weeks,
   weekStart,
@@ -59,93 +75,283 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
   actions,
   onPreviousWeek,
   onNextWeek,
-  onShowInfo,
   forwardLimit,
-  dayLabel,
+  lang,
+  selection,
+  onSelectionChange,
 }) => {
   const today = format(new Date(), "yyyy-MM-dd");
+  const weekIso = format(weekStart, "yyyy-MM-dd");
 
-  // Flattening the whole season and filtering it ran on every render before,
-  // including when a single dropdown opened.
   const visibleDays = useMemo(() => {
     const inRange = new Set(
-      Array.from({ length: 7 }, (_, i) =>
-        format(addDays(weekStart, i), "yyyy-MM-dd")
-      )
+      Array.from({ length: 7 }, (_, i) => format(addDays(weekStart, i), "yyyy-MM-dd"))
     );
     return weeks.flatMap((week) => week.days).filter((d) => inRange.has(d.date));
-  }, [weeks, weekStart]);
+    // weekIso, not weekStart: the Date carries the clock time it was made at.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weeks, weekIso]);
 
-  const now = new Date();
-  // Compared as `YYYY-MM-DD` rather than as Dates: `weekStart` carries the
-  // clock time it was built at, so comparing the instants would rule out the
-  // week that begins on the very last day the calendar has.
+  /** Every block of every visible day, worked out once per render. */
+  const slotsByDay = useMemo(() => {
+    const nowMs = Date.now();
+    const map = new Map<string, SlotState[]>();
+    for (const day of visibleDays) {
+      const slots: SlotState[] = [];
+      for (const session of day.timeSessions ?? []) {
+        for (let line = 1; line <= capacity; line += 1) {
+          slots.push(
+            slotState({
+              date: day.date,
+              session,
+              lineNumber: line,
+              training: trainingFor(day.date, session.startTime, session.endTime, line),
+              trackClosure: closedTrackFor(line, day.date),
+              blockClosure: closureForSessionFor(line, day.date)(session.startTime),
+              individualLineCapacity,
+              today,
+              nowMs,
+              cutoffs,
+              viewer,
+            })
+          );
+        }
+      }
+      map.set(day.date, slots);
+    }
+    return map;
+  }, [
+    visibleDays,
+    capacity,
+    trainingFor,
+    closedTrackFor,
+    closureForSessionFor,
+    individualLineCapacity,
+    today,
+    cutoffs,
+    viewer,
+  ]);
+
+  const pickedDate = selection.date;
+  const selKey = selection.key;
+  const setPickedDate = (date: string | null) =>
+    onSelectionChange({ date, key: null });
+  const setSelKey = (key: string | null) =>
+    onSelectionChange({ date: pickedDate, key });
+  /** The phone's bottom sheet. Opens on a tap; the desktop panel is always there. */
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  // A new week starts on its own default day. The first run is the mount,
+  // which must keep a selection the page carried over a reload of the data.
+  const lastWeek = React.useRef(weekIso);
+  useEffect(() => {
+    if (lastWeek.current === weekIso) return;
+    lastWeek.current = weekIso;
+    onSelectionChange({ date: null, key: null });
+    setSheetOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekIso]);
+
+  /**
+   * Which day opens: today when there is something to book on it, otherwise
+   * the first day that has — the calendar opens where the viewer can act.
+   */
+  const defaultDate = useMemo(() => {
+    const bookable = (d: Day) =>
+      (slotsByDay.get(d.date) ?? []).some((s) => s.kind === "free" && s.mayReserve);
+    const t = visibleDays.find((d) => d.date === today);
+    if (t && bookable(t)) return t.date;
+    return (visibleDays.find(bookable) ?? t ?? visibleDays[0])?.date ?? null;
+  }, [visibleDays, slotsByDay, today]);
+
+  // Settle on the default once, so booking the last free block of a day does
+  // not move the viewer to another day under their hands.
+  useEffect(() => {
+    if (!pickedDate && defaultDate) setPickedDate(defaultDate);
+  }, [pickedDate, defaultDate]);
+
+  const dayIso =
+    pickedDate && visibleDays.some((d) => d.date === pickedDate) ? pickedDate : defaultDate;
+  const day = visibleDays.find((d) => d.date === dayIso);
+  const daySlots = (dayIso && slotsByDay.get(dayIso)) || [];
+
+  const selected =
+    daySlots.find((s) => s.key === selKey) ??
+    daySlots.find((s) => s.kind === "booked" && s.isParticipant) ??
+    daySlots.find((s) => s.kind === "free" && s.mayReserve) ??
+    daySlots[0];
+
+  const select = (slot: SlotState) => {
+    setSelKey(slot.key);
+    setSheetOpen(true);
+  };
+  const reserve = (slot: SlotState) =>
+    actions.onReserve(slot.date, slot.session, slot.lineNumber);
+
   const nextWeekStart = format(addDays(weekStart, 7), "yyyy-MM-dd");
+  const bookingNote = `Rezervovať sa dá najneskôr ${describeCutoff(cutoffs, "booking")}`;
+  const dayTitle = day
+    ? `${day.dayOfWeek[lang] ?? ""} ${format(new Date(day.date), "d.M.")}`
+    : "";
+  const sessions = day?.timeSessions ?? [];
 
   return (
-    <div className="current-week-container">
-      <div className="week-navigation">
-        <div className="navigate-backwards">
-          <button onClick={onPreviousWeek} disabled={weekStart <= now}>
-            <i className="fas fa-arrow-circle-left"></i>
-            <span className="tooltip-text">naspäť</span>
-          </button>
+    <section className="rc-panel" aria-label="Kalendár">
+      <div className="rc-week-label">
+        Rezervácie od <span className="rc-num">{format(weekStart, "d.M.")}</span> do{" "}
+        <span className="rc-num">{format(addDays(weekStart, 6), "d.M.")}</span>
+      </div>
+      <div className="rc-week">
+        <button
+          type="button"
+          className="rc-icon-btn"
+          onClick={onPreviousWeek}
+          disabled={weekIso <= today}
+          aria-label="Predchádzajúci týždeň"
+        >
+          ‹
+        </button>
+        <div className="rc-days" role="tablist" aria-label="Dni týždňa">
+          {visibleDays.map((d) => {
+            const on = d.date === dayIso;
+            const count = d.date === today ? "dnes" : freeCount(slotsByDay.get(d.date) ?? []);
+            const hasFree = d.date !== today && !!count;
+            return (
+              <button
+                key={d.date}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={"rc-day" + (on ? " on" : "") + (hasFree ? " has-free" : "")}
+                onClick={() => {
+                  setPickedDate(d.date);
+                  setSheetOpen(false);
+                }}
+              >
+                <b>{short(d.dayOfWeek[lang] ?? "")}</b>
+                <span className="rc-d">{format(new Date(d.date), "d.M.")}</span>
+                <span className="rc-n">{count || "plno"}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="curr-date-heading">
-          <p>
-            REZERVÁCIE od {format(weekStart, "dd.MM.yy")} do{" "}
-            {format(addDays(weekStart, 6), "dd.MM.yy")}
-          </p>
-        </div>
-        <div className="navigate-forwards">
-          <button
-            onClick={onNextWeek}
-            disabled={nextWeekStart > forwardLimit}
-          >
-            <span className="tooltip-text">dopredu</span>
-            <i className="fas fa-arrow-circle-right"></i>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="rc-icon-btn"
+          onClick={onNextWeek}
+          disabled={nextWeekStart > forwardLimit}
+          aria-label="Nasledujúci týždeň"
+        >
+          ›
+        </button>
       </div>
 
-      <div className="week-hints">
-        <div className="hints-left">
-          <button onClick={onShowInfo} className="info-button">
-            <i className="fas fa-glasses"></i> Návod ako postupovať
-          </button>
-        </div>
-        <div className="hints-right">
-          <i className="fas fa-circle free"></i> Voľná
-          <i className="fas fa-circle created"></i> Vytvorená
-          <i className="fas fa-circle confirmed"></i> Potvrdená
-        </div>
-      </div>
+      {!day ? (
+        <p className="rc-empty">Nedostupný žiadny ďalší tréningový deň.</p>
+      ) : (
+        <div className={"rc-body" + (sheetOpen ? " sheet-open" : "")}>
+          <div className="rc-gridwrap">
+            <div
+              className="rc-grid"
+              style={{
+                gridTemplateColumns: `104px repeat(${capacity}, minmax(140px, 1fr))`,
+              }}
+            >
+              <span />
+              {Array.from({ length: capacity }, (_, i) => {
+                const line = i + 1;
+                const closed = !!closedTrackFor(line, day.date);
+                return (
+                  <span
+                    key={line}
+                    className={"rc-colhead" + (viewer.isAdmin ? " admin" : "")}
+                  >
+                    <span>Trať {line}</span>
+                    {viewer.isAdmin && (
+                      <button
+                        type="button"
+                        className="rc-btn ghost sm track-toggle-button"
+                        onClick={() =>
+                          closed
+                            ? actions.onOpenTrack(line, day.date)
+                            : actions.onCloseTrack(line, day.date)
+                        }
+                      >
+                        <i
+                          className={closed ? "fa fa-unlock-alt" : "fa fa-lock"}
+                          aria-hidden="true"
+                        ></i>{" "}
+                        {closed ? "Otvoriť" : "Zavrieť"}
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+              {sessions.map((session) => (
+                <React.Fragment key={session.startTime}>
+                  <span className="rc-time rc-num">
+                    {session.startTime}–{session.endTime}
+                  </span>
+                  {daySlots
+                    .filter((s) => s.session.startTime === session.startTime)
+                    .map((s) => (
+                      <SlotCard
+                        key={s.key}
+                        slot={s}
+                        selected={s.key === selected?.key}
+                        onSelect={select}
+                        onReserve={reserve}
+                        bookingNote={bookingNote}
+                      />
+                    ))}
+                </React.Fragment>
+              ))}
+            </div>
+            <div className="rc-legend" aria-label="Legenda">
+              <span>
+                <i className="rc-sw free"></i>voľné
+              </span>
+              <span>
+                <i className="rc-sw booked"></i>rezervované
+              </span>
+              <span>
+                <i className="rc-sw closed"></i>zatvorené
+              </span>
+            </div>
+          </div>
 
-      <div className="calendar-week">
-        {visibleDays.length > 0 ? (
-          visibleDays.map((day) => (
-            <DayColumn
-              key={day.date}
-              day={day}
-              capacity={capacity}
-              closedTrackFor={closedTrackFor}
-              closureForSessionFor={closureForSessionFor}
-              trainingFor={trainingFor}
-              individualLineCapacity={individualLineCapacity}
-              today={today}
-              cutoffs={cutoffs}
-              label={dayLabel(day)}
-              viewer={viewer}
-              actions={actions}
-            />
-          ))
-        ) : (
-          <p className="unable-calendar-p">
-            Nedostupný žiadny ďalší tréningový deň.
-          </p>
-        )}
-      </div>
-    </div>
+          {selected && (
+            <aside
+              className="rc-side"
+              aria-label="Vybraný blok"
+              data-testid="slot-detail"
+            >
+              <span className="rc-grab" aria-hidden="true"></span>
+              <button
+                type="button"
+                className="rc-sheet-x"
+                onClick={() => setSheetOpen(false)}
+                aria-label="Zavrieť detail"
+              >
+                ×
+              </button>
+              <SlotDetail
+                slot={selected}
+                dayLabel={dayTitle}
+                viewer={viewer}
+                cutoffs={cutoffs}
+                actions={actions}
+              />
+            </aside>
+          )}
+          <div
+            className="rc-sheet-back"
+            onClick={() => setSheetOpen(false)}
+            aria-hidden="true"
+          ></div>
+        </div>
+      )}
+    </section>
   );
 };
 

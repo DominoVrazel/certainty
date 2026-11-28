@@ -4,6 +4,7 @@ import {
   clearFutureTrainings,
   createVerifiedAccount,
   openAccountMenu,
+  slotDetail,
   uniqueEmail,
 } from "./helpers";
 
@@ -35,7 +36,7 @@ test("a club books with coaches, then edits its numbers and the note", async ({
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
   // Book with 5 racers and 2 coaches.
   await page.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
@@ -46,10 +47,11 @@ test("a club books with coaches, then edits its numbers and the note", async ({
   await expect(page.getByText(/VOĽNÝCH:\s*45\s*\/\s*50/).first()).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText(/TRÉNERI:\s*2/).first()).toBeVisible();
+  // The booked block is selected, so its details are in the panel.
+  await expect(slotDetail(page)).toContainText(/Trénerov\s*2/);
 
   // Edit: more racers, more coaches, and a note.
-  await page.locator(".handler-edit").first().click();
+  await slotDetail(page).locator(".handler-edit").click();
   await page.locator('input[name="ownRacers"]').fill("8");
   await page.locator('input[name="ownCoaches"]').fill("3");
   await page
@@ -61,16 +63,15 @@ test("a club books with coaches, then edits its numbers and the note", async ({
   await expect(page.getByText(/VOĽNÝCH:\s*42\s*\/\s*50/).first()).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText(/TRÉNERI:\s*3/).first()).toBeVisible();
+  await expect(slotDetail(page)).toContainText(/Trénerov\s*3/);
   await expect(
     page.getByText(/Trat stavia Jano, Peter prinesie brany/).first()
   ).toBeVisible();
 
   // The per-club breakdown carries coaches too.
-  await page.getByRole("button", { name: /ZOBRAZIŤ KLUBY/ }).first().click();
-  await expect(page.getByText(/TRÉNEROV:\s*3/).first()).toBeVisible();
+  await expect(slotDetail(page).getByTestId("slot-clubs")).toContainText(/8 pret\. · 3 tr\./);
 
-  await page.locator(".handler-delete").first().click();
+  await slotDetail(page).locator(".handler-delete").click();
   await expect(
     page.getByRole("button", { name: "REZERVOVAŤ" }).first()
   ).toBeVisible({ timeout: 20_000 });

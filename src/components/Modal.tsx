@@ -1,4 +1,5 @@
 import React from "react";
+import "./AppModal.css";
 
 interface ModalProps {
   show: boolean;
@@ -12,10 +13,16 @@ const Modal: React.FC<ModalProps> = ({ show, onClose, children }) => {
   }
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal-container">
+    // Clicking the dimmed page outside the card closes it, like the × does.
+    <div
+      className="modal-backdrop app-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-container" role="dialog" aria-modal="true">
         <div className="modal-close container">
-          <button className="modal-close" onClick={onClose}>
+          <button className="modal-close" onClick={onClose} aria-label="Zavrieť">
             &times;
           </button>
         </div>

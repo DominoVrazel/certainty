@@ -6,6 +6,7 @@ import {
   openAccountMenu,
   setResortAutoConfirm,
   uniqueEmail,
+  slotDetail,
 } from "./helpers";
 
 /**
@@ -36,7 +37,7 @@ async function signIn(page: Page, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test("the club that loses a slot keeps its calendar", async ({ browser }) => {
@@ -72,7 +73,7 @@ test("the club that loses a slot keeps its calendar", async ({ browser }) => {
     await first.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
     await first.locator("#racers").fill("3");
     await first.locator(".RegButton").last().click();
-    await expect(first.getByText(/POTVRDENÉ/).first()).toBeVisible({
+    await expect(first.locator(".rc-cell.mine").first()).toBeVisible({
       timeout: 20_000,
     });
 
@@ -91,14 +92,15 @@ test("the club that loses a slot keeps its calendar", async ({ browser }) => {
       0,
       { timeout: 20_000 }
     );
-    await expect(second.locator(".res-container").first()).toBeVisible({
+    await expect(second.getByTestId("slot-card").first()).toBeVisible({
       timeout: 20_000,
     });
+    // A day of three blocks on two tracks.
     await expect
-      .poll(() => second.locator(".res-container").count(), { timeout: 20_000 })
+      .poll(() => second.getByTestId("slot-card").count(), { timeout: 20_000 })
       .toBeGreaterThan(5);
 
-    await first.locator(".handler-delete").first().click();
+    await slotDetail(first).locator(".handler-delete").click();
   } finally {
     await firstCtx.close();
     await secondCtx.close();

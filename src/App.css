@@ -335,3 +335,161 @@ button:hover {
   text-align: center;
   color: #555;
 }
+
+/* ---- Header as designed ("ZSL Stredisko nahlad") ---- */
+.app-topbar {
+  background: #fff;
+  border-bottom: 1px solid #e2e6eb;
+  font-family: "Noto Sans", system-ui, sans-serif;
+}
+/* The same column as the page below it, so the logo and the account line up
+   with the banner instead of sitting at the far edges of a wide screen. */
+.app-topbar-in {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 32px;
+}
+.app-topbar .ZSL-logo {
+  height: 34px;
+  width: auto;
+}
+/* As the old header had it: "NAŠE PARTNERSKÉ / STREDISKÁ" in two lines next
+   to the logo, a thin divider, then the resorts. */
+.app-resorts-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.app-resorts-lbl {
+  flex: none;
+  max-width: 132px;
+  padding-right: 14px;
+  border-right: 1px solid #cfd5dc;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: right;
+  color: #3b4450;
+}
+.app-resorts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.app-resort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: #5b6573;
+  text-decoration: none;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-weight: 500;
+  font-size: 15px;
+}
+.app-resort:hover {
+  background: #f4f6f8;
+  color: #121820;
+}
+.app-resort.on {
+  background: #eef4f8;
+  color: #1a6191;
+  font-weight: 600;
+}
+.app-resort-logo {
+  height: 20px;
+  width: auto;
+}
+.app-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.app-who {
+  font-size: 13px;
+  text-align: right;
+  line-height: 1.25;
+  color: #121820;
+}
+.app-who span {
+  display: block;
+  color: #5b6573;
+  font-size: 12px;
+}
+.app-account .app-account-btn,
+.app-account .app-account-btn:hover,
+.app-account .app-account-btn:focus,
+.app-account .app-account-btn:active,
+.app-account .show > .app-account-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cfd5dc;
+  background: #fff;
+  color: #121820;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.app-account .app-account-btn:hover {
+  background: #f4f6f8;
+}
+.app-account .dropdown-menu {
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid #e2e6eb;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(18, 24, 32, 0.14);
+}
+.app-account .dropdown-item {
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: #121820;
+}
+.app-account .dropdown-item:hover {
+  background: #f1f3f6;
+}
+@media (max-width: 640px) {
+  .app-topbar-in {
+    gap: 8px 12px;
+    padding: 10px 14px;
+  }
+  /* The old header hid .ZSL-logo on phones; the new one keeps it. */
+  .app-topbar .ZSL-logo {
+    display: block;
+    height: 28px;
+  }
+  .app-resorts-wrap {
+    order: 3;
+    flex: 1 1 100%;
+    gap: 10px;
+  }
+  .app-resorts-lbl {
+    max-width: 116px;
+    padding-right: 10px;
+    font-size: 9.5px;
+  }
+  .app-resorts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .app-resort {
+    white-space: nowrap;
+    padding: 6px 10px;
+  }
+  .app-who {
+    display: none;
+  }
+}

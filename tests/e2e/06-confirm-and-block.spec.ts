@@ -5,7 +5,9 @@ import {
   clearFutureTrainings,
   createVerifiedAccount,
   openAccountMenu,
+  selectBookedCard,
   setResortAutoConfirm,
+  slotDetail,
   uniqueEmail,
 } from "./helpers";
 
@@ -31,7 +33,7 @@ async function signIn(page: any, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test("the resort confirms a booking, and the club is only told", async ({
@@ -60,35 +62,37 @@ test("the resort confirms a booking, and the club is only told", async ({
     // The booking is there and is not confirmed. "Not confirmed" is the
     // absence of the word, not a count of clubs: the cell says POTVRDENÉ once
     // the whole booking is confirmed and nothing before that.
-    await expect(club.getByText(/DISCIPLÍNA/).first()).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(club.getByText(/POTVRDENÉ/)).toHaveCount(0);
+    await expect(club.locator(".rc-cell.mine").first()).toContainText(
+      "Čaká na potvrdenie",
+      { timeout: 20_000 }
+    );
+    await expect(club.getByText(/Potvrdené/)).toHaveCount(0);
     // Nothing for the club to click: it has already said it is coming.
     await expect(
-      club.getByRole("button", { name: /POTVRDIŤ/ })
+      club.getByRole("button", { name: /Potvrdiť/i })
     ).toHaveCount(0);
 
     await signIn(admin, ADMIN_EMAIL);
-    await admin
-      .getByRole("button", { name: /POTVRDIŤ REZERVÁCIU/ })
-      .first()
+    // The confirm button is in the booked block's detail panel.
+    await selectBookedCard(admin);
+    await slotDetail(admin)
+      .getByRole("button", { name: /Potvrdiť rezerváciu/i })
       .click();
 
-    await expect(admin.getByText(/POTVRDENÉ/).first()).toBeVisible({
+    await expect(admin.getByText(/Potvrdené/).first()).toBeVisible({
       timeout: 20_000,
     });
     // Confirmed once, and there is nothing left to confirm.
     await expect(
-      admin.getByRole("button", { name: /POTVRDIŤ REZERVÁCIU/ })
+      admin.getByRole("button", { name: /Potvrdiť rezerváciu/i })
     ).toHaveCount(0);
 
     await club.reload();
-    await expect(club.locator(".res-container.potvrdená").first()).toBeVisible({
+    await expect(club.locator(".rc-cell.mine").first()).toContainText("Potvrdené", {
       timeout: 20_000,
     });
 
-    await admin.locator(".handler-delete").first().click();
+    await slotDetail(admin).locator(".handler-delete").click();
   } finally {
     await clubCtx.close();
     await adminCtx.close();
@@ -101,18 +105,16 @@ test("an admin can close a single time block instead of the whole track", async 
   page.on("dialog", (d) => d.accept());
   await signIn(page, ADMIN_EMAIL);
 
-  await expect(
-    page.getByRole("button", { name: "REZERVOVAŤ" }).first()
-  ).toBeVisible({ timeout: 30_000 });
-  const blocksBefore = await page
-    .getByRole("button", { name: "REZERVOVAŤ" })
-    .count();
+  // Counted on the cards only: the detail panel repeats the button for the
+  // selected block, and closing that very block would move the count twice.
+  const bookable = page.getByTestId("slot-card").getByRole("button", { name: "Rezervovať" });
+  await expect(bookable.first()).toBeVisible({ timeout: 30_000 });
+  const blocksBefore = await bookable.count();
   expect(blocksBefore).toBeGreaterThan(2);
 
-  // Skip today's tracks: today is never bookable, so closing a block there
-  // would not change the count this test measures.
-  const tracksPerDay = 2;
-  await page.locator("button.track-toggle-button").nth(tracksPerDay).click();
+  // The calendar opens on a day that can be booked, so closing one of its
+  // blocks takes exactly one button away.
+  await page.locator("button.track-toggle-button").first().click();
 
   // Pick one block rather than the whole day.
   const scope = page.locator("#scope");
@@ -128,14 +130,12 @@ test("an admin can close a single time block instead of the whole track", async 
 
   // The rest of the track stays bookable — the old model could only close
   // the whole day.
-  const blocksAfter = await page
-    .getByRole("button", { name: "REZERVOVAŤ" })
-    .count();
-  expect(blocksAfter).toBe(blocksBefore - 1);
+  await expect(bookable).toHaveCount(blocksBefore - 1);
 
-  // Reopen through the block's own control: the track header's lock only
-  // knows about whole-day closures.
-  await page.locator(".closed-reason button.track-toggle-button").first().click();
+  // Reopen through the block's own control in the detail panel: the track
+  // header's lock only knows about whole-day closures.
+  await page.locator(".rc-cell.closed").first().click();
+  await slotDetail(page).getByRole("button", { name: /Otvoriť tento blok/ }).click();
   await expect(page.getByText(/Blok je uzavretý na úpravu/)).toHaveCount(0, {
     timeout: 20_000,
   });

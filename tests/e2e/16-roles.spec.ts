@@ -33,7 +33,7 @@ async function signIn(page: Page, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test("a resort administrator is never asked which resort", async ({ page }) => {

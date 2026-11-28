@@ -20,8 +20,8 @@ test.describe("public pages", () => {
   test("calendar is readable while logged out", async ({ page }) => {
     await page.goto("/resort/Bachledka");
 
-    await expect(page.getByText("TRÉNINGOVÉ ZJAZDOVKY STREDISKA")).toBeVisible();
-    await expect(page.getByText(/REZERVÁCIE od/)).toBeVisible();
+    await expect(page.getByText("Rezervácia tréningových tratí")).toBeVisible();
+    await expect(page.getByText(/Rezervácie od/)).toBeVisible();
     await expect(page.getByRole("button", { name: "REZERVOVAŤ" }).first())
       .toBeVisible();
   });
@@ -33,7 +33,7 @@ test.describe("public pages", () => {
     page.on("console", (m) => messages.push(m.text()));
 
     await page.goto("/resort/Bachledka");
-    await expect(page.getByText(/REZERVÁCIE od/)).toBeVisible();
+    await expect(page.getByText(/Rezervácie od/)).toBeVisible();
 
     expect(messages.join("\n")).toContain("Firebase emulators connected");
   });
@@ -52,14 +52,14 @@ test.describe("public pages", () => {
     });
 
     await page.goto("/resort/Bachledka");
-    await expect(page.getByText(/REZERVÁCIE od/)).toBeVisible();
+    await expect(page.getByText(/Rezervácie od/)).toBeVisible();
 
     expect(production).toEqual([]);
   });
 });
 
 test.describe("authentication", () => {
-  test("an admin can sign in and sees the admin link", async ({ page }) => {
+  test("an admin can sign in and finds Administrácia in the account menu", async ({ page }) => {
     await page.goto("/resort/Bachledka");
 
     await openAccountMenu(page);
@@ -72,7 +72,10 @@ test.describe("authentication", () => {
       .last()
       .click();
 
-    await expect(page.getByText("Admin")).toBeVisible({ timeout: 20_000 });
+    // Administration sits in the account menu, not beside the resorts.
+    await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 20_000 });
+    await openAccountMenu(page);
+    await expect(page.getByRole("button", { name: "Administrácia" }).or(page.getByRole("link", { name: "Administrácia" }))).toBeVisible();
 
     const stored = await page.evaluate(() => ({
       email: localStorage.getItem("userEmail"),

@@ -6,7 +6,9 @@ import {
   createVerifiedAccount,
   getResortAutoConfirm,
   openAccountMenu,
+  selectBookedCard,
   setResortAutoConfirm,
+  slotDetail,
   uniqueEmail,
 } from "./helpers";
 
@@ -39,7 +41,7 @@ async function signIn(page: any, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test("with automatic confirmation on, a new booking is confirmed straight away", async ({
@@ -55,15 +57,17 @@ test("with automatic confirmation on, a new booking is confirmed straight away",
   await page.locator("#racers").fill("3");
   await page.locator(".RegButton").last().click();
 
-  await expect(page.getByText(/POTVRDENÉ/).first()).toBeVisible({
-    timeout: 20_000,
-  });
+  // Confirmed automatically, which decided nothing, so the card announces
+  // nothing — it is simply not waiting.
+  const card = page.locator(".rc-cell.mine").first();
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card).not.toContainText("Čaká na potvrdenie");
   // Nothing left to click: that is the chore the setting removes.
   await expect(
-    page.getByRole("button", { name: /POTVRDIŤ REZERVÁCIU/ })
+    page.getByRole("button", { name: /Potvrdiť rezerváciu/i })
   ).toHaveCount(0);
 
-  await page.locator(".handler-delete").first().click();
+  await slotDetail(page).locator(".handler-delete").click();
 });
 
 test("a club joining an automatic resort is confirmed too", async ({
@@ -86,27 +90,28 @@ test("a club joining an automatic resort is confirmed too", async ({
     await owner.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
     await owner.locator("#racers").fill("2");
     await owner.locator(".RegButton").last().click();
-    await expect(owner.getByText(/POTVRDENÉ/).first()).toBeVisible({
+    await expect(owner.locator(".rc-cell.mine").first()).toBeVisible({
       timeout: 20_000,
     });
+    await expect(owner.getByText("Čaká na potvrdenie")).toHaveCount(0);
 
     await signIn(joiner, joinerEmail);
-    await joiner
-      .getByRole("button", { name: /PRIDAŤ SA NA TRÉNING/ })
-      .first()
+    await selectBookedCard(joiner);
+    await slotDetail(joiner)
+      .getByRole("button", { name: /Pridať sa na tréning/i })
       .click();
     await joiner.locator("#racers").fill("2");
     await joiner.locator(".RegButton").last().click();
 
     // The club that joined is confirmed too, so the training as a whole stays
     // confirmed rather than dropping back and landing on the admin's desk.
-    await expect(joiner.getByText(/POTVRDENÉ/).first()).toBeVisible({
+    await expect(joiner.locator(".rc-cell.mine").first()).toBeVisible({
       timeout: 20_000,
     });
+    await expect(joiner.getByText("Čaká na potvrdenie")).toHaveCount(0);
     await expect(
-      joiner.getByRole("button", { name: /POTVRDIŤ REZERVÁCIU/ })
+      joiner.getByRole("button", { name: /Potvrdiť rezerváciu/i })
     ).toHaveCount(0);
-    await expect(joiner.locator(".res-container.potvrdená").first()).toBeVisible();
   } finally {
     await ownerCtx.close();
     await joinerCtx.close();
@@ -159,15 +164,16 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
     await club.locator("#racers").fill("3");
     await club.locator(".RegButton").last().click();
 
-    await expect(club.getByText(/DISCIPLÍNA/).first()).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(club.getByText(/POTVRDENÉ/)).toHaveCount(0);
+    await expect(club.locator(".rc-cell.mine").first()).toContainText(
+      "Čaká na potvrdenie",
+      { timeout: 20_000 }
+    );
+    await expect(club.getByText(/Potvrdené/)).toHaveCount(0);
     // Waiting on the resort, not on the club — the club has nothing to click.
     await expect(
-      club.getByRole("button", { name: /POTVRDIŤ/ })
+      club.getByRole("button", { name: /Potvrdiť/i })
     ).toHaveCount(0);
-    await club.locator(".handler-delete").first().click();
+    await slotDetail(club).locator(".handler-delete").click();
   } finally {
     await clubCtx.close();
   }

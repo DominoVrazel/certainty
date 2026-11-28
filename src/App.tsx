@@ -4,6 +4,7 @@ import {
   Route,
   Routes,
   Link,
+  NavLink,
   Navigate,
 } from "react-router-dom";
 import RegisterModal from "./components/RegisterModal";
@@ -186,86 +187,83 @@ function App() {
 
       {/* Navigation Menu */}
 
-      <div className="card-header">
-        <div className="navleft">
-          <a
-            href="https://www.zvazslovenskeholyzovania.sk/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <img className="ZSL-logo" src={ZSLLogo} alt="logo" />
-          </a>
-          <p className="navleft-p">NAŠE PARTNERSKÉ STREDISKÁ</p>
-          <ul>
-            {user?.isAdmin && (
-              <li className="nav-item">
-                <Link to="/AdminPage" className="nav-admin" aria-current="true">
-                  Admin
-                </Link>
-              </li>
-            )}
+      {/*
+        Header as designed ("ZSL Stredisko nahlad"): the logo, the resorts as
+        tabs, and the account. Administration lives in the account menu now
+        rather than as a tab beside the resorts.
+      */}
+      <header className="app-topbar">
+        <div className="app-topbar-in">
+        <a
+          href="https://www.zvazslovenskeholyzovania.sk/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="app-topbar-logo"
+        >
+          <img className="ZSL-logo" src={ZSLLogo} alt="Ski Team Slovakia" />
+        </a>
+        <div className="app-resorts-wrap">
+          <span className="app-resorts-lbl" id="app-resorts-lbl">
+            Naše partnerské strediská
+          </span>
+          <nav className="app-resorts" aria-labelledby="app-resorts-lbl">
             {resorts.map((resort) => (
-              <li key={resort.id} className="nav-item">
-                <Link to={`/resort/${resort.id}`} className="nav-resort">
-                  {resort.image ? (
-                    <img
-                      src={resort.image}
-                      alt={`${resort.name} logo`}
-                      className="resort-logo"
-                    />
-                  ) : (
-                    resort.name
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="navright">
-          <div className="user-greeting">
-            {isLoggedIn ? `Ahoj ${user?.firstName}.` : ""}
-          </div>
-          <div>
-            <Dropdown>
-              <Dropdown.Toggle
-                variant="success"
-                id="dropdown-basic"
-                className="dropdown"
+              <NavLink
+                key={resort.id}
+                to={`/resort/${resort.id}`}
+                className={({ isActive }) => "app-resort" + (isActive ? " on" : "")}
               >
-                <i className="fa fa-user-circle user-icon"></i>
-                <span className="account-text">
-                  {isLoggedIn && user?.firstName && user?.secondName
-                    ? "Môj účet"
-                    : "Prihlásenie"}
-                </span>
-              </Dropdown.Toggle>
-
-              <Dropdown.Menu>
-                {isLoggedIn ? (
-                  <>
-                    <Dropdown.Item as={Link} to="/account-settings">
-                      Nastavenia
-                    </Dropdown.Item>
-                    <Dropdown.Item onClick={handleLogout}>
-                      Odhlásiť
-                    </Dropdown.Item>
-                  </>
-                ) : (
-                  // Is logged out
-                  <>
-                    <Dropdown.Item onClick={() => setShowRegisterModal(true)}>
-                      Registrovať
-                    </Dropdown.Item>
-                    <Dropdown.Item onClick={() => setShowLoginModal(true)}>
-                      Prihlásiť
-                    </Dropdown.Item>
-                  </>
+                {resort.image && (
+                  <img src={resort.image} alt="" className="app-resort-logo" />
                 )}
-              </Dropdown.Menu>
-            </Dropdown>
-          </div>
+                {resort.name}
+              </NavLink>
+            ))}
+          </nav>
         </div>
-      </div>
+        <div className="app-account">
+          {isLoggedIn && user?.firstName && (
+            <div className="app-who">
+              {user.firstName} {user.secondName}
+              {user.sportClub && <span>{user.sportClub}</span>}
+            </div>
+          )}
+          <Dropdown align="end">
+            <Dropdown.Toggle id="dropdown-basic" className="app-account-btn">
+              {isLoggedIn && user?.firstName && user?.secondName
+                ? "Môj účet"
+                : "Prihlásenie"}
+            </Dropdown.Toggle>
+
+            <Dropdown.Menu>
+              {isLoggedIn ? (
+                <>
+                  <Dropdown.Item as={Link} to="/account-settings">
+                    Nastavenia
+                  </Dropdown.Item>
+                  {user?.isAdmin && (
+                    <Dropdown.Item as={Link} to="/AdminPage">
+                      Administrácia
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Divider />
+                  <Dropdown.Item onClick={handleLogout}>Odhlásiť</Dropdown.Item>
+                </>
+              ) : (
+                <>
+                  <Dropdown.Item onClick={() => setShowRegisterModal(true)}>
+                    Registrovať
+                  </Dropdown.Item>
+                  <Dropdown.Item onClick={() => setShowLoginModal(true)}>
+                    Prihlásiť
+                  </Dropdown.Item>
+                </>
+              )}
+            </Dropdown.Menu>
+          </Dropdown>
+        </div>
+        </div>
+      </header>
 
       {/* Register modal closing functionality */}
       <Modal

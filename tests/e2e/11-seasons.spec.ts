@@ -21,20 +21,18 @@ import {
 /**
  * Picks a slope by part of its name.
  *
- * `selectOption({ label })` takes an exact string only, and these names are
- * long and carry a typo in the data ("Tréningové cetrum"), so matching on a
- * fragment keeps the test from depending on either.
+ * The slopes are a row of buttons above the calendar. Matching on a fragment
+ * keeps the test independent of the long names and of the typo in the data
+ * ("Tréningové cetrum").
  */
 async function selectSlope(page: any, fragment: string) {
-  const picker = page.locator("select.custom-dropdown");
-  await expect(picker).toBeVisible({ timeout: 30_000 });
-  const value = await picker
-    .locator("option", { hasText: fragment })
-    .first()
-    .getAttribute("value");
-  if (!value) throw new Error(`no slope matching "${fragment}" in the dropdown`);
-  await picker.selectOption(value);
-  return picker;
+  const button = page
+    .getByRole("group", { name: "Zjazdovka" })
+    .getByRole("button", { name: new RegExp(fragment) })
+    .first();
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  await button.click();
+  return button;
 }
 
 test("a slope with a running season shows its calendar", async ({ page }) => {
@@ -42,7 +40,7 @@ test("a slope with a running season shows its calendar", async ({ page }) => {
 
   // Krajňáka's season covers today by its dates, so it renders.
   await selectSlope(page, "Krajňáka");
-  await expect(page.locator(".res-container").first()).toBeVisible({
+  await expect(page.getByTestId("slot-card").first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByTestId("no-season")).toHaveCount(0);
@@ -58,7 +56,7 @@ test("a slope whose seasons have all finished says so", async ({ page }) => {
   const message = page.getByTestId("no-season");
   await expect(message).toBeVisible({ timeout: 30_000 });
   await expect(message).toContainText(/nie je vytvorený/i);
-  await expect(page.locator(".res-container")).toHaveCount(0);
+  await expect(page.getByTestId("slot-card")).toHaveCount(0);
 });
 
 /**
@@ -80,7 +78,7 @@ test("the admin screens call a slope a zjazdovka", async ({ page }) => {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
   await page.goto("/AdminPage");
   await page.getByText(/Tvorba strediska/i).first().click();
@@ -129,7 +127,7 @@ test("the season form lists what exists and refuses an overlap", async ({
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
   await page.goto("/AdminPage");
   await page.getByText(/Tvorba strediska/i).first().click();

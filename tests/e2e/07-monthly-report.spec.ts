@@ -21,7 +21,7 @@ test("the admin report counts clubs and trainings for a month of history", async
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 
   await page.goto("/AdminPage");
   await page.getByText(/Štatistiky strediska/i).first().click();

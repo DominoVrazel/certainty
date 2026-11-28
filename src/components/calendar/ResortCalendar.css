@@ -1,0 +1,895 @@
+/* The page's own grey, so the white banner bar, calendar and panel read as
+   surfaces rather than floating on white. */
+.rc-page {
+  background: #f4f6f8;
+  min-height: calc(100vh - 60px);
+}
+
+/*
+  Resort page, as designed in "ZSL Stredisko nahlad" (design artifact, palette D).
+  Everything is prefixed rc- so none of it collides with Bootstrap or with the
+  older Calendar.css the admin screen still leans on.
+
+  Fonts are the app's own: Noto Sans for text, DM Sans for headings, Roboto
+  for numbers.
+*/
+.rc {
+  --rc-bg: #f4f6f8;
+  --rc-surface: #ffffff;
+  --rc-ink: #121820;
+  --rc-muted: #5b6573;
+  --rc-line: #e2e6eb;
+  --rc-line-strong: #cfd5dc;
+  --rc-accent: #1a6191;
+  --rc-free: #2e7d4f;
+  --rc-free-dark: #23653f;
+  --rc-ok: #17804a;
+  --rc-ok-soft: #e7f4ec;
+  --rc-warn: #7a5a00;
+  --rc-warn-soft: #fff5d6;
+  --rc-danger: #b83a3a;
+  --rc-danger-soft: #fbeceb;
+  --rc-cell-free: #f6fbf8;
+  --rc-cell-booked: #ffffff;
+  --rc-cell-closed: #e6e9ed;
+  --rc-sel-line: #aeb7c1;
+  --rc-shadow: 0 2px 10px rgba(18, 24, 32, 0.13), 0 1px 2px rgba(18, 24, 32, 0.08);
+  --rc-f-ui: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --rc-f-num: "Roboto", system-ui, sans-serif;
+  --rc-f-head: "DM Sans", "Noto Sans", sans-serif;
+
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px 32px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--rc-ink);
+  font: 14px/1.45 var(--rc-f-ui);
+  text-align: left;
+}
+.rc *,
+.rc *::before,
+.rc *::after {
+  box-sizing: border-box;
+}
+.rc button {
+  font: inherit;
+}
+.rc :focus-visible {
+  outline: 2px solid var(--rc-accent);
+  outline-offset: 2px;
+}
+.rc-num {
+  font-family: var(--rc-f-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- banner ---- */
+.rc-hero {
+  position: relative;
+  height: 210px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1a6191 0%, #0f3a57 100%);
+}
+.rc-hero-img {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 120% auto;
+  background-position: 35% 55%;
+}
+.rc-hero-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 22, 36, 0.74) 0%, rgba(10, 22, 36, 0.32) 55%, rgba(10, 22, 36, 0) 100%);
+  pointer-events: none;
+}
+.rc-hero-txt {
+  position: absolute;
+  left: 64px;
+  bottom: 50px;
+  color: #fff;
+}
+.rc-hero-pill {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.rc-hero-h {
+  margin: 0;
+  font-family: var(--rc-f-head);
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.rc-hero-sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+  opacity: 0.92;
+}
+.rc-hero-bar {
+  position: relative;
+  margin: -38px 20px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  background: #fff;
+  border: 1px solid var(--rc-line);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(18, 24, 32, 0.1);
+}
+.rc-seg-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.rc-seg-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--rc-muted);
+}
+.rc-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #eef1f4;
+}
+/* Real slope names run long ("Tréningové centrum O a V Krajňáka - Jezersko"). */
+.rc-seg-b {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rc-muted);
+  cursor: pointer;
+}
+.rc-seg-select {
+  display: none;
+}
+.rc-seg-b:hover {
+  color: var(--rc-ink);
+}
+.rc-seg-b.on {
+  background: #fff;
+  color: var(--rc-ink);
+  box-shadow: 0 1px 3px rgba(18, 24, 32, 0.14);
+}
+
+/* ---- buttons ---- */
+.rc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--rc-ink);
+  background: var(--rc-ink);
+  color: #fff;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rc-btn:hover {
+  background: #2a333e;
+}
+.rc-btn.ghost {
+  background: var(--rc-surface);
+  color: var(--rc-ink);
+  border-color: var(--rc-line-strong);
+}
+.rc-btn.ghost:hover {
+  background: var(--rc-bg);
+}
+.rc-btn.go {
+  background: var(--rc-free);
+  border-color: var(--rc-free);
+}
+.rc-btn.go:hover {
+  background: var(--rc-free-dark);
+  border-color: var(--rc-free-dark);
+}
+.rc-btn.brand {
+  background: var(--rc-accent);
+  border-color: var(--rc-accent);
+}
+.rc-btn.brand:hover {
+  background: #15506f;
+}
+.rc-btn.ok {
+  background: var(--rc-ok);
+  border-color: var(--rc-ok);
+}
+.rc-btn.danger {
+  color: var(--rc-danger);
+}
+.rc-btn.danger:hover {
+  background: var(--rc-danger-soft);
+  border-color: #f0c9c5;
+}
+.rc-btn.sm {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  gap: 5px;
+}
+.rc-btn.block {
+  width: 100%;
+  justify-content: flex-start;
+}
+.rc-icon-btn {
+  border: 0;
+  background: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--rc-muted);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+.rc-icon-btn:hover {
+  background: var(--rc-bg);
+  color: var(--rc-ink);
+}
+.rc-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+/* ---- calendar panel and day strip ---- */
+.rc-panel {
+  background: var(--rc-surface);
+  border: 1px solid var(--rc-line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.rc-week-label {
+  font-size: 13px;
+  color: var(--rc-muted);
+  padding: 10px 14px 0;
+}
+.rc-week {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--rc-line);
+}
+.rc-days {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  flex: 1;
+  /* Room for the selected day's shadow inside the scrolling strip. */
+  padding: 4px 6px 12px;
+  margin: -4px -6px -12px;
+}
+.rc-day {
+  flex: 1 0 96px;
+  border: 1px solid var(--rc-line);
+  background: var(--rc-surface);
+  border-radius: 9px;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--rc-ink);
+}
+.rc-day:hover {
+  background: var(--rc-bg);
+}
+.rc-day.on,
+.rc-day.on:hover {
+  border-color: var(--rc-sel-line);
+  background: #fff;
+  box-shadow: var(--rc-shadow);
+}
+.rc-day b {
+  font-weight: 600;
+}
+.rc-d {
+  font: 12px var(--rc-f-num);
+  color: var(--rc-muted);
+}
+.rc-n {
+  font-size: 12px;
+  color: var(--rc-muted);
+}
+.rc-day.has-free .rc-n {
+  color: var(--rc-free);
+  font-weight: 600;
+}
+.rc-day.has-free .rc-n::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rc-free);
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+.rc-empty {
+  padding: 24px 16px;
+  color: var(--rc-muted);
+}
+
+/* ---- day grid ---- */
+.rc-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 16px;
+}
+.rc-gridwrap {
+  flex: 999 1 520px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.rc-grid {
+  display: grid;
+  gap: 8px;
+  min-width: 440px;
+}
+.rc-colhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--rc-muted);
+  padding: 0 4px;
+}
+.rc-colhead .rc-btn {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.rc-time {
+  font-weight: 500;
+  font-size: 13px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+
+/* ---- cells ---- */
+.rc-cell {
+  min-height: 92px;
+  border: 1px solid #e2e6eb;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  background: var(--rc-cell-booked);
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+  min-width: 0;
+}
+.rc-cell:hover {
+  border-color: #c5ccd4;
+}
+.rc-cell.free {
+  background: var(--rc-cell-free);
+  justify-content: center;
+  align-items: flex-start;
+}
+.rc-cell.free:hover {
+  background: #ecf6f0;
+}
+.rc-cell.free.late,
+.rc-cell.closed {
+  background: var(--rc-cell-closed);
+  border-color: #dde1e6;
+}
+.rc-cell.mine {
+  background: #fff;
+}
+.rc-cell.sel,
+.rc-cell.sel:hover {
+  border-color: var(--rc-sel-line);
+  box-shadow: var(--rc-shadow);
+}
+.rc-trk {
+  display: none;
+}
+.rc-lbl {
+  color: var(--rc-free);
+  font-weight: 600;
+}
+.rc-cell.free .rc-lbl::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rc-free);
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+.rc-cell.free.late .rc-lbl {
+  color: var(--rc-muted);
+  font-weight: 500;
+}
+.rc-cell.free.late .rc-lbl::before {
+  display: none;
+}
+.rc-cta {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--rc-free);
+  border-radius: 7px;
+  background: var(--rc-free);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.rc-cta:hover {
+  background: var(--rc-free-dark);
+  border-color: var(--rc-free-dark);
+}
+.rc-disc {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rc-meta {
+  font-size: 12px;
+  color: var(--rc-muted);
+}
+.rc-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.rc-hd.sub {
+  margin-top: -2px;
+}
+.rc-cap {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--rc-muted);
+  white-space: nowrap;
+}
+.rc-cap b {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.rc-cell.full .rc-cap {
+  color: var(--rc-muted);
+}
+.rc-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rc-st.ok {
+  color: var(--rc-accent);
+}
+.rc-st.wait {
+  color: var(--rc-warn);
+}
+.rc-clubs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+.rc-clubs.in-drop {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--rc-line);
+}
+.rc-crow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.rc-crow b {
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--rc-muted);
+}
+.rc-one {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rc-clubs-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 3px 8px 3px 6px;
+  border: 1px solid var(--rc-line-strong);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--rc-ink);
+}
+.rc-clubs-toggle:hover {
+  border-color: var(--rc-ink);
+}
+.rc-clubs-toggle b {
+  font-weight: 600;
+}
+.rc-clubs-toggle .fa {
+  transition: transform 0.15s;
+}
+.rc-clubs-toggle.open .fa {
+  transform: rotate(180deg);
+}
+.rc-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.rc-tag.mine {
+  background: var(--rc-accent);
+  color: #fff;
+}
+.rc-tag.ok {
+  background: var(--rc-ok-soft);
+  color: var(--rc-ok);
+}
+.rc-tag.wait {
+  background: var(--rc-warn-soft);
+  color: var(--rc-warn);
+}
+.rc-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--rc-muted);
+  margin-top: 12px;
+}
+.rc-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rc-sw {
+  display: inline-block;
+  width: 14px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--rc-line-strong);
+}
+/* Free and booked are both light, so the legend says it the way the cards
+   do: free carries the green, booked the plain grey line. */
+.rc-sw.free {
+  background: var(--rc-cell-free);
+  border-color: #9fcbb0;
+  position: relative;
+}
+.rc-sw.free::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--rc-free);
+}
+.rc-sw.booked {
+  background: var(--rc-cell-booked);
+}
+.rc-sw.closed {
+  background: var(--rc-cell-closed);
+  border-color: #dde1e6;
+}
+
+/* ---- detail panel ---- */
+.rc-side {
+  position: relative;
+  flex: 1 1 300px;
+  min-width: 0;
+  border: 1px solid var(--rc-line);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: flex-start;
+}
+.rc-side h3 {
+  margin: 0;
+  font-family: var(--rc-f-head);
+  font-size: 16px;
+  font-weight: 600;
+}
+.rc-sub,
+.rc-muted {
+  color: var(--rc-muted);
+  font-size: 13px;
+}
+.rc-p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--rc-muted);
+}
+.rc-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--rc-bg);
+  font-size: 13px;
+  color: var(--rc-muted);
+}
+.rc-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13.5px;
+}
+.rc-kv dt {
+  color: var(--rc-muted);
+  font-weight: 400;
+}
+.rc-kv dd {
+  margin: 0;
+}
+.rc-clublist {
+  display: flex;
+  flex-direction: column;
+}
+.rc-club {
+  padding: 8px 0;
+}
+.rc-club + .rc-club {
+  border-top: 1px dashed var(--rc-line-strong);
+}
+.rc-club-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.rc-club-row .rc-num {
+  font-size: 12.5px;
+  color: var(--rc-muted);
+  white-space: nowrap;
+}
+.rc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rc-actions .rc-btn:not(.block) {
+  width: 100%;
+}
+.rc-grab,
+.rc-sheet-x,
+.rc-sheet-back {
+  display: none;
+}
+
+/* ---- phone: one column, details as a sheet from the bottom ---- */
+@media (max-width: 640px) {
+  .rc {
+    padding: 14px 12px 32px;
+    gap: 14px;
+  }
+  .rc-hero {
+    height: 168px;
+    border-radius: 12px;
+  }
+  .rc-hero-img {
+    background-size: cover;
+    background-position: 60% 55%;
+  }
+  .rc-hero-txt {
+    left: 18px;
+    bottom: 44px;
+  }
+  .rc-hero-pill {
+    font-size: 11px;
+    padding: 3px 10px;
+    margin-bottom: 8px;
+  }
+  .rc-hero-h {
+    font-size: 28px;
+  }
+  .rc-hero-sub {
+    font-size: 13px;
+  }
+  .rc-hero-bar {
+    margin: -30px 10px 0;
+    padding: 6px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .rc-seg-lbl {
+    display: none;
+  }
+  .rc-seg-wrap,
+  .rc-seg {
+    flex: 1;
+    min-width: 0;
+  }
+  /* A dropdown instead of the buttons: the slope names are too long for a row. */
+  .rc-seg {
+    display: none;
+  }
+  .rc-seg-select {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    padding: 0 34px 0 12px;
+    border: 1px solid var(--rc-line-strong);
+    border-radius: 8px;
+    background: #fff
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3E%3Cpath fill='%235b6573' d='M31.3 192h257.3c17.8 0 26.7 21.5 14.1 34.1L174.1 354.8c-7.8 7.8-20.5 7.8-28.3 0L17.2 226.1C4.6 213.5 13.5 192 31.3 192z'/%3E%3C/svg%3E")
+      no-repeat right 12px center / 9px 14px;
+    -webkit-appearance: none;
+    appearance: none;
+    /* 16 px, or iOS zooms in when the list opens. */
+    font: 500 16px var(--rc-f-ui);
+    color: var(--rc-ink);
+    text-overflow: ellipsis;
+  }
+  .rc-hero-bar > .rc-btn {
+    padding: 0 10px;
+  }
+  .rc-body {
+    padding: 12px;
+    gap: 14px;
+  }
+  .rc-gridwrap {
+    overflow: visible;
+  }
+  .rc-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-width: 0;
+    gap: 6px;
+  }
+  .rc-grid > span:first-child {
+    display: none;
+  }
+  .rc-colhead:not(.admin) {
+    display: none;
+  }
+  .rc-time {
+    margin-top: 10px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .rc-cell {
+    min-height: 0;
+  }
+  .rc-trk {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--rc-muted);
+  }
+  .rc-side {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 990;
+    max-height: 78vh;
+    overflow: auto;
+    margin: 0;
+    padding: 26px 16px 20px;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    background: #fff;
+    box-shadow: 0 -8px 30px rgba(18, 24, 32, 0.18);
+    transform: translateY(105%);
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .rc-body.sheet-open .rc-side {
+    transform: none;
+  }
+  .rc-sheet-back {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 989;
+    background: rgba(18, 24, 32, 0.32);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .rc-body.sheet-open .rc-sheet-back {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .rc-grab {
+    display: block;
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: #cfd5dc;
+  }
+  .rc-sheet-x {
+    display: block;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--rc-muted);
+    cursor: pointer;
+  }
+}

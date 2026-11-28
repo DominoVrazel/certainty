@@ -60,6 +60,8 @@ import type {
 import "../Modal.css";
 import "../ResortPage.css";
 import "../Calendar.css";
+import "./calendar/ResortCalendar.css";
+import resortHero from "../assets/images/resort-hero.jpg";
 
 interface ResortPageProps {
   resortId: string;
@@ -111,9 +113,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     sportClub: string;
   } | null>(null);
 
-  const [dropdownVisible, setDropdownVisible] = useState<
-    Record<string, boolean>
-  >({});
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false);
   const [closeTrackDetails, setCloseTrackDetails] = useState<{
     course: string;
@@ -163,6 +162,10 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   );
 
   const [resortEmail, setResortEmail] = useState<string | null>(null);
+  /** Shown in the banner; the id until the resort document arrives. */
+  const [resortName, setResortName] = useState<string>(resortId);
+  /** The calendar's picked day and block; see CalendarWeek. */
+  const [calSelection, setCalSelection] = useState<{ date: string | null; key: string | null }>({ date: null, key: null });
   /** How late this resort lets clubs book and change. Defaults until read. */
   const [cutoffs, setCutoffs] = useState<ResortCutoffs>(DEFAULT_CUTOFFS);
   const [verifyLoadingState, setVerifyLoadingState] = useState(
@@ -253,6 +256,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         if (resortDoc.exists()) {
           const resortData = resortDoc.data();
           setResortEmail(resortData.email);
+          if (resortData.name) setResortName(resortData.name);
           setCutoffs(cutoffsFrom(resortData));
         } else {
           console.error("Resort document does not exist.");
@@ -390,7 +394,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   /**
    * Opens the booking form for a free time block.
    *
-   * Only reachable from a free block: `SessionCell` renders REZERVOVAŤ, which
+   * Only reachable from a free block: its card and the detail panel offer Rezervovať, which
    * is what calls this, in its no-training branch alone. A booked block is
    * opened with `onShowDetails` instead. The branch that used to be here read
    * the booking back out of the legacy `reservations` collection — unreachable
@@ -955,12 +959,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     }
   };
 
-  const toggleDropdown = () => {
-    setDropdownVisible((prev) => ({
-      ...prev,
-      dropdown: !prev.dropdown,
-    }));
-  };
 
   // --- calendar wiring ------------------------------------------------------
   //
@@ -1021,11 +1019,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     return days.find((d) => d.timeSessions?.length)?.timeSessions ?? [];
   }, [seasons, selectedCourse]);
 
-  const dayLabel = useCallback(
-    (day: Day) => `${day.dayOfWeek[lang]}: ${formatDate(day.date)}`,
-    [lang]
-  );
-
   const calendarActions = useMemo<CalendarActions>(
     () => ({
       onReserve: (date, session, lineNumber) =>
@@ -1065,15 +1058,52 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     [selectedCourse, isAdmin]
   );
 
+  const courseSeasons = selectedCourse ? seasons[selectedCourse] ?? [] : [];
+  // Every current season of the slope in one calendar: seasons may not
+  // overlap (see seasons.ts), so their weeks never collide.
+  const courseWeeks = useMemo(
+    () => courseSeasons.flatMap((s) => s.weeks),
+    [courseSeasons]
+  );
+
   return (
-    <div className="resort-page">
-      <div className="training-courses">
-        TRÉNINGOVÉ ZJAZDOVKY STREDISKA:
-        {dropdownVisible && (
+    <div className="rc-page">
+    <div className="rc resort-page">
+      {/*
+        The resort's banner. The photo is one shared picture for now: a resort
+        has a logo in Storage but no photo of its own yet, which would need an
+        upload in the admin screen and a rule beside the logo's.
+      */}
+      <section className="rc-hero" aria-label={`Stredisko ${resortName}`}>
+        <div
+          className="rc-hero-img"
+          style={{ backgroundImage: `url(${resortHero})` }}
+          aria-hidden="true"
+        ></div>
+        <div className="rc-hero-shade" aria-hidden="true"></div>
+        <div className="rc-hero-txt">
+          {courseSeasons[0]?.season && (
+            <span className="rc-hero-pill">{courseSeasons[0].season}</span>
+          )}
+          <h1 className="rc-hero-h">{resortName}</h1>
+          <p className="rc-hero-sub">Rezervácia tréningových tratí</p>
+        </div>
+      </section>
+      <div className="rc-hero-bar">
+        <div className="rc-seg-wrap">
+          <span className="rc-seg-lbl" id="rc-seg-lbl">
+            Zjazdovka
+          </span>
+          {/* Phones get a native dropdown: the long slope names do not fit as
+              buttons side by side. Shown and hidden by width in the CSS. */}
           <select
-            onChange={(e) => setSelectedCourse(e.target.value)}
-            value={selectedCourse || ""}
-            className="custom-dropdown"
+            className="rc-seg-select"
+            aria-label="Zjazdovka"
+            value={selectedCourse ?? ""}
+            onChange={(e) => {
+              setSelectedCourse(e.target.value);
+              setCalSelection({ date: null, key: null });
+            }}
           >
             {courses.map((course) => (
               <option key={course.id} value={course.id}>
@@ -1081,39 +1111,55 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
               </option>
             ))}
           </select>
-        )}
+          <div className="rc-seg" role="group" aria-labelledby="rc-seg-lbl">
+            {courses.map((course) => (
+              <button
+                key={course.id}
+                type="button"
+                className={"rc-seg-b" + (course.id === selectedCourse ? " on" : "")}
+                aria-pressed={course.id === selectedCourse}
+                title={course.name}
+                onClick={() => {
+                  setSelectedCourse(course.id);
+                  setCalSelection({ date: null, key: null });
+                }}
+              >
+                {course.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button type="button" className="rc-btn ghost" onClick={handleInfoClick}>
+          <i className="far fa-question-circle" aria-hidden="true"></i> Návod
+        </button>
       </div>
+
       {verifyLoadingState === LoaderState.Loading ? (
         <div className="loading-animation-container">
           <LoadingAnimation state={verifyLoadingState} />
         </div>
       ) : (
         <>
-          {selectedCourse &&
-            seasons[selectedCourse]?.map((season) => (
-              <div key={season.id}>
-                <CalendarWeek
-                  weeks={season.weeks}
-                  weekStart={currentDates[selectedCourse] || new Date()}
-                  capacity={courseCapacities[selectedCourse] || 0}
-                  individualLineCapacity={
-                    individualLineCapacities[selectedCourse] || 0
-                  }
-                  closedTrackFor={closedTrackFor}
-                  closureForSessionFor={closureForSessionFor}
-                  trainingFor={trainingFor}
-                  viewer={viewer}
-                  cutoffs={cutoffs}
-                  actions={calendarActions}
-                  onPreviousWeek={() => handlePreviousWeek(selectedCourse)}
-                  onNextWeek={() => handleNextWeek(selectedCourse)}
-                  onShowInfo={handleInfoClick}
-                  forwardLimit={forwardLimitIso}
-                  dayLabel={dayLabel}
-                  lang={lang}
-                />
-              </div>
-            ))}
+          {selectedCourse && courseSeasons.length > 0 && (
+            <CalendarWeek
+              weeks={courseWeeks}
+              weekStart={currentDates[selectedCourse] || new Date()}
+              capacity={courseCapacities[selectedCourse] || 0}
+              individualLineCapacity={individualLineCapacities[selectedCourse] || 0}
+              closedTrackFor={closedTrackFor}
+              closureForSessionFor={closureForSessionFor}
+              trainingFor={trainingFor}
+              viewer={viewer}
+              cutoffs={cutoffs}
+              actions={calendarActions}
+              onPreviousWeek={() => handlePreviousWeek(selectedCourse)}
+              onNextWeek={() => handleNextWeek(selectedCourse)}
+              forwardLimit={forwardLimitIso}
+              lang={lang}
+              selection={calSelection}
+              onSelectionChange={setCalSelection}
+            />
+          )}
 
           {/* A slope with no current season used to render nothing at all — no
               calendar, no explanation — which looks exactly like a broken page
@@ -1221,6 +1267,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           )}
         </>
       )}
+    </div>
     </div>
   );
 };

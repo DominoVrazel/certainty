@@ -10,6 +10,8 @@ import {
   setResortAutoConfirm,
   subjectsFor,
   uniqueEmail,
+  selectBookedCard,
+  slotDetail,
 } from "./helpers";
 
 /**
@@ -39,7 +41,7 @@ async function signIn(page: any, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test("an admin cancelling a booking tells the club, not themselves", async ({
@@ -60,7 +62,7 @@ test("an admin cancelling a booking tells the club, not themselves", async ({
     await club.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
     await club.locator("#racers").fill("4");
     await club.locator(".RegButton").last().click();
-    await expect(club.locator(".res-container.potvrdená").first()).toBeVisible({
+    await expect(club.locator(".rc-cell.mine").first()).toBeVisible({
       timeout: 20_000,
     });
 
@@ -69,13 +71,15 @@ test("an admin cancelling a booking tells the club, not themselves", async ({
     await emptyInbox();
 
     await signIn(admin, ADMIN_EMAIL);
-    await expect(admin.locator(".handler-delete").first()).toBeVisible({
+    // The admin opens the booked block; the bin is in its detail panel.
+    await selectBookedCard(admin);
+    await expect(slotDetail(admin).locator(".handler-delete")).toBeVisible({
       timeout: 30_000,
     });
-    await admin.locator(".handler-delete").first().click();
+    await slotDetail(admin).locator(".handler-delete").click();
 
     // Gone for the club too — this is a cancellation, not the admin leaving.
-    await expect(club.locator(".res-container.potvrdená")).toHaveCount(0, {
+    await expect(club.locator(".rc-cell.mine")).toHaveCount(0, {
       timeout: 20_000,
     });
 
@@ -147,7 +151,7 @@ test("the booking mail says whether anything is still expected of the club", asy
       await page.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
       await page.locator("#racers").fill("2");
       await page.locator(".RegButton").last().click();
-      await expect(page.locator(".res-container").first()).toBeVisible({
+      await expect(page.locator(".rc-cell.mine").first()).toBeVisible({
         timeout: 20_000,
       });
       await expect

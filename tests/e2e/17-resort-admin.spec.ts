@@ -82,7 +82,7 @@ async function signInAsSuperadmin(page: Page) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
   await page.goto("/AdminPage");
   await expect(page.getByTestId("existing-resorts")).toBeVisible({
     timeout: 30_000,

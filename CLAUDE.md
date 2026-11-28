@@ -67,6 +67,45 @@ together: the screen and the database disagreeing about what is allowed is the
 failure mode that keeps coming back, so each pure module has a unit test and a
 rules test that assert the same thing.
 
+### The resort page (redesign, branch `dizajn`)
+
+Built from the design artifact's "ZSL Stredisko nahlad" (its `code/SCREENS.md`
+row says what each part is for). A banner with the resort's name, the slopes as
+a row of buttons, a strip of the week's days, one day as a grid of time ×
+track, and the selected block in a panel beside it — a sheet from the bottom on
+a phone. The header carries the account menu, with Administrácia in it.
+
+- `src/components/calendar/slotState.ts` — what one block is and what the
+  viewer may do with it. The old `SessionCell` worked this out inline; now the
+  card (`SlotCard`) and the panel (`SlotDetail`) both read it, so they cannot
+  disagree about which buttons exist. Pure, but it imports `READ_ONLY`, which
+  reads `import.meta.env` — that is why it has no Node unit test yet.
+- The picked day and block live in `ResortPage`, not in `CalendarWeek`: the
+  page swaps the calendar for a loader during every write, and state kept
+  inside was lost with it — confirming a booking threw the panel back to a
+  free block.
+- The calendar opens on today if anything can be booked on it, otherwise on the
+  first day that can. That is also what keeps the E2E suite's "first
+  Rezervovať" meaning a bookable block.
+- The banner photo is one bundled picture (`src/assets/images/resort-hero.jpg`)
+  for every resort. A resort has a logo in Storage but no photo; its own photo
+  needs an upload in the admin screen and a `storage.rules` entry beside the
+  logo's.
+- E2E: actions other than booking a free block are in the panel, so a spec
+  selects a card first. `tests/e2e/helpers.ts` has `dayTabs`, `slotDetail`,
+  `selectMyCard`, `selectBookedCard` and `deleteMyTrainings`.
+  `E2E_BASE_URL=http://localhost:5173` runs the suite against a second Vite
+  (a worktree); spec 12 then fails by design, because the mailed link points
+  at 5174.
+- The shared `Modal` (login, registration, joining a training, the admin's
+  edit windows) is restyled in `src/components/AppModal.css`, scoped to
+  `.app-modal` with `!important` where `Modal.css`'s vw rules would otherwise
+  win. Password reset is its own window inside `LoginModal` (the login form is
+  swapped out, not extended). `GDPRPage.css` and `ForgottenPass.css` were
+  rewritten; the latter used to style bare `h2` and `form` for the whole app.
+- On phones the slopes are a native `<select>` (`.rc-seg-select`); the button
+  row is for wider screens. Both stay in the DOM, CSS picks one.
+
 ## Roles
 
 Two kinds of administrator, on the user document:

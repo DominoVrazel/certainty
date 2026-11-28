@@ -19,7 +19,8 @@ export default defineConfig({
   reporter: [["list"]],
 
   use: {
-    baseURL: "http://localhost:5174",
+    // E2E_BASE_URL points the suite at a second Vite, e.g. a worktree on 5173.
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5174",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     actionTimeout: 15_000,
@@ -31,7 +32,7 @@ export default defineConfig({
 
   webServer: {
     command: "npm run dev",
-    url: "http://localhost:5174",
+    url: process.env.E2E_BASE_URL ?? "http://localhost:5174",
     // Emulators plus Vite take a while on a cold start.
     timeout: 180_000,
     reuseExistingServer: true,

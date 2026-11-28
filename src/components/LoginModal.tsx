@@ -10,6 +10,8 @@ function LoginModal() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
+  /** Good news after a reset was requested — kept apart from errors, which are red. */
+  const [notice, setNotice] = useState<string | null>(null);
 
   //const navigate = useNavigate();
 
@@ -93,8 +95,8 @@ function LoginModal() {
 
       await startPasswordReset({ email: resetEmail });
 
-      setErrorMessage(
-        "Email na obnovenie hesla bol odoslaný. <br /><br /> (Ak email neprichádza: počkajte 10 minút alebo skontrolujte SPAM.)"
+      setNotice(
+        "Email na obnovenie hesla bol odoslaný. Ak neprichádza, počkajte 10 minút alebo skontrolujte SPAM."
       );
       setShowResetPassword(false);
     } catch (error) {
@@ -104,11 +106,60 @@ function LoginModal() {
     }
   };
 
+  /*
+    Password reset is a window of its own: the link swaps the login form for
+    the reset form inside the same frame, rather than growing a second form
+    under the first.
+  */
+  if (showResetPassword) {
+    return (
+      <div className="RegisterPage-body">
+        <div className="regcontainer">
+          <h2 className="heading">Obnovenie hesla</h2>
+          <p className="modal-help">
+            Pošleme vám e-mail s odkazom, cez ktorý si nastavíte nové heslo.
+          </p>
+          {errorMessage && <div className="error-message">{errorMessage}</div>}
+          <form onSubmit={handleForgottenPassSubmit} noValidate>
+            <div className="mb3">
+              <label htmlFor="reset_email" className="form-label">
+                E-mail, s ktorým sa prihlasujete
+              </label>
+              <input
+                className="form-control"
+                type="email"
+                id="reset_email"
+                placeholder="Váš email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                required
+              />
+            </div>
+            <button className="RegButton" type="submit">
+              Odoslať
+            </button>
+            <button
+              className="modal-back"
+              type="button"
+              onClick={() => {
+                setErrorMessage(null);
+                setShowResetPassword(false);
+              }}
+            >
+              Späť na prihlásenie
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="RegisterPage-body">
         <div className="regcontainer">
           <h2 className="heading">Prihlásenie</h2>
+          {notice && <div className="notice-message">{notice}</div>}
           {errorMessage && <div className="error-message">{errorMessage}</div>}
           <form onSubmit={handleLogin} noValidate>
             <div className="mb3">
@@ -144,7 +195,12 @@ function LoginModal() {
               <button
                 className="ForgottenPassButton"
                 type="button"
-                onClick={() => setShowResetPassword(true)}
+                onClick={() => {
+                  setErrorMessage(null);
+                  setNotice(null);
+                  setResetEmail(email);
+                  setShowResetPassword(true);
+                }}
               >
                 obnoviť heslo
               </button>
@@ -156,39 +212,6 @@ function LoginModal() {
         </div>
       </div>
 
-      {showResetPassword && (
-        <div className="ForgottenPassDropdown">
-          <div className="regcontainer">
-            <h2>Obnovenie hesla</h2>
-            <form onSubmit={handleForgottenPassSubmit} noValidate>
-              <div className="mb3">
-                <label htmlFor="reset_email" className="form-label">
-                  Zadajte Váš email pre obnovenie hesla:
-                </label>
-                <input
-                  className="form-control"
-                  type="email"
-                  id="reset_email"
-                  placeholder="Váš email"
-                  value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <button className="SendForgottenPass" type="submit">
-                Odoslať
-              </button>
-              <button
-                className="CancelForgottenPass"
-                type="button"
-                onClick={() => setShowResetPassword(false)}
-              >
-                Zrušiť
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </>
   );
 }

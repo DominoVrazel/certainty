@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu } from "./helpers";
+import {
+  ADMIN_EMAIL,
+  DEV_PASSWORD,
+  deleteMyTrainings,
+  openAccountMenu,
+  slotDetail,
+} from "./helpers";
 
 /**
  * Booking flows, driven through the calendar.
@@ -22,7 +28,7 @@ async function signIn(page: Page, email: string, password: string) {
     .click();
   // LoginModal reloads the page on success, which destroys any evaluate()
   // context mid-flight — assert on the DOM instead, which survives the reload.
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Books the first bookable slot and returns once the tile shows as reserved. */
@@ -44,13 +50,7 @@ async function bookFirstFreeSlot(page: Page, racers = 3) {
 
 /** Removes every reservation this suite may have left behind. */
 async function deleteAllOwnReservations(page: Page) {
-  for (let i = 0; i < 10; i += 1) {
-    const trash = page.locator("button.handler-delete, .handler-delete").first();
-    if (!(await trash.count())) return;
-    page.once("dialog", (d) => d.accept());
-    await trash.click();
-    await page.waitForTimeout(1500);
-  }
+  await deleteMyTrainings(page);
 }
 
 test.describe("reservations", () => {
@@ -63,7 +63,7 @@ test.describe("reservations", () => {
   }) => {
     // Signing in reloads the page, so the calendar must finish fetching before
     // any slot is countable.
-    await expect(page.getByText(/REZERVÁCIE od/)).toBeVisible({
+    await expect(page.getByText(/Rezervácie od/)).toBeVisible({
       timeout: 30_000,
     });
     await expect(
@@ -100,7 +100,10 @@ test.describe("reservations", () => {
       .getByRole("button", { name: "REZERVOVAŤ" })
       .count();
 
-    await deleteAllOwnReservations(page);
+    // Cancel this one on the day it is on: the panel holds the bin.
+    await page.locator(".rc-cell.mine").first().click();
+    page.once("dialog", (d) => d.accept());
+    await slotDetail(page).locator(".handler-delete").click();
 
     await expect
       .poll(
@@ -110,31 +113,20 @@ test.describe("reservations", () => {
       .toBeGreaterThan(freeBefore);
   });
 
-  test("the clubs dropdown opens per cell and shows the booking club", async ({
+  test("a booked card names its club, and the detail panel lists it", async ({
     page,
   }) => {
-    // Dropdown state lives inside the session cell now. It used to sit in a
-    // page-level record, so opening one re-rendered every cell in the week.
+    // One club on a training is shown on the card itself; a list behind
+    // ZOBRAZIŤ KLUBY appears only once a second club joins.
     await bookFirstFreeSlot(page, 4);
-    await expect(page.getByText(/VOĽNÝCH:/).first()).toBeVisible({
-      timeout: 20_000,
-    });
+    const card = page.locator(".rc-cell.mine").first();
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText(/Klub:/)).toBeVisible();
+    await expect(card.getByText(/Pretekárov:/)).toBeVisible();
+    await expect(card.getByRole("button", { name: /ZOBRAZIŤ KLUBY/ })).toHaveCount(0);
 
-    const toggles = page.getByRole("button", { name: /ZOBRAZIŤ KLUBY/ });
-    await expect(toggles.first()).toBeVisible();
-
-    // Closed to begin with.
-    await expect(page.getByText(/POČET JAZDCOV:/)).toHaveCount(0);
-
-    await toggles.first().click();
-    await expect(page.getByText(/POČET JAZDCOV:/).first()).toBeVisible();
-    await expect(page.getByText(/KLUB:/).first()).toBeVisible();
-
-    // Only the cell that was clicked opens.
-    await expect(page.getByText(/POČET JAZDCOV:/)).toHaveCount(1);
-
-    await toggles.first().click();
-    await expect(page.getByText(/POČET JAZDCOV:/)).toHaveCount(0);
+    await card.click();
+    await expect(slotDetail(page).getByTestId("slot-clubs")).toContainText(/4 pret\./);
 
     await deleteAllOwnReservations(page);
   });
@@ -200,14 +192,15 @@ test.describe("admin", () => {
       .last()
       .click();
 
-    await expect(page.getByText(/Dôvod uzávierky/i).first()).toBeVisible({
+    // The whole track's blocks turn into closed cards with the reason.
+    await expect(page.locator(".rc-cell.closed").first()).toContainText("E2E údržba", {
       timeout: 20_000,
     });
 
     // Reopen, so the next run starts from the same state.
     page.once("dialog", (d) => d.accept());
     await page.locator("button.track-toggle-button").first().click();
-    await expect(page.getByText(/Dôvod uzávierky/i)).toHaveCount(0, {
+    await expect(page.locator(".rc-cell.closed", { hasText: "E2E údržba" })).toHaveCount(0, {
       timeout: 20_000,
     });
   });

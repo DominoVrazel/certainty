@@ -1,54 +1,91 @@
-/* GDPR Page Styles */
+/*
+  GDPR page, in the redesign's look: the grey page of the resort screen, one
+  white card in the same column, the app's fonts. It used to be sized in vw,
+  which made it 9 px text on a phone and a poster on a wide screen.
+*/
 .gdpr-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  background-color: #ffffff;
-  padding: 1vw;
+  min-height: calc(100vh - 60px);
+  padding: 32px 16px 48px;
+  background: #f4f6f8;
+  font: 15px/1.6 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #121820;
 }
 
 .gdpr-content {
-  background: white;
-  max-width: 600px;
-  width: 100%;
-  padding: 1vw;
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-  font-size: 1vw !important;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 36px 28px;
+  background: #fff;
+  border: 1px solid #e2e6eb;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(18, 24, 32, 0.06);
 }
 
 .gdpr-content h1 {
-  font-size: 1.5vw !important;
-  color: #333;
-  text-align: center;
-  margin-bottom: 0.9vw;
+  margin: 0 0 10px;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-size: 28px !important;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #121820;
+  text-align: left;
 }
 
 .gdpr-content h2 {
-  font-size: 1.2vw !important;
-  color: #444;
-  margin-top: 1vw;
+  margin: 28px 0 8px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e6eb;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-size: 18px !important;
+  font-weight: 600;
+  color: #121820;
+  text-align: left !important;
 }
 
 .gdpr-content p {
-  color: #555;
-  text-align: center;
+  margin: 0;
+  color: #3b4450;
+  text-align: left;
 }
 
-.intro-text {
-  font-style: italic;
-  text-align: center;
+.gdpr-content .intro-text {
+  font-size: 16px;
+  color: #5b6573;
+}
+
+.gdpr-content a {
+  color: #1a6191;
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .gdpr-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
   list-style: none;
-  padding-left: 0;
 }
 
 .gdpr-list li {
-  background: #f0f0f0;
-  margin: 0.5vw 0;
-  padding: 8px 12px;
-  border-radius: 5px;
+  padding: 6px 12px;
+  border: 1px solid #e2e6eb;
+  border-radius: 999px;
+  background: #f4f6f8;
+  font-size: 14px;
+  color: #121820;
+}
+
+@media (max-width: 640px) {
+  .gdpr-container {
+    padding: 14px 12px 32px;
+  }
+  .gdpr-content {
+    padding: 22px 18px 20px;
+  }
+  .gdpr-content h1 {
+    font-size: 23px !important;
+  }
 }

@@ -1,36 +1,103 @@
+/*
+  Password reset page (/reset-password), in the redesign's look: the grey
+  page, a white card like the login window, the logo's blue for the button.
+
+  The old file styled bare `h2` and `form` (1vw headings, !important width),
+  which leaked into every screen once this page had been opened. Everything
+  is scoped to the page now.
+*/
 .ForgottenPass-body {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  height: 100vh;
+  min-height: calc(100vh - 60px);
+  padding: 64px 16px 48px;
+  background: #f4f6f8;
+  font: 14px/1.45 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #121820;
 }
 
 .ForgottenPass-container {
-  margin-top: -7vw;
-  margin-bottom: 0.5vw;
-  background-color: rgb(247, 247, 247);
-  padding: 2rem;
-  border-radius: 10px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  max-width: 400px !important;
   width: 100%;
+  max-width: 420px;
+  padding: 26px 24px 24px;
+  background: #fff;
+  border: 1px solid #e2e6eb;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(18, 24, 32, 0.1);
   display: flex;
-  flex-direction: column; /* Ensure elements are stacked vertically */
+  flex-direction: column;
 }
 
-h2 {
-  text-align: center !important;
-  color: #333333;
-  margin-bottom: 1.5rem;
+.ForgottenPass-container h2 {
+  margin: 0 0 18px;
+  font-family: "DM Sans", "Noto Sans", sans-serif;
+  font-size: 20px !important;
+  font-weight: 700;
+  text-align: left !important;
+  color: #121820;
+}
+
+.ForgottenPass-container form {
   width: 100%;
-  font-size: 1vw;
 }
 
-form {
-  width: 100% !important;
+.ForgottenPass-container .pass1,
+.ForgottenPass-container .pass2 {
+  margin-bottom: 14px;
 }
 
-.pass1 {
-  margin-top: 1rem;
-  margin-bottom: 1rem;
+.ForgottenPass-container .form-label {
+  display: block;
+  margin-bottom: 6px !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  color: #121820;
+}
+
+.ForgottenPass-container .form-control {
+  height: 40px;
+  padding: 0 12px !important;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  /* 16 px, or iOS zooms into the field on focus. */
+  font-size: 16px !important;
+}
+
+.ForgottenPass-container .form-control::placeholder {
+  font-size: 14px !important;
+  color: #8a94a1;
+}
+
+.ForgottenPass-container .form-control:focus {
+  border-color: #1a6191;
+  box-shadow: 0 0 0 3px rgba(26, 97, 145, 0.15) !important;
+}
+
+.ForgottenPass-container .info-icon {
+  margin-left: 4px;
+  color: #1a6191;
+  font-size: 12px !important;
+}
+
+.ForgottenPass-container .RegButton {
+  width: 100%;
+  height: 42px;
+  margin-top: 6px !important;
+  border: 0;
+  border-radius: 8px !important;
+  background: #1a6191 !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 600;
+}
+
+.ForgottenPass-container .RegButton:hover {
+  background: #15506f !important;
+}
+
+@media (max-width: 640px) {
+  .ForgottenPass-body {
+    padding: 24px 12px 32px;
+  }
 }

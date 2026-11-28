@@ -4,6 +4,9 @@ import {
   clearFutureTrainings,
   createVerifiedAccount,
   openAccountMenu,
+  selectBookedCard,
+  selectMyCard,
+  slotDetail,
   uniqueEmail,
 } from "./helpers";
 
@@ -27,7 +30,7 @@ async function signIn(page: Page, email: string) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 test.beforeEach(async () => {
@@ -68,6 +71,8 @@ test("a club leaving does not cancel the training for the others", async ({
 
     // A second club joins it.
     await signIn(b, joiner);
+    // Joining is in the detail panel of the booked block.
+    await selectBookedCard(b);
     const joinButton = b.getByRole("button", { name: "PRIDAŤ SA NA TRÉNING" });
     await expect(joinButton.first()).toBeVisible({ timeout: 20_000 });
     await joinButton.first().click();
@@ -87,7 +92,8 @@ test("a club leaving does not cancel the training for the others", async ({
     await expect(a.getByText(/VOĽNÝCH:/).first()).toBeVisible({
       timeout: 20_000,
     });
-    await a.locator(".handler-delete").first().click();
+    await selectMyCard(a);
+    await slotDetail(a).locator(".handler-delete").click();
 
     // The training survives, now holding only the club that joined.
     await b.reload();
@@ -99,7 +105,8 @@ test("a club leaving does not cancel the training for the others", async ({
     ).toHaveCount(0);
 
     // Clean up: the remaining club removes itself, which deletes the training.
-    await b.locator(".handler-delete").first().click();
+    await selectMyCard(b);
+    await slotDetail(b).locator(".handler-delete").click();
     await expect(b.getByRole("button", { name: "REZERVOVAŤ" }).first())
       .toBeVisible({ timeout: 20_000 });
   } finally {

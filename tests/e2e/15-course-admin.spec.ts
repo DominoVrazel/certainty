@@ -86,7 +86,7 @@ async function signInAsAdmin(page: Page) {
     .getByRole("button", { name: "Prihlásiť", exact: true })
     .last()
     .click();
-  await expect(page.getByText(/Ahoj/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Opens the admin screen with Bachledka picked in the slope block. */
