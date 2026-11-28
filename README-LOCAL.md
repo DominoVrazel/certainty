@@ -183,7 +183,11 @@ only.
 
 ## Security note
 
-The Firestore and Storage rules deployed to production are wide open
-(`allow read, write: if true`). `firestore.rules` and `storage.rules` mirror that so
-local behaviour matches production. See [CLAUDE.md](CLAUDE.md) — this needs fixing
-before the app is used for real.
+The emulator loads the same `firestore.rules` and `storage.rules` that
+production runs, so a refusal you hit locally is a refusal a club would hit.
+They are least-privilege and covered by `npm run test:rules` (131) and
+`npm run test:storage` (7) — if a screen works locally only because you are
+signed in as the seeded superadministrator, it will not work for anybody else.
+
+Production ran `allow read, write: if true` until 2026-11-28; see
+[CLAUDE.md](CLAUDE.md) for what shipped and how to re-check it from outside.

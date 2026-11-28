@@ -104,10 +104,39 @@ was missed.
 Then migrate, check, and bring the real thing up:
 
 ```bash
-node scripts/migrate-trainings.mjs --target=prod --confirm
-npm run deploy:indexes        # 8b — BEFORE the frontend; see below
-npm run deploy                # 9 — new frontend
-npm run deploy:rules          # 9 — and the tightened rules, together
+node scripts/migrate-trainings.mjs --target=prod --dry-run
+node scripts/migrate-trainings.mjs --target=prod --confirm   # 7
+node scripts/verify-migration.mjs --target=prod              # 8 — untouched data
+npm run deploy:indexes        # BEFORE the frontend; see below
+npm run deploy:rules          # 9a — rules FIRST, see below
+npm run deploy                # 9b — then the new frontend
+node scripts/set-superadmin.mjs --email=you@example.com --target=prod --confirm
+```
+
+**Rules before the frontend, not after.** Deploying the frontend first leaves a
+minute where the live site is the full new app — booking buttons and all — over
+a database still running the maintenance rules, which refuse every write. A
+club clicks *REZERVOVAŤ* and gets a permission error with nothing to explain it.
+The other way round the only in-between state is "the rules already allow it but
+the app is not asking", because the read-only build still has its controls
+hidden and its banner up. Same two commands, one of the two orders has no bad
+moment.
+
+**The first `deploy:rules` asks for an IAM role** — "Cloud Storage for Firebase
+needs an IAM Role to use cross-service rules. Grant the new role?" Say yes.
+`storage.rules` reads the uploader's role out of Firestore with
+`firestore.get`, and without that grant the lookup fails, so the logo rule
+denies everybody and looks like a bug in the rule.
+
+**Verify the rules from outside afterwards.** A deploy that succeeded says
+nothing about what it allows. Unauthenticated, these must be 403 and the
+calendar must be 200:
+
+```bash
+base="https://firestore.googleapis.com/v1/projects/certaintyapp/databases/(default)/documents"
+for c in users user_sessions verify_user_sessions trainings; do
+  printf '%-22s %s\n' "$c" "$(curl -s -o /dev/null -w '%{http_code}' "$base/$c?pageSize=1")"
+done
 ```
 
 **Indexes first, and give them time.** Nothing in the old deploy pushed
@@ -120,21 +149,24 @@ date`). They are built asynchronously on a real dataset, so deploy them before
 the frontend and check in the console that they say **Enabled**, not
 **Building**.
 
-**Nobody is a superadministrator in production yet.** Roles are two fields on
-the user document, and the snapshot has neither — so every existing admin
-account comes up as an administrator of every resort (the legacy case), and no
-account can create a resort or assign a role, because `firestore.rules` lets
-only a superadministrator write those fields. Set it once, from a context that
-bypasses rules (the Firebase console, or a script with the Admin SDK):
-`users/<uid>` gets `isSuperAdmin: true`; the resort's own administrators then
-get `resortId` from the admin screen.
+**Somebody has to be made superadministrator by hand.** Roles are two fields on
+the user document and no snapshot has them, so without this step every existing
+admin comes up as an administrator of every resort (the legacy case) and *no*
+account can create a resort or assign a role — `firestore.rules` lets only a
+superadministrator write those fields, which includes the field that would
+grant them. The first one has to come from a context that bypasses rules: the
+Firebase console, or `scripts/set-superadmin.mjs`, which uses the Admin SDK and
+prints the account as it was before the write. The resort's own administrators
+then get their `resortId` from the admin screen. Done in production on
+2026-11-28.
 
-**Logging in breaks during the maintenance window.** The bundle that is live
-today looks an account up by e-mail *before* signing in, and both the
-maintenance rules and the new ones refuse that — it is how anyone could
-enumerate registered addresses. The calendar stays readable, so the read-only
-banner still explains itself, but expect "I cannot log in" during the window
-rather than being surprised by it.
+**Logging in breaks during the maintenance window.** The *old* bundle looked an
+account up by e-mail before signing in, and both the maintenance rules and the
+new ones refuse that — it is how anyone could enumerate registered addresses.
+The calendar stays readable, so the read-only banner still explains itself, but
+expect "I cannot log in" during the window rather than being surprised by it.
+In the current code that lookup (`checkIfEmailExists`) is dead: nothing calls
+it, so logging in starts working again the moment the new bundle is up.
 
 Rolling back any of this is `firebase hosting:rollback` plus deleting the three
 new collections. Nothing above modifies an existing document.
@@ -158,8 +190,11 @@ migrated is a bug in the migration, and deleting it would destroy the evidence.
 On the emulator the dry run currently reports 705 reservations, 604 `addedUsers`
 and 418 closed tracks — 1727 documents — with nothing unmatched.
 
-## Known blocker for a real launch
+## The old blocker, for the record
 
-The deployed Firestore and Storage rules are `allow read, write: if true`. Deploying
-does not make that worse, but the app should not be used for real until it is fixed.
-See [CLAUDE.md](CLAUDE.md).
+Until 2026-11-28 the deployed Firestore and Storage rules were
+`allow read, write: if true` — anyone who loaded the site could read and write
+the whole database, `users` and the password-reset session collections
+included. The least-privilege rules shipped with the migration window and the
+403s above are the proof. If you ever see that line in a deployed ruleset
+again, it is not a leftover to tidy up later.

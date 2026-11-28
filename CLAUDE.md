@@ -105,28 +105,7 @@ reconciles that direction too, by signing out.
 
 ## Known issues — need fixing
 
-### 1. Nothing is deployed
-
-Hosting, functions and both rulesets in this repo are ahead of production.
-Checked on 2026-11-27: the live bundle is a single 800 KB chunk with no
-`participantUids` in it, so the deployed app is still the pre-rework one on the
-old `reservations` model — which is also why the deployed rules can only be the
-open ones. (`curl -s https://certaintyapp.web.app/ | grep assets` names the
-bundle; grep it for a string the rework introduced.) The deployed Firestore and
-Storage rules are still
-
-```
-allow read, write: if true;
-```
-
-so on the live site anyone who loads it can read and write the whole database —
-the `users` collection (~107 real names, emails, phone numbers) and the
-`user_sessions` / `verify_user_sessions` collections holding password-reset
-UUIDs included. `firestore.rules` and `storage.rules` here are least-privilege
-and tested; they just have not shipped. `npm run deploy:rules` is the step, and
-DEPLOY.md has the order.
-
-### 2. The admin screen is one 1000-line component
+### 1. The admin screen is one 1000-line component
 
 `AdminPage.tsx` holds the resort settings, the promo codes, the logo upload, the
 club list, the reservation browser and the statistics tab. The slope list and the
@@ -141,6 +120,42 @@ does not show the booking's note at all (only the calendar cell does), while the
 admin redesign in the design artifact lists it in the detail.
 
 ## Fixed
+
+### Shipped — the rework is in production (2026-11-28)
+
+The whole move went out in one window, before the season started. Order, and
+the state each step left behind, is in PLAN-REWORK.md; DEPLOY.md is the runbook.
+
+What is live now: the new bundle on the `trainings` model, the least-privilege
+`firestore.rules` and `storage.rules`, all six indexes, and
+`dominikvrazel.sk@gmail.com` as the superadministrator. Production holds 709
+trainings, 418 closures and 66 orphan-participant documents, verified against
+the legacy collections with `node scripts/verify-migration.mjs --target=prod`
+— every check green, 1312 participant records, nothing off by one.
+
+**The old rules really are gone.** Unauthenticated, from outside, against the
+Firestore REST API: `users`, `user_sessions` and `verify_user_sessions` all
+answer **403**, and `trainings` answers 200 because the calendar is meant to be
+public. That is the check worth repeating after any rules deploy — a deploy
+that "succeeded" says nothing about what it allows:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  "https://firestore.googleapis.com/v1/projects/certaintyapp/databases/(default)/documents/users?pageSize=1"
+```
+
+Two things the window taught, both now in DEPLOY.md: deploy the **rules before
+the frontend**, not after, or there is a minute where the new app shows working
+booking buttons over a database that still refuses every write; and the first
+`deploy:rules` asks to grant Storage an IAM role for cross-service rules —
+answer yes, or `firestore.get` in `storage.rules` cannot read the user's role
+and logo uploads are denied for everybody.
+
+**Still to come: step 11.** `reservations`, its `addedUsers` subcollection and
+`closedTracks` are still in production, untouched. Nothing reads them except
+the old confirmation links in already-sent e-mails. Dropping them is the only
+irreversible part of the move and waits for the opening weekend — fresh
+`db:pull` first, then `scripts/drop-legacy-collections.mjs`.
 
 ### Storage rules, scoped to the resort
 

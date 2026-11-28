@@ -12,17 +12,19 @@
 | 4c — role, správa stredísk/zjazdoviek/sezón, mobil | ✅ hotové 27. 11. |
 | 4d — generálka migrácie nad čerstvým snapshotom | ✅ hotové 27. 11. |
 | 5 — záloha tesne pred migráciou | ✅ 28. 11. |
-| 6 — okno údržby: maintenance pravidlá + read-only build | ✅ 28. 11., **okno je otvorené** |
-| 7 — migrácia produkcie | 🔄 prebieha |
-| 8 — overenie | ⬜ |
-| 9 — nasadenie frontendu + pravidiel | ⬜ |
-| 10 — odležanie | ⬜ |
-| 11 — odstránenie starých kolekcií | ⬜ |
+| 6 — okno údržby: maintenance pravidlá + read-only build | ✅ 28. 11. |
+| 7 — migrácia produkcie | ✅ 28. 11. — 709 / 418 / 66 |
+| 8 — overenie nad produkciou | ✅ 28. 11. — všetko zelené |
+| 9 — nasadenie pravidiel + frontendu + správcu systému | ✅ 28. 11., **okno zatvorené** |
+| 10 — odležanie | ⬜ otvárací víkend |
+| 11 — odstránenie starých kolekcií | ⬜ **jediný nezvratný krok** |
 
-**Od 28. 11. je produkcia v okne údržby** (kroky 5 a 6 nižšie). Do toho dňa
-tam išli len indexy — sú aditívne a stará appka ich nepoužívala; živý bundle
-bol jeden 800 kB súbor bez `participantUids`, teda stále starý model pod
-starými pravidlami `allow read, write: if true`.
+**Od 28. 11. 2026 beží produkcia na novom modeli.** Do toho dňa tam išli len
+indexy — sú aditívne a stará appka ich nepoužívala; živý bundle bol jeden
+800 kB súbor bez `participantUids`, teda stále starý model pod starými
+pravidlami `allow read, write: if true`. Tie sú preč: neprihlásený dotaz
+na `users`, `user_sessions` aj `verify_user_sessions` cez Firestore REST API
+vracia **403**, `trainings` vracia 200, lebo kalendár má byť verejný.
 
 Testovacie siete: 131 testov pravidiel, 66 jednotkových, 50 E2E, test
 súbežnosti, overenie migrácie a overenie osirelých záznamov.
@@ -66,11 +68,37 @@ nepripraví o tréning.
 - **6b** `npm run deploy:readonly` — banner a skryté ovládacie prvky.
   Overené na živej adrese: banner je hore, rezervačné tlačidlá nikde.
 
-Dve veci, ktoré v okne vyzerajú ako porucha a nie sú: **prihlásenie
-nefunguje** (starý aj nový bundle si hľadá účet podľa e-mailu ešte pred
-prihlásením, čo je `list` nad `users` — presne to, čo pravidlá zakazujú), a
-**kalendár je prázdny**, lebo nasadený read-only build už číta `trainings`,
-ktorá v produkcii vznikne až krokom 7.
+- **7** `migrate-trainings --target=prod`: suchý beh dal číslo za číslom to isté
+  čo generálka (709 tréningov z toho 3 duplicitné sloty, 418 uzávierok, 66
+  dokumentov so 101 osirelými záznamami, 672 doplnených telefónov, jeden
+  zlúčený dvojitý klub, tie isté tri skryté dvojité rezervácie). Ostrý beh
+  zapísal presne to a nič existujúce nezmenil.
+- **8** `verify-migration --target=prod` nad nedotknutými dátami: 709 vs 709,
+  **1312** účastníckych záznamov, `racersTotal`, `participantUids` aj `startAt`
+  bez odchýlky, tri duplicity prežili, fingerprint `7d493029…`
+- **9a** `npm run deploy:rules` — **pravidlá idú pred frontendom**, nie za ním
+  (prečo, pozri nižšie). CLI si pri tom vypýta IAM rolu pre cross-service
+  pravidlá; bez nej by `firestore.get` v `storage.rules` neprečítal rolu a
+  nahrávanie loga by odmietalo všetkých.
+- **9b** `npm run deploy` — nový bundle, banner preč, tlačidlá späť. Overené na
+  živej adrese: zjazdovky sa načítali, kalendár sa vykreslil, konzola čistá
+  (čiže žiaden chýbajúci index a žiadne odmietnutie pravidlami).
+- **9c** `set-superadmin.mjs --target=prod` — bez neho by nikto nevedel založiť
+  stredisko ani prideliť rolu.
+
+Počas okna vyzerali ako porucha dve veci, a neboli ňou: **prihlásenie
+nefungovalo** (nasadený starý bundle si hľadal účet podľa e-mailu ešte pred
+prihlásením, čo je `list` nad `users` — presne to, čo pravidlá zakazujú; v
+novom kóde už `checkIfEmailExists` nič nevolá, je to mŕtvy kód), a **kalendár
+bol prázdny**, lebo read-only build už čítal `trainings`, ktorá vznikla až
+krokom 7.
+
+**Poradie v kroku 9 je oproti pôvodnému plánu obrátené, a zámerne.** Keby išiel
+frontend prvý, medzi dvoma príkazmi by na živej adrese bola plná appka s
+funkčnými rezervačnými tlačidlami nad databázou, ktorá ešte odmieta každý
+zápis — klub klikne a dostane chybu bez vysvetlenia. Opačne existuje len stav
+„pravidlá už povoľujú, ale appka sa nepýta", lebo read-only build má tlačidlá
+skryté a banner to vysvetľuje. DEPLOY.md je opravený.
 
 ### Funkcionality
 
@@ -95,28 +123,27 @@ ktorá v produkcii vznikne až krokom 7.
 
 ## Kde pokračovať
 
-**Sme uprostred okna údržby.** Hotové je všetko po krok 6 vrátane; produkcia
-nič nezapíše a čaká na migráciu. Zostáva:
+**Presun je hotový. Produkcia beží na novom modeli** — okno sa otvorilo aj
+zatvorilo 28. 11. 2026, pred začiatkom sezóny. Zostávajú dve veci:
 
-| | príkaz |
-|---|---|
-| **7** | `node scripts/migrate-trainings.mjs --target=prod --dry-run`, potom `--confirm` |
-| **8** | `node scripts/verify-migration.mjs --target=prod` nad **nedotknutými** dátami |
-| **9** | `npm run deploy` a hneď `npm run deploy:rules` — nový frontend a sprísnené pravidlá naraz |
-| **9b** | `node scripts/set-superadmin.mjs --email=dominikvrazel.sk@gmail.com --target=prod --confirm` |
-| **10** | nechať odležať cez otvárací víkend |
-| **11** | **nie dnes** — čerstvý `db:pull`, potom `drop-legacy-collections.mjs` |
+| | kedy | čo |
+|---|---|---|
+| **10** | otvárací víkend | nechať odležať so starými kolekciami vedľa seba |
+| **11** | po ňom | čerstvý `db:pull`, potom `drop-legacy-collections.mjs --target=prod --dry-run` a až potom `--confirm` |
 
-Ku kroku 9b: role sú dve polia na dokumente používateľa a snapshot nemá ani
-jedno. Po nasadení by každý dnešný admin bol „administrátor bez strediska"
-(vidí všetko, ako doteraz) a nikto by nevedel založiť stredisko ani prideliť
-rolu — pravidlá to dovolia len správcovi systému. Zápis musí prísť odtiaľ, kde
-pravidlá neplatia: z konzoly alebo cez `scripts/set-superadmin.mjs`, ktorý
-používa Admin SDK.
+Krok 11 je **jediná nezvratná časť celého presunu**, a `db:pull` je jediné,
+z čoho sa po ňom dá vrátiť: PITR kryje sedem dní, takže kým krok 11 príde dni
+po migrácii, PITR už na migračný stav nedosiahne.
 
-Overené pred krokom 7: projekt je na Blaze, **Point-in-Time Recovery je
-zapnutý** (7-dňové okno) a databáza má `DELETE_PROTECTION_ENABLED`. Zálohou
-teda nie je len `db:pull`.
+Kontrolu z kroku 11 treba spustiť nad **nedotknutými** dátami — v generálke
+stačilo, aby medzi migráciou a kontrolou prebehla E2E sada (maže budúce
+tréningy), a kontrola ohlásila štyri nespárované rezervácie, ktoré v
+skutočnosti migrované boli.
+
+Čo si so sebou staré kolekcie ešte nesú: staré potvrdzovacie odkazy v už
+odoslaných mailoch ukazujú na `/reservations/{legacyId}`. Route zostáva a
+`ReservationConfirm.tsx` skúsi najprv `trainings/{id}`, potom
+`where("legacyId","==",id)` — čiže krok 11 ich nerozbije.
 
 ---
 
@@ -292,9 +319,11 @@ neopodstatnené. Stačí krátke okno údržby.
 | 5 | `npm run db:pull` tesne pred oknom — **toto je záloha** ✅ 28. 11. | — |
 | 6a | `npm run deploy:maintenance` — pravidlá odmietnu každý klientský zápis ✅ 28. 11. | nasadiť späť `firestore.rules` |
 | 6b | `npm run deploy:readonly` — banner „Prebieha údržba systému" ✅ 28. 11. | `hosting:rollback` |
-| 7 | `migrate-trainings.mjs --target=prod --confirm` — píše len nové kolekcie | zmazať 3 nové kolekcie |
-| 8 | overiť: 709 tréningov (3 s `__dup`), 418 uzávierok, 66 osirelých | — |
-| 9 | nasadiť nový frontend + sprísnené `firestore.rules` naraz | rollback + staré pravidlá |
+| 7 | `migrate-trainings.mjs --target=prod --confirm` — píše len nové kolekcie ✅ 28. 11. | zmazať 3 nové kolekcie |
+| 8 | `verify-migration.mjs --target=prod`: 709 tréningov (3 s `__dup`), 418 uzávierok, 66 osirelých ✅ 28. 11. | — |
+| 9a | `npm run deploy:rules` — **pravidlá prvé**, kým sú tlačidlá ešte skryté ✅ 28. 11. | nasadiť späť staré pravidlá |
+| 9b | `npm run deploy` — nový frontend, banner preč ✅ 28. 11. | `hosting:rollback` |
+| 9c | `set-superadmin.mjs --target=prod --confirm` ✅ 28. 11. | prepísať pole späť |
 | 10 | nechať odležať cez otvárací víkend so starými kolekciami | — |
 | 11 | čerstvý `db:pull`, potom `drop-legacy-collections.mjs` | pull je záloha |
 
