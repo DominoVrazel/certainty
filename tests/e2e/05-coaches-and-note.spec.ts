@@ -69,7 +69,7 @@ test("a club books with coaches, then edits its numbers and the note", async ({
   ).toBeVisible();
 
   // The per-club breakdown carries coaches too.
-  await expect(slotDetail(page).getByTestId("slot-clubs")).toContainText(/8 pret\. · 3 tr\./);
+  await expect(slotDetail(page).getByTestId("slot-clubs")).toContainText(/8 pret\. · 3 tréneri/);
 
   await slotDetail(page).locator(".handler-delete").click();
   await expect(

@@ -5,84 +5,59 @@ import type { Training } from "../services/trainings";
 
 interface ReservationDetailsModalProps {
   training: Training;
-  /** Needed to show free space, which is derived rather than stored. */
+  /** Kept for callers that still pass it; the panel shows free space now. */
   individualLineCapacity?: number;
   onClose: () => void;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  created: "vytvorená",
-  confirmed: "potvrdená",
-};
-
+/**
+ * The few facts about a booking the calendar's detail panel does not show.
+ *
+ * It used to repeat the whole booking — category, discipline, track, free
+ * places, the clubs, the date and time — all of which now sit in the panel the
+ * button is in. What is left is who made it, when, how it came to be
+ * confirmed, and the totals across clubs.
+ */
 const ReservationDetailsModal: React.FC<ReservationDetailsModalProps> = ({
   training,
-  individualLineCapacity,
   onClose,
 }) => {
   const participants = Object.values(training.participants ?? {});
-  const owner =
-    participants.find((p) => p.role === "owner") ?? participants[0];
+  const owner = participants.find((p) => p.role === "owner") ?? participants[0];
 
-  const racersFree =
-    individualLineCapacity !== undefined
-      ? Math.max(individualLineCapacity - training.racersTotal, 0)
-      : null;
+  const status =
+    training.status !== "confirmed"
+      ? "Čaká na potvrdenie strediskom"
+      : training.confirmedBy === "resort"
+      ? "Potvrdená strediskom"
+      : "Potvrdená automaticky";
 
   return (
     <Modal show={true} onClose={onClose}>
       <div className="reservation-details-modal">
         <h2 className="heading">Detail rezervácie</h2>
-        <br></br>
-        <p>
-          <b>Zarezervoval/a: </b>
-          {owner?.firstName} {owner?.secondName}
+        <p className="rd-sub">
+          {training.discipline || "Tréning"} · {formatDate(training.date)} ·{" "}
+          {training.session.startTime}–{training.session.endTime} · trať{" "}
+          {training.lineNumber}
         </p>
-        <p>
-          <b>Športový club: </b>
-          {owner?.sportClub}
-        </p>
-        <p>
-          <b>Kategória: </b>
-          {training.category}, <b>Pretekárov: </b> {owner?.racers}
-        </p>
-        <p>
-          <b>Disciplína: </b>
-          {training.discipline}, <b>línia: </b> {training.lineNumber}
-        </p>
-        <br></br>
-        {racersFree !== null && (
-          <p>
-            <b>Počet voľných miest: </b>
-            {racersFree}
-          </p>
-        )}
-        <p>
-          <b>Prihlásené kluby: </b>
-          {training.clubs?.join(", ") || "—"}
-        </p>
-        <p>
-          <b>Pretekárov spolu: </b>
-          {training.racersTotal}
-        </p>
-        <p>
-          <b>Deň tréningu: </b>
-          {formatDate(training.date)}
-        </p>
-
-        <p>
-          <b>Tréning od: </b>
-          {training.session.startTime} <b>do:</b> {training.session.endTime}
-        </p>
-        <br></br>
-        <p>
-          <b>Status rezervácie: </b>
-          {STATUS_LABELS[training.status] ?? training.status}
-        </p>
-        <p>
-          <b>Vytvorená: </b>
-          {formatTimestamp(training.createdAt)}
-        </p>
+        <dl className="rd-kv">
+          <dt>Rezervoval/a</dt>
+          <dd>
+            {owner?.firstName} {owner?.secondName}
+            {owner?.sportClub && <small>{owner.sportClub}</small>}
+          </dd>
+          <dt>Vytvorená</dt>
+          <dd>{formatTimestamp(training.createdAt)}</dd>
+          <dt>Stav</dt>
+          <dd>{status}</dd>
+          <dt>Spolu</dt>
+          <dd>
+            {training.racersTotal} pretekárov · {training.coachesTotal ?? 0} trénerov ·{" "}
+            {participants.length}{" "}
+            {participants.length === 1 ? "klub" : participants.length < 5 ? "kluby" : "klubov"}
+          </dd>
+        </dl>
       </div>
     </Modal>
   );
@@ -94,11 +69,11 @@ function formatTimestamp(timestamp: any) {
     timestamp instanceof Object && "seconds" in timestamp
       ? new Date(timestamp.seconds * 1000)
       : new Date(timestamp);
-  return `${format(date, "dd.MM.yyyy")} o ${format(date, "HH:mm")}`;
+  return `${format(date, "d.M.yyyy")} o ${format(date, "HH:mm")}`;
 }
 
 function formatDate(date: string) {
-  return format(new Date(date), "dd.MM.yyyy");
+  return format(new Date(date), "d.M.yyyy");
 }
 
 export default ReservationDetailsModal;

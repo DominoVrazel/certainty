@@ -345,7 +345,7 @@ button:hover {
 /* The same column as the page below it, so the logo and the account line up
    with the banner instead of sitting at the far edges of a wide screen. */
 .app-topbar-in {
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
@@ -407,7 +407,8 @@ button:hover {
   font-weight: 600;
 }
 .app-resort-logo {
-  height: 20px;
+  display: block;
+  height: 24px;
   width: auto;
 }
 .app-account {
@@ -443,7 +444,7 @@ button:hover {
   box-shadow: none;
 }
 .app-account .app-account-btn:hover {
-  background: #f4f6f8;
+  background: #f4f6f8 !important;
 }
 .app-account .dropdown-menu {
   min-width: 180px;

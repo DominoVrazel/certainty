@@ -38,7 +38,7 @@
   --rc-f-num: "Roboto", system-ui, sans-serif;
   --rc-f-head: "DM Sans", "Noto Sans", sans-serif;
 
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: 22px 32px 40px;
   display: flex;
@@ -53,7 +53,10 @@
 .rc *::after {
   box-sizing: border-box;
 }
-.rc button {
+/* :where() keeps this at element weight. As `.rc button` it outranked every
+   class that sets a button's size (.rc-clubs-toggle at 11px, .rc-cta at
+   12.5px), so ZOBRAZIŤ KLUBY and the card buttons came out at body size. */
+:where(.rc) button {
   font: inherit;
 }
 .rc :focus-visible {
@@ -92,17 +95,40 @@
   bottom: 50px;
   color: #fff;
 }
+/* The season tag and the contact bubbles are one kind of thing — a label on
+   the photo — so they share one look. A dark glass rather than a light one:
+   the photo is dark on the left and snow on the right, and a light glass read
+   as two different colours depending on what was behind it. */
+.rc-hero-pill,
+.rc-hero-contact a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* The contact bubble of variant C in "ZSL Banner varianty", for both. */
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(10, 22, 36, 0.35);
+  border: 0;
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
+  text-decoration: none;
+}
+/* As in variant C: the season sits on the dark left of the photo, where a dark
+   bubble disappears, so it is the light glass with a thin border; the contact
+   on the snow keeps the dark one. */
 .rc-hero-pill {
-  display: inline-block;
   margin-bottom: 10px;
   padding: 4px 12px;
-  border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.32);
-  backdrop-filter: blur(6px);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
+  line-height: 1.45;
 }
 .rc-hero-h {
   margin: 0;
@@ -117,6 +143,23 @@
   margin: 6px 0 0;
   font-size: 15px;
   opacity: 0.92;
+}
+/* The resort's contact, bottom-right, level with the bottom of the title. */
+.rc-hero-contact {
+  position: absolute;
+  right: 28px;
+  bottom: 50px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rc-hero-contact a:hover {
+  background: rgba(10, 22, 36, 0.5);
+  color: #fff;
+}
+.rc-hero-contact .fas {
+  font-size: 12px;
+  opacity: 0.85;
 }
 .rc-hero-bar {
   position: relative;
@@ -198,8 +241,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
+/* App.css sets `button:hover { background-color: transparent !important }`
+   for the whole app, so every hover colour here has to be !important too. */
 .rc-btn:hover {
-  background: #2a333e;
+  background: #2a333e !important;
 }
 .rc-btn.ghost {
   background: var(--rc-surface);
@@ -207,14 +252,14 @@
   border-color: var(--rc-line-strong);
 }
 .rc-btn.ghost:hover {
-  background: var(--rc-bg);
+  background: var(--rc-bg) !important;
 }
 .rc-btn.go {
   background: var(--rc-free);
   border-color: var(--rc-free);
 }
 .rc-btn.go:hover {
-  background: var(--rc-free-dark);
+  background: var(--rc-free-dark) !important;
   border-color: var(--rc-free-dark);
 }
 .rc-btn.brand {
@@ -222,7 +267,7 @@
   border-color: var(--rc-accent);
 }
 .rc-btn.brand:hover {
-  background: #15506f;
+  background: #15506f !important;
 }
 .rc-btn.ok {
   background: var(--rc-ok);
@@ -232,7 +277,7 @@
   color: var(--rc-danger);
 }
 .rc-btn.danger:hover {
-  background: var(--rc-danger-soft);
+  background: var(--rc-danger-soft) !important;
   border-color: #f0c9c5;
 }
 .rc-btn.sm {
@@ -241,7 +286,7 @@
   font-size: 11.5px;
   gap: 5px;
 }
-.rc-btn.block {
+.rc-btn.rc-block {
   width: 100%;
   justify-content: flex-start;
 }
@@ -257,7 +302,7 @@
   line-height: 1;
 }
 .rc-icon-btn:hover {
-  background: var(--rc-bg);
+  background: var(--rc-bg) !important;
   color: var(--rc-ink);
 }
 .rc-icon-btn:disabled {
@@ -308,7 +353,7 @@
   color: var(--rc-ink);
 }
 .rc-day:hover {
-  background: var(--rc-bg);
+  background: var(--rc-bg) !important;
 }
 .rc-day.on,
 .rc-day.on:hover {
@@ -340,6 +385,48 @@
   background: var(--rc-free);
   margin-right: 5px;
   vertical-align: 1px;
+}
+/* A slope without a current season: one calm card in the calendar's place. */
+.rc-noseason {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 28px;
+  margin: 0;
+  max-width: none;
+  background: #fff;
+  text-align: left;
+}
+.rc-noseason-ic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eef4f8;
+  color: var(--rc-accent);
+  font-size: 20px;
+}
+.rc-noseason h2 {
+  margin: 2px 0 6px;
+  font-family: var(--rc-f-head);
+  font-size: 17px !important;
+  font-weight: 600;
+  text-align: left !important;
+  color: var(--rc-ink);
+}
+.rc-noseason p {
+  margin: 0 0 14px;
+  color: var(--rc-muted);
+  max-width: 80ch;
+}
+.rc-noseason p:last-child {
+  margin-bottom: 0;
+}
+.rc-noseason .rc-btn {
+  text-decoration: none;
 }
 .rc-empty {
   padding: 24px 16px;
@@ -377,6 +464,14 @@
 .rc-colhead .rc-btn {
   text-transform: none;
   letter-spacing: 0;
+}
+/* Calendar.css still gives .track-toggle-button (kept for the E2E suite) a
+   -1.5vw right margin from the old week view, which pushed the admin's
+   Zavrieť over the next track's heading and made the grid scroll sideways. */
+.rc-colhead .track-toggle-button {
+  position: static;
+  flex: none;
+  margin: 0 !important;
 }
 .rc-time {
   font-weight: 500;
@@ -463,7 +558,7 @@
   transition: background 0.12s;
 }
 .rc-cta:hover {
-  background: var(--rc-free-dark);
+  background: var(--rc-free-dark) !important;
   border-color: var(--rc-free-dark);
 }
 .rc-disc {
@@ -716,12 +811,56 @@
   color: var(--rc-muted);
   white-space: nowrap;
 }
+.rc-side .rc-btn {
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1;
+  box-shadow: none !important;
+}
+.rc-side .rc-btn.go,
+.rc-side .rc-btn.brand,
+.rc-side .rc-btn.ok {
+  justify-content: center;
+  font-weight: 600 !important;
+}
+.rc-side .rc-btn.brand {
+  background: var(--rc-accent) !important;
+  color: #fff !important;
+}
+.rc-side .rc-btn.ok {
+  background: var(--rc-ok) !important;
+  color: #fff !important;
+}
+.rc-side .rc-btn.ghost {
+  background: #fff !important;
+  color: var(--rc-ink) !important;
+}
+.rc-side .rc-btn.ghost:hover {
+  background: var(--rc-bg) !important;
+}
+.rc-side .rc-btn.danger {
+  color: var(--rc-danger) !important;
+}
+.rc-side .rc-btn.danger:hover {
+  background: var(--rc-danger-soft) !important;
+}
+.rc-side .rc-btn i,
+.rc-side .rc-btn span {
+  position: static;
+  font-size: 13px;
+  color: inherit !important;
+}
 .rc-actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.rc-actions .rc-btn:not(.block) {
+.rc-actions .rc-btn:not(.rc-block) {
   width: 100%;
 }
 .rc-grab,
@@ -748,9 +887,12 @@
     left: 18px;
     bottom: 44px;
   }
+  .rc-hero-pill,
+  .rc-hero-contact a {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
   .rc-hero-pill {
-    font-size: 11px;
-    padding: 3px 10px;
     margin-bottom: 8px;
   }
   .rc-hero-h {
@@ -758,6 +900,11 @@
   }
   .rc-hero-sub {
     font-size: 13px;
+  }
+  .rc-hero-contact {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
   }
   .rc-hero-bar {
     margin: -30px 10px 0;

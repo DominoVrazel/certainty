@@ -213,10 +213,13 @@ function App() {
                 to={`/resort/${resort.id}`}
                 className={({ isActive }) => "app-resort" + (isActive ? " on" : "")}
               >
-                {resort.image && (
-                  <img src={resort.image} alt="" className="app-resort-logo" />
+                {/* The logo alone when the resort has uploaded one; its name
+                    stays as the image's alt text. */}
+                {resort.image ? (
+                  <img src={resort.image} alt={resort.name} className="app-resort-logo" />
+                ) : (
+                  resort.name
                 )}
-                {resort.name}
               </NavLink>
             ))}
           </nav>
@@ -229,7 +232,7 @@ function App() {
             </div>
           )}
           <Dropdown align="end">
-            <Dropdown.Toggle id="dropdown-basic" className="app-account-btn">
+            <Dropdown.Toggle id="dropdown-basic" variant="account" className="app-account-btn">
               {isLoggedIn && user?.firstName && user?.secondName
                 ? "Môj účet"
                 : "Prihlásenie"}

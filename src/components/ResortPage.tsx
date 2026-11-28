@@ -14,6 +14,7 @@ import {
 import { format, addDays, set } from "date-fns";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../services/FirebaseService";
+import { Link } from "react-router-dom";
 
 import ReservationModal from "./ReservationModal";
 import EditReservationModal from "./EditReservationModal";
@@ -62,6 +63,15 @@ import "../ResortPage.css";
 import "../Calendar.css";
 import "./calendar/ResortCalendar.css";
 import resortHero from "../assets/images/resort-hero.jpg";
+
+/**
+ * The resort's contact for the banner, as the app already hardcodes it in
+ * ShowInfoModal. Temporary: it becomes a setting in the admin screen, and then
+ * comes from the resort document like the name does.
+ */
+const RESORT_CONTACT: Record<string, { email: string; phone?: string }> = {
+  bachledka: { email: "skola@bachledka.sk" },
+};
 
 interface ResortPageProps {
   resortId: string;
@@ -1059,6 +1069,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   );
 
   const courseSeasons = selectedCourse ? seasons[selectedCourse] ?? [] : [];
+  const contact = RESORT_CONTACT[resortId.toLowerCase()];
   // Every current season of the slope in one calendar: seasons may not
   // overlap (see seasons.ts), so their weeks never collide.
   const courseWeeks = useMemo(
@@ -1088,6 +1099,20 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           <h1 className="rc-hero-h">{resortName}</h1>
           <p className="rc-hero-sub">Rezervácia tréningových tratí</p>
         </div>
+        {contact && (
+          <div className="rc-hero-contact">
+            <a href={`mailto:${contact.email}`}>
+              <i className="fas fa-envelope" aria-hidden="true"></i>
+              {contact.email}
+            </a>
+            {contact.phone && (
+              <a href={`tel:${contact.phone.replace(/\s+/g, "")}`} className="rc-num">
+                <i className="fas fa-phone-alt" aria-hidden="true"></i>
+                {contact.phone}
+              </a>
+            )}
+          </div>
+        )}
       </section>
       <div className="rc-hero-bar">
         <div className="rc-seg-wrap">
@@ -1165,18 +1190,23 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
               calendar, no explanation — which looks exactly like a broken page
               and is what sent us hunting for a bug in the booking code. */}
           {selectedCourse && !seasons[selectedCourse]?.length && (
-            <div className="no-season" data-testid="no-season">
-              <p>
-                <b>
-                  Pre túto zjazdovku nie je vytvorený žiadny aktuálny sezónny
-                  kalendár.
-                </b>
-              </p>
-              <p>
-                {viewer.isAdmin
-                  ? "Vytvorte ho v adminácii v bloku „Pridajte sezónu“ — kalendár sa zobrazuje podľa dátumov sezóny, nie podľa jej názvu."
-                  : "Rezervácie budú dostupné, keď stredisko sezónu vytvorí."}
-              </p>
+            <div className="rc-panel rc-noseason no-season" data-testid="no-season">
+              <span className="rc-noseason-ic" aria-hidden="true">
+                <i className="far fa-calendar-times"></i>
+              </span>
+              <div>
+                <h2>Pre túto zjazdovku nie je vytvorený žiadny aktuálny sezónny kalendár.</h2>
+                <p>
+                  {viewer.isAdmin
+                    ? "Vytvorte ho v administrácii v časti Sezóny. Kalendár sa zobrazuje podľa dátumov sezóny, nie podľa jej názvu."
+                    : "Rezervácie budú dostupné, keď stredisko sezónu vytvorí. Skúste zatiaľ inú zjazdovku."}
+                </p>
+                {viewer.isAdmin && (
+                  <Link to="/AdminPage" className="rc-btn ghost">
+                    Otvoriť administráciu
+                  </Link>
+                )}
+              </div>
             </div>
           )}
 

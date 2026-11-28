@@ -1,5 +1,5 @@
 import React from "react";
-import { cancelLabel, type SlotState } from "./slotState";
+import { cancelLabel, plural, type SlotState } from "./slotState";
 import type { CalendarActions, Viewer } from "../../types/calendar";
 import { describeCutoff, type ResortCutoffs } from "../../services/policy";
 
@@ -60,7 +60,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         {viewer.isAdmin && (
           <button
             type="button"
-            className="rc-btn ghost block"
+            className="rc-btn ghost rc-block"
             onClick={() => actions.onCloseTrack(slot.lineNumber, slot.date)}
           >
             <i className="fa fa-lock" aria-hidden="true"></i> Zavrieť tento blok
@@ -84,7 +84,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         {viewer.isAdmin && (
           <button
             type="button"
-            className="rc-btn ghost block"
+            className="rc-btn ghost rc-block"
             onClick={() =>
               slot.wholeTrack
                 ? actions.onOpenTrack(slot.lineNumber, slot.date)
@@ -138,7 +138,9 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
             <div className="rc-club-row">
               <b>{p.sportClub}</b>
               <span className="rc-num">
-                {p.racers} pret. · {p.coaches ?? 0} tr.
+                {p.racers} pret. ·{" "}
+                {p.coaches ?? 0}{" "}
+                {plural(p.coaches ?? 0, "tréner", "tréneri", "trénerov")}
               </span>
             </div>
             {p.tel_number && <div className="rc-muted rc-num">{p.tel_number}</div>}
@@ -192,7 +194,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         {slot.canUnconfirm && (
           <button
             type="button"
-            className="rc-btn ghost block"
+            className="rc-btn ghost rc-block"
             onClick={() => actions.onUnconfirm(t)}
           >
             <i className="fa fa-undo" aria-hidden="true"></i> Zrušiť potvrdenie
@@ -201,7 +203,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         {slot.mayEditNow && (
           <button
             type="button"
-            className="rc-btn ghost block handler-edit"
+            className="rc-btn ghost rc-block handler-edit"
             onClick={() => actions.onEdit(t)}
           >
             <i className="fas fa-pen" aria-hidden="true"></i>{" "}
@@ -211,7 +213,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         {slot.canMove && (
           <button
             type="button"
-            className="rc-btn ghost block"
+            className="rc-btn ghost rc-block"
             onClick={() => actions.onMove(t)}
           >
             <i className="fa fa-arrows-alt" aria-hidden="true"></i> Presunúť
@@ -219,7 +221,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         )}
         <button
           type="button"
-          className="rc-btn ghost block detail-button"
+          className="rc-btn ghost rc-block detail-button"
           onClick={() => actions.onShowDetails(t)}
         >
           <i className="fa fa-info-circle" aria-hidden="true"></i> Detail
@@ -227,7 +229,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
         {slot.mayCancelNow && (
           <button
             type="button"
-            className="rc-btn ghost block danger handler-delete"
+            className="rc-btn ghost rc-block danger handler-delete"
             onClick={() => actions.onLeaveOrCancel(t)}
           >
             <i className="fas fa-trash-alt" aria-hidden="true"></i> {cancelLabel(slot)}
