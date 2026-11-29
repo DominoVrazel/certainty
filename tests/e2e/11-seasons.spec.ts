@@ -144,7 +144,9 @@ test("the season form lists what exists and refuses an overlap", async ({
   await expect(list).toContainText("21.07.2026");
   await expect(list).toContainText("21.01.2027");
 
-  const name = form.getByPlaceholder("Sezóna 2027/2028");
+  // By its label, not its placeholder: the placeholder is the current season
+  // worked out from today, so pinning it here would make this spec expire.
+  const name = form.getByLabel("Názov sezóny");
   const dates = form.locator('input[type="date"]');
   const save = form.getByRole("button", { name: /Pridať kalendár/ });
 
@@ -185,6 +187,80 @@ test("the season form lists what exists and refuses an overlap", async ({
   await expect(error).toContainText(/u\u017e na tejto zjazdovke existuje/i, {
     timeout: 20_000,
   });
+
+  await deleteSeason("Bachledka", KRAJNAKA, created);
+});
+
+/**
+ * Renaming a calendar.
+ *
+ * The edit window used to show the name as plain text and say it could not
+ * change, on the belief that the calendar "remembers its days by its name".
+ * It does not — the days are in `weeks` on the same document and no booking
+ * refers to a season at all. The belief cost a real season in production its
+ * right name, after an administrator followed the form's hardcoded example.
+ */
+test("a calendar can be renamed, and not onto another one's name", async ({
+  page,
+}) => {
+  const KRAJNAKA = "Tr_ningov__centrum_O_a_V_Kraj_aka";
+  const created = "e2e_premenovanie";
+  await deleteSeason("Bachledka", KRAJNAKA, created);
+
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/resort/Bachledka");
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Prihlásiť" }).first().click();
+  await page.getByPlaceholder("Váš email").first().fill(ADMIN_EMAIL);
+  await page.getByPlaceholder("Vaše heslo").first().fill(DEV_PASSWORD);
+  await page.getByRole("button", { name: "Prihlásiť", exact: true }).last().click();
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.goto("/AdminPage");
+  await openAdminSection(page, "Sezóny");
+  const slope = page.getByLabel("Zjazdovka");
+  await expect(slope).toBeVisible({ timeout: 30_000 });
+  await slope.selectOption(KRAJNAKA);
+
+  // Something of our own to rename, well clear of the seeded season.
+  const form = page.locator(".add-season-form");
+  await form.getByLabel("Názov sezóny").fill("e2e premenovanie");
+  await form.locator('input[type="date"]').nth(0).fill("2027-08-02");
+  await form.locator('input[type="date"]').nth(1).fill("2027-09-30");
+  await form.getByRole("button", { name: "Pridať kalendár" }).click();
+
+  const list = page.getByTestId("existing-seasons");
+  await expect(list).toContainText("e2e premenovanie", { timeout: 20_000 });
+
+  const row = list.locator("li", { hasText: "e2e premenovanie" }).first();
+  await row.getByRole("button", { name: "Upraviť" }).click();
+
+  const modal = page.getByTestId("season-edit");
+  const nameField = modal.getByLabel("Názov");
+  const save = modal.getByRole("button", { name: "Uložiť zmeny" });
+  const error = page.getByTestId("season-edit-error");
+
+  // Not onto a name another calendar on this slope already carries.
+  await nameField.fill("dg 2026/2027");
+  await save.click();
+  await expect(error).toContainText(/u\u017e na tejto zjazdovke existuje/i, {
+    timeout: 20_000,
+  });
+
+  // Nor onto nothing at all.
+  await nameField.fill("   ");
+  await save.click();
+  await expect(error).toContainText(/potrebuje n\u00e1zov/i, { timeout: 20_000 });
+
+  await nameField.fill("e2e premenovana sezona");
+  await save.click();
+  await expect(list).toContainText("e2e premenovana sezona", { timeout: 20_000 });
+  await expect(list).not.toContainText("e2e premenovanie");
+
+  // The document kept its id and its days; only the label moved.
+  expect(await seasonIds("Bachledka", KRAJNAKA)).toContain(created);
 
   await deleteSeason("Bachledka", KRAJNAKA, created);
 });

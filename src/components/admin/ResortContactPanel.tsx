@@ -104,58 +104,69 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
         </div>
       </div>
       <form className="ad-panel-body" onSubmit={save} noValidate>
-        <label className="ad-field">
-          <span>E-mail pre kluby</span>
+        {/* The hint is a description, not part of the field's name, so each
+            label is explicit and the hint hangs off aria-describedby. Inside
+            a wrapping <label> the hint's words join the accessible name —
+            which is how "E-mail pre kluby" stopped being findable by it. */}
+        <div className="ad-field">
+          <label htmlFor="rc-club-email">E-mail pre kluby</label>
           <input
+            id="rc-club-email"
             className="ad-input"
             type="email"
             value={form.email}
             placeholder="napr. skola@stredisko.sk"
             disabled={loading || saving}
             aria-invalid={badEmail}
+            aria-describedby="rc-club-email-hint"
             onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
-          {badEmail ? (
-            <p className="ad-msg-err">Toto nie je platná e-mailová adresa.</p>
-          ) : (
-            <p className="ad-hint">Zobrazí sa klubom v hlavičke kalendára.</p>
-          )}
-        </label>
-        <label className="ad-field">
-          <span>Telefón</span>
+          <p id="rc-club-email-hint" className={badEmail ? "ad-msg-err" : "ad-hint"}>
+            {badEmail
+              ? "Toto nie je platná e-mailová adresa."
+              : "Zobrazí sa klubom v hlavičke kalendára."}
+          </p>
+        </div>
+        <div className="ad-field">
+          <label htmlFor="rc-phone">Telefón</label>
           <input
+            id="rc-phone"
             className="ad-input ad-num"
             type="tel"
             value={form.phone}
             placeholder="napr. +421 900 123 456"
             disabled={loading || saving}
+            aria-describedby="rc-phone-hint"
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
           />
-          <p className="ad-hint">Nevyplnené pole sa v hlavičke nezobrazí.</p>
-        </label>
-        <label className="ad-field">
-          <span>E-mail pre rezervácie</span>
+          <p id="rc-phone-hint" className="ad-hint">
+            Nevyplnené pole sa v hlavičke nezobrazí.
+          </p>
+        </div>
+        <div className="ad-field">
+          <label htmlFor="rc-booking-email">E-mail pre rezervácie</label>
           <input
+            id="rc-booking-email"
             className="ad-input"
             type="email"
             value={notify}
             placeholder="napr. rezervacie@stredisko.sk"
             disabled={loading || saving}
             aria-invalid={badNotify}
+            aria-describedby="rc-booking-email-hint"
             onChange={(e) => setNotify(e.target.value)}
           />
-          {badNotify ? (
-            <p className="ad-msg-err">
-              {notifyEmail === ""
+          <p
+            id="rc-booking-email-hint"
+            className={badNotify ? "ad-msg-err" : "ad-hint"}
+          >
+            {badNotify
+              ? notifyEmail === ""
                 ? "Bez adresy sa o novej rezervácii nedozviete."
-                : "Toto nie je platná e-mailová adresa."}
-            </p>
-          ) : (
-            <p className="ad-hint">
-              Sem príde správa o každej novej rezervácii. Klubom sa nezobrazuje.
-            </p>
-          )}
-        </label>
+                : "Toto nie je platná e-mailová adresa."
+              : "Sem príde správa o každej novej rezervácii. Klubom sa nezobrazuje."}
+          </p>
+        </div>
         {msg && (
           <p className={msg.ok ? "ad-msg-ok" : "ad-msg-err"} role={msg.ok ? "status" : "alert"}>
             {msg.text}

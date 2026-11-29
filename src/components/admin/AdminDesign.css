@@ -471,7 +471,12 @@
   min-width: 0;
   margin: 0;
 }
-.ad-field > span {
+/* A field's caption is a <span> when the <label> wraps the input, and the
+   <label> itself when it points at the input by id — which is what a field
+   with a hint under it has to do, or the hint's words become part of the
+   field's accessible name. */
+.ad-field > span,
+.ad-field > label {
   font-size: 13px;
   font-weight: 500;
 }

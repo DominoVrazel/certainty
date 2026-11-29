@@ -110,6 +110,33 @@ export async function updateSeasonRange(
   );
 }
 
+/**
+ * Renames a season calendar.
+ *
+ * Only the `season` field — the label the admin and the clubs read. The
+ * document id was derived from the name when the season was created and
+ * stays as it was, which is why this is safe: the days live in `weeks` on
+ * this same document, and no booking refers to a season at all. A training
+ * is tied to a slope and a date, never to a calendar.
+ *
+ * The screen used to refuse renaming outright, on the belief that the
+ * calendar "remembers its days by its name". It does not, and an
+ * administrator who followed the form's hardcoded example and named the
+ * 2026/2027 season 2027/2028 had no way back.
+ */
+export async function renameSeason(
+  resortId: string,
+  courseId: string,
+  seasonId: string,
+  name: string
+): Promise<void> {
+  assertWritable();
+  await updateDoc(
+    doc(db, "resorts", resortId, "courses", courseId, "seasons", seasonId),
+    { season: name.trim() }
+  );
+}
+
 /** Removes a season, unless something is booked inside it. */
 export async function deleteSeason(
   resortId: string,

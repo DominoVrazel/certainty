@@ -112,6 +112,31 @@ export async function setNotificationEmail(
   await updateDoc(doc(db, "resorts", resortId), { email: email.trim() });
 }
 
+/**
+ * That same address, read at the moment a booking is announced.
+ *
+ * The page keeps the copy it read when it opened, and a club can leave the
+ * calendar open for a day — long enough for the resort to change the address
+ * and still be told nothing. One extra document read per booking buys the
+ * answer "it always goes to the current one" without an asterisk.
+ *
+ * `fallback` is that page-load copy: if this read fails there is no sense in
+ * losing the notification over it.
+ */
+export async function currentBookingEmail(
+  resortId: string,
+  fallback: string | null
+): Promise<string> {
+  try {
+    const snap = await getDoc(doc(db, "resorts", resortId));
+    const fresh = snap.exists() ? snap.data().email : null;
+    if (typeof fresh === "string" && fresh.trim() !== "") return fresh.trim();
+  } catch (error) {
+    console.error("Could not re-read the resort's booking address:", error);
+  }
+  return fallback ?? "";
+}
+
 /* -------------------------------------------------------------- removing --- */
 
 export interface Resort {

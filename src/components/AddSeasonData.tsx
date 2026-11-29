@@ -5,6 +5,7 @@ import Modal from "./Modal";
 import {
   bookingsInRange,
   deleteSeason,
+  renameSeason,
   SeasonInUseError,
   updateSeasonRange,
 } from "../services/seasonAdmin";
@@ -390,6 +391,24 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
       return;
     }
 
+    const newName = editing.season.trim();
+    if (newName === "") {
+      setEditError("Kalendár potrebuje názov.");
+      return;
+    }
+    // By name, not by id: the id was fixed when the season was created and
+    // no longer follows what it is called, so two calendars could end up
+    // reading the same in every list an admin and a club look at.
+    const sameName = existing.find(
+      (other) =>
+        other.id !== editing.id &&
+        other.season.trim().toLowerCase() === newName.toLowerCase()
+    );
+    if (sameName) {
+      setEditError("Sezóna s takým názvom už na tejto zjazdovke existuje.");
+      return;
+    }
+
     // The same rule the new-season form applies, against every other season
     // on this slope. Two calendars covering one day both render, one under
     // the other.
@@ -424,6 +443,11 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
           endDate: before?.endDate ?? editing.endDate,
         }
       );
+      // After the dates, so a range the rules refuse does not leave the
+      // calendar renamed and otherwise unchanged.
+      if (newName !== (before?.season ?? "").trim()) {
+        await renameSeason(selectedResort, selectedCourse, editing.id, newName);
+      }
       setEditing(null);
       setReloadKey((k) => k + 1);
     } catch (err) {
@@ -706,9 +730,10 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
       </Modal>
 
       {/*
-        Only the dates. A season's name is its document id, and the calendar
-        is stored under it — renaming would mean a new season that has
-        forgotten which days it covers.
+        The name is only a label. It seeded the document id when the season
+        was created and that id stays put, but the days are in `weeks` on
+        the same document and no booking refers to a season, so changing
+        what it is called changes nothing else.
       */}
       <Modal show={!!editing} onClose={() => setEditing(null)}>
         {editing && (
@@ -716,10 +741,20 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
             <h2>Upraviť kalendár</h2>
 
             <div className="ad-field">
-              <span>Názov</span>
-              <b>{editing.season}</b>
-              <p className="ad-hint">
-                Názov sa nemení, kalendár si podľa neho pamätá svoje dni.
+              <label htmlFor="season-edit-name">Názov</label>
+              <input
+                id="season-edit-name"
+                type="text"
+                className="ad-input"
+                value={editing.season}
+                disabled={savingRange}
+                aria-describedby="season-edit-name-hint"
+                onChange={(ev) =>
+                  setEditing({ ...editing, season: ev.target.value })
+                }
+              />
+              <p id="season-edit-name-hint" className="ad-hint">
+                Len označenie pre vás a pre kluby. Dni kalendára ostávajú.
               </p>
             </div>
 
@@ -780,7 +815,7 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
                 disabled={savingRange}
                 onClick={saveRange}
               >
-                {savingRange ? "Ukladám…" : "Uložiť dátumy"}
+                {savingRange ? "Ukladám…" : "Uložiť zmeny"}
               </button>
             </div>
           </div>

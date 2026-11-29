@@ -26,7 +26,11 @@ import CalendarWeek from "./calendar/CalendarWeek";
 import MoveTrainingModal from "./MoveTrainingModal";
 import { slotKey, useTrainingWeek } from "../hooks/useTrainingWeek";
 import { calendarCourseOrder, currentSeasons, forwardLimit, todayIso } from "../services/seasons";
-import { contactFrom, type ResortContact } from "../services/resorts";
+import {
+  contactFrom,
+  currentBookingEmail,
+  type ResortContact,
+} from "../services/resorts";
 import { cutoffsFrom, DEFAULT_CUTOFFS, type ResortCutoffs } from "../services/policy";
 import { readWithRetry } from "../services/resilience";
 import { useAdminIdentity } from "../hooks/useAdminIdentity";
@@ -415,7 +419,11 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       }
 
       const adminEmailSubject = `Nová rezervácia tréningu na ${selectedSession.date}`;
-      const adminEmailRecipient = resortEmail || "";
+      // Read now, not when the page opened. The resort can change this
+      // address in Nastavenia strediska, and a club with the calendar left
+      // open since before the change would otherwise keep announcing its
+      // bookings to the old one — for as long as that tab stays open.
+      const adminEmailRecipient = await currentBookingEmail(resortId, resortEmail);
       const adminemailIdentifier = "ADMIN_SUCCESS_RES";
       const userTelNumber = localStorage.getItem("userTel_number") || "";
 
