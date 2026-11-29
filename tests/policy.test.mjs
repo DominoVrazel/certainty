@@ -123,10 +123,7 @@ describe("telling a club what the limit is", () => {
 
   test("the day mode names the day that is actually still open", () => {
     const now = { todayIso, nowMs };
-    assert.equal(
-      describeCutoff(DEFAULT_CUTOFFS, "booking"),
-      "do konca predchádzajúceho dňa"
-    );
+    assert.equal(describeCutoff(DEFAULT_CUTOFFS, "booking"), "deň vopred");
     // It read "v deň tréningu" — which promised the one day `mayBook`
     // refuses. The sentence and the check have to agree, so assert both
     // here rather than the wording alone: today is closed, tomorrow is not.

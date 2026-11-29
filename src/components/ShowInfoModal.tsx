@@ -89,7 +89,7 @@ const ShowInfoModal: React.FC<ShowInfoModalProps> = ({
               </p>
               <p className="help-hint">
                 Meniť a rušiť sa dá najneskôr {describeCutoff(cutoffs, "change")}.
-                Rezerváciu, ktorú potvrdilo stredisko, už meníte cez stredisko.
+                Pre zmenu potvrdenej rezervácie kontaktujte stredisko.
               </p>
             </>
           )}
