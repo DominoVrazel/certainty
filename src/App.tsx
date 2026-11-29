@@ -70,6 +70,17 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false); // State to track if user is logged in
   const [user, setUser] = useState<User | null>(null);
   const [resorts, setResorts] = useState<Resort[]>([]);
+  /**
+   * Why this exists: the landing route was `resorts.length > 0 ? redirect :
+   * <EmptyResortsPage />`, and the list starts empty — so the "no resorts"
+   * screen was also the loading screen, and the screen a failed read left
+   * behind. One screen apologising for three different situations is why it
+   * had to say "if nothing loads, the database is empty".
+   */
+  const [resortsState, setResortsState] = useState<"loading" | "ready" | "error">(
+    "loading"
+  );
+  const [retryCount, setRetryCount] = useState(0);
 
 
   useEffect(() => {
@@ -127,6 +138,7 @@ function App() {
 
   useEffect(() => {
     const fetchResorts = async () => {
+      setResortsState("loading");
       try {
         // With a deadline: the whole navigation is built from this list, and
         // a stalled read used to leave the site looking like it had no resorts.
@@ -167,13 +179,15 @@ function App() {
         }
 
         setResorts(resortsData);
+        setResortsState("ready");
       } catch (error) {
         console.error("Error fetching resorts:", error);
+        setResortsState("error");
       }
     };
 
     fetchResorts();
-  }, [db, storage]);
+  }, [db, storage, retryCount]);
 
   const handleLogout = async () => {
     await logoutUser();
@@ -298,7 +312,10 @@ function App() {
             resorts.length > 0 ? (
               <Navigate to={`/resort/${resorts[0].id}`} />
             ) : (
-              <EmptyResortsPage />
+              <EmptyResortsPage
+                state={resortsState === "ready" ? "empty" : resortsState}
+                onRetry={() => setRetryCount((n) => n + 1)}
+              />
             )
           }
         />

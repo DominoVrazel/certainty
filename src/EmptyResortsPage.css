@@ -7,22 +7,25 @@
   text-align: center;
   font-family: "DM Sans", sans-serif;
   font-weight: 450;
-  font-size: 0.85vw;
+  /* rem, not vw: at 0.85vw this screen's text was 8 px on a laptop and 19 px
+     on a wide monitor, which is the same fault the club screens had. The
+     skier's own travel path stays in vw — that one should scale. */
+  font-size: 1rem;
   color: #242424;
   background-color: #ffffff;
   padding: 20px;
 }
 
 .EmptyResortsPage_body h1 {
-  font-size: 2vw;
-  margin-bottom: 0.5vw;
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  margin-bottom: 0.5rem;
 }
 
 .EmptyResortsPage_body p {
-  font-size: 1vw;
-  max-width: 600px;
+  font-size: 1rem;
+  max-width: 34rem;
   line-height: 1.5;
-  margin: 5px 0;
+  margin: 0.25rem 0;
 }
 
 .skier-container {
@@ -78,8 +81,33 @@
   }
 }
 
-.loading-text {
+/* The pulse says "working", so it belongs to the wait and nowhere else.
+   A message about an empty database breathing at you reads as a fault. */
+.is-loading .loading-text {
   animation: pulse 4s infinite ease-in-out;
+}
+
+.loading-sub {
+  max-width: 34rem;
+  margin-left: auto;
+  margin-right: auto;
+  color: #5b6573;
+}
+
+.loading-retry {
+  margin-top: 0.75rem;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid #1a6191;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a6191;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.loading-retry:hover {
+  background: #eef4f8;
 }
 
 @keyframes pulse {
@@ -104,14 +132,14 @@
   }
 
   .EmptyResortsPage_body h1 {
-    font-size: 4vw;
-    margin-bottom: 0.5vw;
+    font-size: 1.25rem;
+    margin-bottom: 0.5rem;
     margin-top: -10vw;
   }
 
   .EmptyResortsPage_body p {
-    font-size: 2vw;
-    margin: 1vw 0;
+    font-size: 0.95rem;
+    margin: 0.35rem 0;
   }
 
   .skier-container {
