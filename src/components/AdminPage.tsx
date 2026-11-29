@@ -6,6 +6,7 @@ import AddResortData from "./AddResortData";
 import AddCourseData from "./AddCourseData";
 import AddPromocodes from "./AddPromocodes";
 import ImageUpload from "./ImageUpload";
+import PromoCodeStock from "./admin/PromoCodeStock";
 
 import { authReady, db, logoutUser } from "../services/FirebaseService";
 import {
@@ -183,6 +184,9 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
   useEffect(() => {
     fetchResorts();
   }, [db]);
+
+  /** Bumped when a CSV lands, so the stock panel re-reads the pile. */
+  const [promoReload, setPromoReload] = useState(0);
 
   const handleUpdate = async () => {
     try {
@@ -659,7 +663,19 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                   </div>
                   <div className="ad-panel-body">
                     <ImageUpload selectedResort={selectedResort} onImageUpload={handleUpdate} />
-                    <AddPromocodes selectedResort={selectedResort} onUpdate={handleUpdate} />
+                    <AddPromocodes
+                      selectedResort={selectedResort}
+                      onUpdate={() => {
+                        handleUpdate();
+                        setPromoReload((n) => n + 1);
+                      }}
+                    />
+                    {selectedResort && (
+                      <PromoCodeStock
+                        resortId={selectedResort}
+                        reloadKey={promoReload}
+                      />
+                    )}
                   </div>
                 </section>
                 </div>

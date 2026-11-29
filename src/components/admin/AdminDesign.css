@@ -956,3 +956,44 @@ dl.ad-kv dd {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------- promo codes ---
+ *
+ * What a resort has left of each kind of code. Two kinds, spent
+ * independently, so the counts stand side by side rather than as one
+ * total. The switch above them reuses `.ad-switch`.
+ */
+.promo-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.promo-list {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding: 6px 0;
+  list-style: none;
+  border: 1px solid var(--line, #e2e6eb);
+  border-radius: 8px;
+}
+.promo-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.promo-list li + li {
+  border-top: 1px solid var(--line, #e2e6eb);
+}
+.promo-list code {
+  font-weight: 600;
+}
+.promo-list span {
+  color: var(--muted);
+}

@@ -1,5 +1,6 @@
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/FirebaseService";
+import { promoSendingOn } from "../services/promoCodes";
 
 interface PromoCode {
   id: string;
@@ -21,7 +22,13 @@ export const fetchPromoCodes = async (
     const resortDoc = await getDoc(doc(db, "resorts", selectedResort));
     if (resortDoc.exists()) {
       const data = resortDoc.data();
-      const promoCodesData = data.promocodes.map(
+
+      // The resort's own switch, checked here rather than at the two call
+      // sites: this already reads the document, so the answer is current
+      // even for a club that opened the calendar hours ago.
+      if (!promoSendingOn(data)) return [];
+
+      const promoCodesData = (data.promocodes ?? []).map(
         (promo: any, index: number) => ({
           id: index.toString(),
           code: promo.Code,
