@@ -208,6 +208,7 @@ button:hover {
 .app-resort {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 8px 14px;
   border-radius: 8px;
@@ -226,10 +227,17 @@ button:hover {
   color: #1a6191;
   font-weight: 600;
 }
+/* A constant box, not the logo's own width. With `width: auto` the pill was
+   as wide as whatever the resort had uploaded — Bachledka's wordmark made a
+   broad one, Jasná's square badge a narrow one, and the selected background
+   behind them looked like two different controls. `contain` lets each logo
+   sit in the box at its own shape without being stretched. */
 .app-resort-logo {
   display: block;
   height: 30px;
-  width: auto;
+  width: 96px;
+  object-fit: contain;
+  object-position: center;
 }
 .app-account {
   display: flex;
@@ -318,6 +326,13 @@ button:hover {
   .app-resort {
     white-space: nowrap;
     padding: 7px 12px;
+    flex: none;
+  }
+  /* Narrower box on a phone, where the strip scrolls sideways and every
+     extra pixel costs a glimpse of the next resort. */
+  .app-resort-logo {
+    height: 26px;
+    width: 74px;
   }
   .app-who {
     display: none;
