@@ -51,23 +51,31 @@ test("the resort says whether it hands out codes, and sees what is left", async 
   const toggle = panel.getByLabel("Posielať klubom promokódy");
   await expect(toggle).toBeChecked({ timeout: 30_000 });
 
-  // Both kinds counted apart: they are spent independently, so one pile
-  // running dry still leaves half the clubs with nothing.
+  // One line answers "do I have enough?", with the two kinds apart: they
+  // are spent independently, so one pile running dry still leaves half the
+  // clubs with nothing.
   const counts = panel.getByTestId("promo-counts");
-  await expect(counts).toContainText("Kluby so ZSL číslom");
-  await expect(counts).toContainText("Kluby bez ZSL čísla");
+  await expect(counts).toContainText("so ZSL číslom");
+  await expect(counts).toContainText("bez");
 
-  // And the codes themselves can be read.
-  await panel.getByRole("button", { name: /Zobraziť kódy/ }).click();
+  // The codes themselves wait behind that line.
+  await expect(panel.getByTestId("promo-list")).toHaveCount(0);
+  await panel.getByRole("button", { name: /kódov|kódy|kód/ }).first().click();
   await expect(panel.getByTestId("promo-list")).toBeVisible();
 
-  // Turned off, there is nothing to count and nothing to show.
+  // Adding and removing live in the list's toolbar: a resort that hands
+  // out no codes has no reason to be offered either.
+  await expect(panel.getByRole("button", { name: "Pridať z CSV" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Zmazať všetky" })).toBeVisible();
+
+  // Turned off, there is nothing to count, nothing to show and nothing to add.
   await toggle.uncheck();
   await expect(panel.getByText("Kódy sa neposielajú", { exact: false })).toBeVisible({
     timeout: 20_000,
   });
   await expect(panel.getByTestId("promo-counts")).toHaveCount(0);
   await expect(panel.getByTestId("promo-list")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Pridať z CSV" })).toHaveCount(0);
 
   // It is the resort's document that changed, which is what the booking
   // flow reads when it decides whether to pull a code. Polled, because the

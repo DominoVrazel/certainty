@@ -13,6 +13,9 @@ import {
   promoSendingOn,
   promoStock,
   promoStockWarning,
+  promoRedeemUrl,
+  promoRedeemWarning,
+  codesLabel,
 } from "../src/services/promoCodes.ts";
 
 const codes = (zsl, ww) => ({
@@ -84,5 +87,41 @@ describe("what the administrator is told", () => {
       promoStockWarning(stock(LOW_STOCK - 1, 50), true),
       /Zostáva málo/
     );
+  });
+});
+
+describe("where the codes are spent", () => {
+  test("the resort's own address, when it has one", () => {
+    assert.equal(
+      promoRedeemUrl({ promoRedeemUrl: " https://shop.example.sk/promo " }),
+      "https://shop.example.sk/promo"
+    );
+  });
+
+  test("anything that is not a web address counts as none", () => {
+    // Hiding the link beats putting a broken one in a club's inbox.
+    assert.equal(promoRedeemUrl({ promoRedeemUrl: "shop.example.sk" }), "");
+    assert.equal(promoRedeemUrl({ promoRedeemUrl: "" }), "");
+    assert.equal(promoRedeemUrl({}), "");
+  });
+
+  test("a resort sending codes with nowhere to spend them is told", () => {
+    assert.match(promoRedeemWarning("", true), /neukáže, kde kód uplatniť/);
+    assert.equal(promoRedeemWarning("https://shop.example.sk", true), null);
+    // Not sending any: there is nothing to link to.
+    assert.equal(promoRedeemWarning("", false), null);
+  });
+});
+
+describe("counting codes in Slovak", () => {
+  test("one, a few, and many each take their own form", () => {
+    assert.equal(codesLabel(1), "1 kód");
+    assert.equal(codesLabel(3), "3 kódy");
+    assert.equal(codesLabel(5), "5 kódov");
+    assert.equal(codesLabel(0), "0 kódov");
+  });
+
+  test("thousands are grouped the way the rest of the admin shows numbers", () => {
+    assert.match(codesLabel(1303), /^1\s?303 kódov$/);
   });
 });

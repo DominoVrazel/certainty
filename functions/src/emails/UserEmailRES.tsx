@@ -19,6 +19,7 @@ interface ReservationNotificationProps {
   lineNumber: number;
   baseUrl: string;
   promoCodesString: string;
+  promoRedeemUrl?: string;
   /**
    * Whether the resort confirms bookings by itself. When it does, nothing is
    * expected of the club and the mail must not tell it to wait — which is
@@ -35,6 +36,7 @@ export function ReservationNotification({
   endTime,
   lineNumber,
   promoCodesString,
+  promoRedeemUrl,
   autoConfirmed,
 }: ReservationNotificationProps) {
   return (
@@ -132,15 +134,14 @@ export function ReservationNotification({
                   <br />
                   {promoCodesString}
                 </p>
-                <p>
-                  <b>Kódy môžete uplatniť na:</b>
-                  <a
-                    href="https://bachledka.skiperformance.com/sk/All-Year/store#/sk/All-Year/buy?is_promo=1&is_promo_offer=0&promo_connector_id=200"
-                    className="feedback-link"
-                  >
-                    Link na stránku.
-                  </a>
-                </p>
+                {promoRedeemUrl && (
+                  <p>
+                    <b>Kódy môžete uplatniť na:</b>
+                    <a href={promoRedeemUrl} className="feedback-link">
+                      Link na stránku.
+                    </a>
+                  </p>
+                )}
               </>
             )}
 

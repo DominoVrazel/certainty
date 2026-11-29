@@ -34,7 +34,13 @@ export const sendEmail = async (
    * Whether the booking was confirmed on the spot. Trailing and optional so
    * the mails that have nothing to say about confirmation stay untouched.
    */
-  autoConfirmed?: boolean
+  autoConfirmed?: boolean,
+  /**
+   * Where the club spends its codes, from the resort's own settings.
+   * Trailing and optional: the mails with no codes in them never had a
+   * link and still do not.
+   */
+  promoRedeemUrl?: string
 ) => {
   const sendEmailFunction = httpsCallable<{
     reservationId: string | undefined;
@@ -58,6 +64,7 @@ export const sendEmail = async (
       userEmail: string | undefined;
       emailIdentifier: string;
       autoConfirmed?: boolean;
+      promoRedeemUrl?: string;
     };
   }>(functions, "sendEmail");
   try {
@@ -77,6 +84,7 @@ export const sendEmail = async (
         category,
         tickets,
         promoCodesString,
+        promoRedeemUrl,
         userFirstName,
         userSecondName,
         userTelNumber,

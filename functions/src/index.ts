@@ -108,6 +108,8 @@ interface EmailData {
     lineNumber: number;
     emailIdentifier: string;
     promoCodesString: string;
+    /** The resort's own redeem address; empty means no link in the mail. */
+    promoRedeemUrl?: string;
     discipline: string;
     category: string;
     uuid: string;

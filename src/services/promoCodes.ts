@@ -43,6 +43,24 @@ export function promoSendingOn(resortData: unknown): boolean {
   return data.promoCodesEnabled !== false;
 }
 
+/**
+ * Where a club goes to spend its codes.
+ *
+ * It used to be one URL written into both mail templates —
+ * `bachledka.skiperformance.com`. With a second resort live, a club booking
+ * at Jasná would have been sent to Bachledka's shop. It belongs to the
+ * resort, like its contact and its deadlines.
+ *
+ * Empty means no link in the mail. The codes still go out; there is simply
+ * nowhere named to use them, and the admin screen says so rather than
+ * letting it pass unnoticed.
+ */
+export function promoRedeemUrl(resortData: unknown): string {
+  const data = (resortData ?? {}) as Record<string, unknown>;
+  const url = typeof data.promoRedeemUrl === "string" ? data.promoRedeemUrl.trim() : "";
+  return /^https?:\/\/\S+$/i.test(url) ? url : "";
+}
+
 /** How many of each kind the resort still holds. */
 export function promoStock(resortData: unknown): PromoStock {
   const data = (resortData ?? {}) as Record<string, unknown>;
@@ -91,4 +109,49 @@ export function promoStockWarning(
     return `Zostáva málo kódov ${low.join(" a ")}. Oplatí sa doplniť.`;
   }
   return null;
+}
+
+/**
+ * Whether the administrator should be told something about the link, or
+ * `null` when there is nothing to say.
+ */
+export function promoRedeemWarning(
+  url: string,
+  sendingOn: boolean
+): string | null {
+  if (!sendingOn) return null;
+  if (url === "") {
+    return "Bez adresy sa v e-maile neukáže, kde kód uplatniť. Kódy sa pošlú aj tak.";
+  }
+  return null;
+}
+
+/**
+ * The resort's redeem address, read at the moment a booking mail goes out.
+ *
+ * Only called when there are codes to send, so a booking without tickets
+ * costs no extra read. Fresh rather than from page load, for the same
+ * reason the booking address is: the admin may have just set it.
+ */
+export async function fetchPromoRedeemUrl(resortId: string): Promise<string> {
+  const { doc, getDoc } = await import("firebase/firestore");
+  const { db } = await import("./FirebaseService");
+  try {
+    const snap = await getDoc(doc(db, "resorts", resortId));
+    return promoRedeemUrl(snap.exists() ? snap.data() : null);
+  } catch (error) {
+    console.error("Could not read the resort's promo redeem address:", error);
+    return "";
+  }
+}
+
+/**
+ * "1 kód", "3 kódy", "1 303 kódov" — Slovak counts the noun three ways,
+ * and a summary line that says "1 kódov" reads like a bug.
+ */
+export function codesLabel(n: number): string {
+  const num = n.toLocaleString("sk-SK");
+  if (n === 1) return `${num} kód`;
+  if (n >= 2 && n <= 4) return `${num} kódy`;
+  return `${num} kódov`;
 }

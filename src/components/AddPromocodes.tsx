@@ -111,46 +111,49 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
   };
 
   return (
-    <div className="ad-field">
-      <span>Promokódy na lístky</span>
-      <div className="ad-upload">
-        <span className="file">{fileName}</span>
-        <label className="ad-btn sm ghost">
-          Vybrať CSV
-          <input
-            type="file"
-            className="ad-file-input"
-            accept=".csv"
-            onChange={handleFileUpload}
-            ref={fileInputRef}
-          />
-        </label>
-      </div>
-      <p className="ad-hint">
-        Kódy sa pridajú k existujúcim. Klub dostane kód e-mailom pri rezervácii
-        s lístkami.
-      </p>
+    <span className="promo-upload">
+      {/* A button, not a box: it sits in the toolbar above the list, where
+          a dashed drop-zone and a second button would be two more things
+          to read. The chosen file and the confirm only appear once there
+          is something to add. */}
+      <label className="ad-btn sm ghost">
+        {csvFile ? "Iný súbor" : "Pridať z CSV"}
+        <input
+          type="file"
+          className="ad-file-input"
+          accept=".csv"
+          onChange={handleFileUpload}
+          ref={fileInputRef}
+        />
+      </label>
+
+      {csvFile && (
+        <>
+          <span className="promo-upload-file" title={fileName}>
+            {fileName}
+          </span>
+          <button
+            type="button"
+            className="ad-btn sm"
+            onClick={handleAddPromoCodes}
+            disabled={loading}
+          >
+            {loading ? "Pridávam…" : `Pridať ${csvData.length}`}
+          </button>
+        </>
+      )}
+
       {error && (
-        <p className="ad-msg-err" role="alert">
+        <span className="ad-msg-err" role="alert">
           {error}
-        </p>
+        </span>
       )}
       {done && (
-        <p className="ad-msg-ok" role="status">
+        <span className="ad-msg-ok" role="status">
           {done}
-        </p>
+        </span>
       )}
-      <div className="ad-row">
-        <button
-          type="button"
-          className="ad-btn sm"
-          onClick={handleAddPromoCodes}
-          disabled={loading}
-        >
-          {loading ? "Pridávam…" : "Pridať promokódy"}
-        </button>
-      </div>
-    </div>
+    </span>
   );
 };
 

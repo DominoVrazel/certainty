@@ -20,6 +20,7 @@ import AddToTrainingModal from "./AddToTrainigModal";
 import CloseTrackModal from "./CloseTrackModal";
 import ShowInfoModal from "./ShowInfoModal";
 import { fetchPromoCodes, deletePromoCodes } from "./getPromoCodes";
+import { fetchPromoRedeemUrl } from "../services/promoCodes";
 
 import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
 import CalendarWeek from "./calendar/CalendarWeek";
@@ -336,10 +337,15 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       const ZSL_code = localStorage.getItem("userZSL_code") || "";
       let promoCodesString = "";
 
+      let promoRedeemLink = "";
       if (formData.tickets > 0) {
         const promoCodes = await fetchPromoCodes(resortId, ZSL_code);
         promoCodesString = promoCodes.map((promo) => promo.code).join(",");
         await deletePromoCodes(resortId, promoCodes);
+        // Only when a code actually came out: no codes, no link, no read.
+        if (promoCodesString) {
+          promoRedeemLink = await fetchPromoRedeemUrl(resortId);
+        }
       }
       // const promoCodes = await fetchPromoCodes(resortId, ZSL_code);
       // const promoCodesString = promoCodes.map((promo) => promo.code).join(",");
@@ -412,7 +418,8 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           undefined,
           undefined,
           useremailIdentifier,
-          autoConfirmed
+          autoConfirmed,
+          promoRedeemLink
         );
       } else {
         console.error("User email is null. Cannot send email.");
@@ -718,7 +725,9 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         userSecondName,
         undefined,
         undefined,
-        "USER_ADDED_TO_TRAINING"
+        "USER_ADDED_TO_TRAINING",
+        undefined,
+        promoCodesString ? await fetchPromoRedeemUrl(resortId) : ""
       );
 
       setIsAddToTrainingModalOpen(false);

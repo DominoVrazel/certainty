@@ -663,18 +663,19 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                   </div>
                   <div className="ad-panel-body">
                     <ImageUpload selectedResort={selectedResort} onImageUpload={handleUpdate} />
-                    <AddPromocodes
-                      selectedResort={selectedResort}
-                      onUpdate={() => {
-                        handleUpdate();
-                        setPromoReload((n) => n + 1);
-                      }}
-                    />
                     {selectedResort && (
                       <PromoCodeStock
                         resortId={selectedResort}
                         reloadKey={promoReload}
-                      />
+                      >
+                        <AddPromocodes
+                          selectedResort={selectedResort}
+                          onUpdate={() => {
+                            handleUpdate();
+                            setPromoReload((n) => n + 1);
+                          }}
+                        />
+                      </PromoCodeStock>
                     )}
                   </div>
                 </section>

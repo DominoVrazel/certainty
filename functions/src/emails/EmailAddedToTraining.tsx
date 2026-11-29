@@ -18,6 +18,7 @@ interface ReservationNotificationProps {
   endTime: string;
   lineNumber: number;
   promoCodesString: string;
+  promoRedeemUrl?: string;
   discipline: string;
 }
 
@@ -29,6 +30,7 @@ export function ReservationNotification({
   endTime,
   lineNumber,
   promoCodesString,
+  promoRedeemUrl,
   discipline,
 }: ReservationNotificationProps) {
   return (
@@ -101,12 +103,12 @@ export function ReservationNotification({
                   {promoCodesString}
                 </p>
                 <p>Promokód použite na zakúpenie Vašich tréningových lístkov.</p>
-                <p>
-                  <b>Kód môžete uplatniť na: </b>
-                  <a href="https://bachledka.skiperformance.com/sk/All-Year/store#/sk/All-Year/buy?is_promo=1&is_promo_offer=0&promo_connector_id=200">
-                    Link na stránku.
-                  </a>
-                </p>
+                {promoRedeemUrl && (
+                  <p>
+                    <b>Kód môžete uplatniť na: </b>
+                    <a href={promoRedeemUrl}>Link na stránku.</a>
+                  </p>
+                )}
               </>
             )}
 
