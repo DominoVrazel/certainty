@@ -732,7 +732,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                     <b>
                       {firstName} {secondName}
                     </b>
-                    <span>{localStorage.getItem("userEmail")}</span>
                     <span>{roleLine}</span>
                   </Dropdown.ItemText>
                   <Dropdown.Divider />

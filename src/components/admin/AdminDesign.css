@@ -93,6 +93,9 @@
 .ad-shell {
   display: flex;
   flex-wrap: wrap;
+  /* On a phone the sidebar and the content are two wrapped rows; without
+     this a short page's spare height went into the sidebar's row as a gap. */
+  align-content: flex-start;
   min-height: 100vh;
 }
 /* The sidebar holds still at the height of the screen while the page

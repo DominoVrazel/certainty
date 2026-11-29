@@ -353,7 +353,9 @@ button:hover {
   gap: 12px 28px;
   padding: 18px 32px;
 }
+/* display: block — the old header's rule hides .ZSL-logo up to 768 px. */
 .app-topbar .ZSL-logo {
+  display: block;
   height: 42px;
   width: auto;
 }
@@ -462,7 +464,16 @@ button:hover {
 .app-account .dropdown-item:hover {
   background: #f1f3f6;
 }
-@media (max-width: 640px) {
+/* The name beside "Môj účet" is the first thing to go, so logo, resorts and
+   account stay on one row down to the phone layout. */
+@media (max-width: 900px) {
+  .app-who {
+    display: none;
+  }
+}
+/* Up to 768 px, not 640: between the two the account wrapped onto a row of
+   its own under the resorts, and the logo was hidden by the rule above. */
+@media (max-width: 768px) {
   .app-topbar-in {
     gap: 10px 12px;
     padding: 14px 16px;
