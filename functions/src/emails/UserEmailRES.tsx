@@ -121,23 +121,28 @@ export function ReservationNotification({
               </p>
             )}
 
+            {/* Both halves under one condition. The codes were conditional
+                and the line telling you where to redeem them was not, so a
+                club that ordered no tickets got a mail with no codes in it
+                and a link for spending them. */}
             {promoCodesString && (
-              <p>
-                <b>Promo kódy:</b>
-                <br />
-                {promoCodesString}
-              </p>
+              <>
+                <p>
+                  <b>Promo kódy:</b>
+                  <br />
+                  {promoCodesString}
+                </p>
+                <p>
+                  <b>Kódy môžete uplatniť na:</b>
+                  <a
+                    href="https://bachledka.skiperformance.com/sk/All-Year/store#/sk/All-Year/buy?is_promo=1&is_promo_offer=0&promo_connector_id=200"
+                    className="feedback-link"
+                  >
+                    Link na stránku.
+                  </a>
+                </p>
+              </>
             )}
-
-            <p>
-              <b>Kódy môžete uplatniť na:</b>
-              <a
-                href="https://bachledka.skiperformance.com/sk/All-Year/store#/sk/All-Year/buy?is_promo=1&is_promo_offer=0&promo_connector_id=200"
-                className="feedback-link"
-              >
-                Link na stránku.
-              </a>
-            </p>
 
             <p> S pozdravom,</p>
           </Text>
