@@ -26,6 +26,7 @@ import {
   calendarCourseOrder,
   currentSeasons,
   rangesOverlap,
+  seasonLabel,
 } from "../src/services/seasons.ts";
 
 const season = (name, startDate, endDate) => ({
@@ -162,5 +163,25 @@ describe("the order a resort's slopes are offered in", () => {
     const stored = ["a", "b"];
     calendarCourseOrder(stored);
     assert.deepEqual(stored, ["a", "b"]);
+  });
+});
+
+describe("naming a season", () => {
+  // The form used to show "Sezóna 2027/2028" as its example, and in November
+  // 2026 an administrator followed it and named the 2026/2027 calendar
+  // 2027/2028. The label has to come from the day, not from a guess written
+  // into the markup.
+  test("a season straddling the new year keeps one name", () => {
+    assert.equal(seasonLabel("2026-11-29"), "2026/2027");
+    assert.equal(seasonLabel("2027-03-14"), "2026/2027");
+  });
+
+  test("July is the seam", () => {
+    assert.equal(seasonLabel("2026-06-30"), "2025/2026");
+    assert.equal(seasonLabel("2026-07-01"), "2026/2027");
+  });
+
+  test("a date it cannot read names nothing", () => {
+    assert.equal(seasonLabel(""), "");
   });
 });

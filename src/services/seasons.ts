@@ -48,6 +48,27 @@ export function todayIso(timeZone = "Europe/Bratislava"): string {
 }
 
 /**
+ * The season a given day belongs to, as "2026/2027".
+ *
+ * A ski season straddles the new year, so the label cannot be the calendar
+ * year: November 2026 and March 2027 are the same season. July is the seam —
+ * from it the season is named for the year it starts in, before it for the
+ * year it ends in.
+ *
+ * This exists because the form's example was the literal string "Sezóna
+ * 2027/2028", and an admin filling in the 2026/2027 calendar in November 2026
+ * followed the example and named it 2027/2028. The wrong label went to
+ * production. An example that is a guess about the future will eventually be
+ * a wrong instruction; this one is derived from the day it is read on.
+ */
+export function seasonLabel(dateIso: string): string {
+  const [y, m] = dateIso.split("-").map(Number);
+  if (!y || !m) return "";
+  const start = m >= 7 ? y : y - 1;
+  return `${start}/${start + 1}`;
+}
+
+/**
  * The last date the loaded calendars actually have a day for.
  *
  * Derived from the days themselves rather than from `endDate`, because that is

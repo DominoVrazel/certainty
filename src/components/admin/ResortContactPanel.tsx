@@ -1,20 +1,37 @@
 import React, { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../services/FirebaseService";
-import { contactFrom, setContact, type ResortContact } from "../../services/resorts";
+import {
+  contactFrom,
+  setContact,
+  setNotificationEmail,
+  type ResortContact,
+} from "../../services/resorts";
 import { explainFirebaseError, readWithRetry } from "../../services/resilience";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * "Kontakt strediska" in Nastavenia strediska: the e-mail and phone the
- * resort's banner shows clubs. The resort's own administrator sets it, and so
- * can a superadministrator — `firestore.rules` lets whoever administers the
- * resort update its document.
+ * "Kontakt strediska" in Nastavenia strediska.
+ *
+ * Two addresses, and keeping them apart is the whole point of this panel.
+ * `contact.email` is shown to clubs in the calendar's header; `email` is
+ * where a new booking is announced. They look like one thing today, because
+ * a resort that never set a contact falls back to the booking address in the
+ * banner — so an administrator who changed the displayed one would
+ * reasonably believe the post had moved with it. It had not: until now
+ * nothing in the app could change `email` at all, it was written once when
+ * the resort was created.
+ *
+ * The resort's own administrator may save both, and so may a
+ * superadministrator — `firestore.rules` lets whoever administers the resort
+ * update its document.
  */
 const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
   const [saved, setSaved] = useState<ResortContact>({ email: "", phone: "" });
   const [form, setForm] = useState<ResortContact>({ email: "", phone: "" });
+  const [savedNotify, setSavedNotify] = useState("");
+  const [notify, setNotify] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -26,9 +43,13 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
     readWithRetry(() => getDoc(doc(db, "resorts", resortId)))
       .then((snap) => {
         if (cancelled) return;
-        const c = contactFrom(snap.exists() ? snap.data() : null);
+        const data = snap.exists() ? snap.data() : null;
+        const c = contactFrom(data);
         setSaved(c);
         setForm(c);
+        const n = typeof data?.email === "string" ? data.email : "";
+        setSavedNotify(n);
+        setNotify(n);
       })
       .catch((e) => !cancelled && setMsg({ ok: false, text: explainFirebaseError(e) }))
       .finally(() => !cancelled && setLoading(false));
@@ -38,19 +59,34 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
   }, [resortId]);
 
   const email = form.email.trim();
+  const notifyEmail = notify.trim();
   const badEmail = email !== "" && !EMAIL.test(email);
-  const changed = email !== saved.email || form.phone.trim() !== saved.phone;
+  // The booking address has somewhere to be: an empty one means nobody is
+  // told a training was booked.
+  const badNotify = notifyEmail === "" || !EMAIL.test(notifyEmail);
+
+  const contactChanged =
+    email !== saved.email || form.phone.trim() !== saved.phone;
+  const notifyChanged = notifyEmail !== savedNotify;
+  const changed = contactChanged || notifyChanged;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (badEmail || !changed) return;
+    if (badEmail || badNotify || !changed) return;
     setSaving(true);
     setMsg(null);
     try {
-      const next = { email, phone: form.phone.trim() };
-      await setContact(resortId, next);
-      setSaved(next);
-      setForm(next);
+      if (contactChanged) {
+        const next = { email, phone: form.phone.trim() };
+        await setContact(resortId, next);
+        setSaved(next);
+        setForm(next);
+      }
+      if (notifyChanged) {
+        await setNotificationEmail(resortId, notifyEmail);
+        setSavedNotify(notifyEmail);
+        setNotify(notifyEmail);
+      }
       setMsg({ ok: true, text: "Kontakt je uložený." });
     } catch (error) {
       setMsg({ ok: false, text: explainFirebaseError(error) });
@@ -64,12 +100,12 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
       <div className="ad-panel-head">
         <div>
           <h2 className="ad-panel-title">Kontakt strediska</h2>
-          <p className="ad-panel-sub">Zobrazí sa klubom v hlavičke kalendára</p>
+          <p className="ad-panel-sub">Pre kluby v hlavičke, a pre vás do schránky</p>
         </div>
       </div>
       <form className="ad-panel-body" onSubmit={save} noValidate>
         <label className="ad-field">
-          <span>E-mail</span>
+          <span>E-mail pre kluby</span>
           <input
             className="ad-input"
             type="email"
@@ -79,7 +115,11 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
             aria-invalid={badEmail}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
-          {badEmail && <p className="ad-msg-err">Toto nie je platná e-mailová adresa.</p>}
+          {badEmail ? (
+            <p className="ad-msg-err">Toto nie je platná e-mailová adresa.</p>
+          ) : (
+            <p className="ad-hint">Zobrazí sa klubom v hlavičke kalendára.</p>
+          )}
         </label>
         <label className="ad-field">
           <span>Telefón</span>
@@ -93,6 +133,29 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
           />
           <p className="ad-hint">Nevyplnené pole sa v hlavičke nezobrazí.</p>
         </label>
+        <label className="ad-field">
+          <span>E-mail pre rezervácie</span>
+          <input
+            className="ad-input"
+            type="email"
+            value={notify}
+            placeholder="napr. rezervacie@stredisko.sk"
+            disabled={loading || saving}
+            aria-invalid={badNotify}
+            onChange={(e) => setNotify(e.target.value)}
+          />
+          {badNotify ? (
+            <p className="ad-msg-err">
+              {notifyEmail === ""
+                ? "Bez adresy sa o novej rezervácii nedozviete."
+                : "Toto nie je platná e-mailová adresa."}
+            </p>
+          ) : (
+            <p className="ad-hint">
+              Sem príde správa o každej novej rezervácii. Klubom sa nezobrazuje.
+            </p>
+          )}
+        </label>
         {msg && (
           <p className={msg.ok ? "ad-msg-ok" : "ad-msg-err"} role={msg.ok ? "status" : "alert"}>
             {msg.text}
@@ -102,7 +165,7 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
           <button
             type="submit"
             className="ad-btn"
-            disabled={loading || saving || badEmail || !changed}
+            disabled={loading || saving || badEmail || badNotify || !changed}
           >
             {saving ? "Ukladám…" : "Uložiť kontakt"}
           </button>

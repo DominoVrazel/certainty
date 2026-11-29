@@ -91,6 +91,27 @@ export async function setContact(
   });
 }
 
+/**
+ * The address a new booking is announced to — `email` on the resort
+ * document, which `ResortPage` reads and hands the mail function as the
+ * recipient.
+ *
+ * It is NOT `contact.email`. That one is only shown to clubs in the banner,
+ * and because the banner falls back to this field when no contact is set,
+ * the two look like one thing until somebody changes the wrong one and the
+ * booking mail quietly keeps going where it always did.
+ *
+ * Takes effect for the next page load: a club with the calendar already open
+ * sends to the address it read when it opened it.
+ */
+export async function setNotificationEmail(
+  resortId: string,
+  email: string
+): Promise<void> {
+  assertWritable();
+  await updateDoc(doc(db, "resorts", resortId), { email: email.trim() });
+}
+
 /* -------------------------------------------------------------- removing --- */
 
 export interface Resort {

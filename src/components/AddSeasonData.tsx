@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { collection, doc, getDoc, setDoc, getDocs } from "firebase/firestore";
-import { rangesOverlap } from "../services/seasons";
+import { rangesOverlap, seasonLabel, todayIso } from "../services/seasons";
 import Modal from "./Modal";
 import {
   bookingsInRange,
@@ -122,6 +122,12 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
   const [seasonName, setSeasonName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  /**
+   * The example in the field and the hint, worked out from today rather than
+   * written down. The literal "Sezóna 2027/2028" that stood here was read as
+   * an instruction and put a season of the wrong name into production.
+   */
+  const exampleSeason = seasonLabel(todayIso());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
@@ -612,10 +618,12 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
                   value={seasonName}
                   onChange={(e) => setSeasonName(e.target.value)}
                   disabled={loading}
-                  placeholder="Sezóna 2027/2028"
+                  placeholder={`Sezóna ${exampleSeason}`}
                 />
               </label>
-              <p className="ad-hint">Uveďte rok sezóny v tvare 2027/2028.</p>
+              <p className="ad-hint">
+                Uveďte rok sezóny v tvare {exampleSeason}.
+              </p>
             </div>
 
             <div className="ad-row">
