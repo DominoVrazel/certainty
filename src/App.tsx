@@ -218,7 +218,10 @@ function App() {
         >
           <img className="ZSL-logo" src={ZSLLogo} alt="Ski Team Slovakia" />
         </a>
-        <div className="app-resorts-wrap">
+        {/* The label only makes sense once there is a list under it. While
+            the read is in flight it stood over nothing, which reads as a
+            header that failed to render rather than one still working. */}
+        <div className="app-resorts-wrap" hidden={resorts.length === 0}>
           <span className="app-resorts-lbl" id="app-resorts-lbl">
             Naše partnerské strediská
           </span>
@@ -361,6 +364,28 @@ function App() {
           element={<AccountSettings user={user} setUser={setUser} />}
         />
         <Route path="/GDPRPage" element={<GDPRPage />} />
+        {/*
+         * Anything that matched nothing — which, until the resorts arrive,
+         * includes every `/resort/:id`, because those routes are built from
+         * the list. A club opening its bookmarked calendar got a blank page
+         * for the whole of the read, with only the header on it.
+         *
+         * Once the list is in, an address that still matches nothing goes to
+         * `/`, which either redirects to a resort or explains why it cannot.
+         */}
+        <Route
+          path="*"
+          element={
+            resortsState === "loading" ? (
+              <EmptyResortsPage
+                state="loading"
+                onRetry={() => setRetryCount((n) => n + 1)}
+              />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
       </Routes>
       </Suspense>
     </Router>

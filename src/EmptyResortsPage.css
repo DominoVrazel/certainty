@@ -2,22 +2,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 80vh;
+  min-height: 70vh;
   text-align: center;
   font-family: "DM Sans", sans-serif;
   font-weight: 450;
   /* rem, not vw: at 0.85vw this screen's text was 8 px on a laptop and 19 px
-     on a wide monitor, which is the same fault the club screens had. The
-     skier's own travel path stays in vw — that one should scale. */
+     on a wide monitor, which is the same fault the club screens had. */
   font-size: 1rem;
-  color: #242424;
+  color: #121820;
   background-color: #ffffff;
-  padding: 20px;
+  padding: 28px 20px 40px;
 }
 
 .EmptyResortsPage_body h1 {
   font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  font-weight: 500;
   margin-bottom: 0.5rem;
 }
 
@@ -28,70 +27,127 @@
   margin: 0.25rem 0;
 }
 
+/* -------------------------------------------------------- the skier ---
+ *
+ * The run and the flip are the ones this screen always had: eight seconds,
+ * a 360 at the far end, the image swapping as it turns back. Only the
+ * travel is in px now rather than vw — on a wide monitor 25vw carried the
+ * skier clean across the calendar outline below it.
+ */
 .skier-container {
   position: relative;
-  width: 100%;
-  height: 400px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-left: -10vw;
-  margin-top: -10vw;
+  width: 420px;
+  height: 170px;
+  max-width: 100%;
+}
+
+.piste {
+  position: absolute;
+  left: -20px;
+  top: 0;
+  width: 460px;
+  height: 170px;
 }
 
 .skier {
-  width: 7vw;
-  height: auto;
   position: absolute;
+  left: 0;
+  top: 36px;
+  width: 88px;
+  height: auto;
   animation: skiingLoop 8s linear infinite;
 }
 
 @keyframes skiingLoop {
   from {
-    transform: translate(-5vw, -5vh) rotate(-8deg);
+    transform: translate(-64px, -36px) rotate(-8deg);
     opacity: 1;
   }
   15% {
-    transform: translate(5vw, 0vh) rotate(8deg);
+    transform: translate(64px, 0px) rotate(8deg);
   }
   30% {
-    transform: translate(15vw, 5vh) rotate(-360deg);
+    transform: translate(192px, 36px) rotate(-360deg);
   }
   45% {
-    transform: translate(25vw, 10vh) rotate(-360deg);
+    transform: translate(320px, 72px) rotate(-360deg);
     opacity: 1;
   }
   50% {
     opacity: 0;
-    transform: translate(25vw, 10vh) rotate(-360deg);
+    transform: translate(320px, 72px) rotate(-360deg);
   }
   55% {
     opacity: 1;
-    transform: translate(25vw, 10vh) rotate(-368deg);
+    transform: translate(320px, 72px) rotate(-368deg);
   }
   70% {
-    transform: translate(15vw, 5vh) rotate(-360deg);
+    transform: translate(192px, 36px) rotate(-360deg);
   }
   85% {
-    transform: translate(5vw, 0vh) rotate(-368deg);
+    transform: translate(64px, 0px) rotate(-368deg);
   }
   to {
-    transform: translate(-5vw, -5vh) rotate(-360deg);
+    transform: translate(-64px, -36px) rotate(-360deg);
     opacity: 1;
   }
 }
 
-/* The pulse says "working", so it belongs to the wait and nowhere else.
-   A message about an empty database breathing at you reads as a fault. */
+/* ---------------------------------------------------------- the text ---
+ *
+ * The pulse says "working", so it belongs to the wait and nowhere else.
+ * A message about an empty database breathing at you reads as a fault.
+ */
 .is-loading .loading-text {
   animation: pulse 4s infinite ease-in-out;
 }
 
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 .loading-sub {
-  max-width: 34rem;
   margin-left: auto;
   margin-right: auto;
   color: #5b6573;
+}
+
+.loading-bar {
+  position: relative;
+  display: block;
+  width: 180px;
+  height: 3px;
+  margin-top: 14px;
+  border-radius: 2px;
+  background: #eef4f8;
+  overflow: hidden;
+}
+
+.loading-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 33%;
+  border-radius: 2px;
+  background: #1a6191;
+  animation: sweep 1.8s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
 }
 
 .loading-retry {
@@ -110,39 +166,165 @@
   background: #eef4f8;
 }
 
-@keyframes pulse {
-  0% {
-    opacity: 1;
-    transform: scale(1);
+/* ------------------------------------------------- the calendar ahead ---
+ *
+ * The shape of what is coming — the resort header, the week strip, two
+ * tracks of blocks. The eye finds where it will be reading, and nothing
+ * jumps when the real calendar takes its place.
+ */
+.rl-outline {
+  width: 100%;
+  max-width: 980px;
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rl-sk {
+  border-radius: 8px;
+  background: #eef4f8;
+  animation: shimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 0.55;
   }
   50% {
-    opacity: 0.7;
-    transform: scale(1.01);
-  }
-  100% {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
+.rl-hero {
+  height: 96px;
+  border-radius: 14px;
+  background: #eef4f8;
+  animation: shimmer 2.4s ease-in-out infinite;
+}
+
+.rl-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rl-day {
+  height: 58px;
+}
+
+.rl-grid {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.rl-times {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  padding-top: 18px;
+}
+
+.rl-line {
+  height: 10px;
+  border-radius: 4px;
+  background: #e2e6eb;
+}
+
+.rl-track {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rl-block {
+  height: 52px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skier,
+  .loading-text,
+  .loading-bar::after,
+  .rl-sk,
+  .rl-hero {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ phone ---
+ *
+ * No skier. At 390px the run crosses half the screen and pulls the eye off
+ * the thing being waited for, and there is no room for it to be decoration
+ * and stay out of the way at the same time. The text leads instead, read
+ * from the top, and the outline stacks into the one column a phone shows.
+ */
 @media screen and (max-width: 768px) {
-  .skier {
-    width: 12vw;
-    height: auto;
+  .EmptyResortsPage_body {
+    align-items: stretch;
+    text-align: left;
+    padding: 22px 16px 28px;
+  }
+
+  .skier-container {
+    display: none;
   }
 
   .EmptyResortsPage_body h1 {
-    font-size: 1.25rem;
-    margin-bottom: 0.5rem;
-    margin-top: -10vw;
+    font-size: 1.15rem;
   }
 
   .EmptyResortsPage_body p {
     font-size: 0.95rem;
-    margin: 0.35rem 0;
+    margin-left: 0;
   }
 
-  .skier-container {
-    margin-top: -20vw !important;
+  .loading-bar {
+    width: 100%;
+  }
+
+  .loading-retry {
+    align-self: flex-start;
+  }
+
+  .rl-outline {
+    margin-top: 20px;
+    gap: 16px;
+  }
+
+  .rl-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  /* Four days is what the strip shows before it has to scroll. */
+  .rl-day:nth-child(n + 5) {
+    display: none;
+  }
+
+  .rl-day {
+    height: 62px;
+  }
+
+  /* One column, the way the phone calendar lays a day out. */
+  .rl-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .rl-times {
+    display: none;
+  }
+
+  /* One track, not both stacked: six blocks of outline is a longer scroll
+     than the day it stands in for. */
+  .rl-grid .rl-track:last-child {
+    display: none;
+  }
+
+  .rl-block {
+    height: 86px;
   }
 }
