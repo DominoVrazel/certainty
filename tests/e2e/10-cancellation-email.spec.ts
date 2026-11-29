@@ -191,9 +191,11 @@ test("the booking mail says whether anything is still expected of the club", asy
 
 /** The booking mail's body, tags stripped, or "" until it arrives. */
 async function bookingMailText(recipient: string): Promise<string> {
+  // The club's own mail, not the resort's: both say "rezervácia tréningu",
+  // and only the club's says the booking is made.
   const sent = (await inboxMessages()).find(
     (m) =>
-      /Úspešná rezervácie/.test(m.subject ?? "") &&
+      /je vytvorená/.test(m.subject ?? "") &&
       (m.to ?? []).some((t) => t.address === recipient)
   );
   return (sent?.html ?? sent?.text ?? "").replace(/<[^>]+>/g, " ");

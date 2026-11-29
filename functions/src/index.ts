@@ -1,5 +1,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { createTransport } from "nodemailer";
 import express from "express";
 import { defineSecret, defineString } from "firebase-functions/params";
@@ -167,6 +168,54 @@ resetPasswordApp.post("*", (req, res) => {
   return resetPasswordController.resetPassword(req, res);
 });
 
+/**
+ * The logo, carried with the message instead of fetched from the web.
+ *
+ * The templates used to hotlink it from `sp-ao.shortpixel.ai` and
+ * `timing.sk` — two hosts with nothing to do with the sender, which is a
+ * spam signal in its own right, and which every mail client blocks anyway,
+ * so what the reader actually saw was a broken box labelled "Reservation
+ * Image". Attached under a Content-ID it renders offline, leaks nothing
+ * about who opened the mail, and costs one small attachment.
+ */
+const LOGO_PATH = path.join(__dirname, "..", "assets", "zsl-logo.png");
+const LOGO_CID = "zsl-logo";
+
+/**
+ * A plain-text rendering of the same message.
+ *
+ * A mail with no `text/plain` part scores worse in every filter, and these
+ * were HTML-only. Rather than maintain a second copy of each template by
+ * hand — which would drift the way everything else in this app has — the
+ * text is derived from the HTML that is about to be sent.
+ */
+function htmlToText(html: string): string {
+  return html
+    .replace(/<head[\s\S]*?<\/head>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    // Keep where a link goes, which is the one thing stripping tags loses.
+    .replace(
+      /<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi,
+      (_m, href, text) => `${text.replace(/<[^>]+>/g, "").trim()} (${href})`
+    )
+    .replace(/<\/(p|div|tr|h[1-6]|li)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trim();
+}
+
 /** Delivers one message through whichever transport this environment uses. */
 async function deliver(to: string, subject: string, html: string) {
   await buildTransport().sendMail({
@@ -174,6 +223,10 @@ async function deliver(to: string, subject: string, html: string) {
     to,
     subject,
     html,
+    text: htmlToText(html),
+    attachments: [
+      { filename: "zsl-logo.png", path: LOGO_PATH, cid: LOGO_CID },
+    ],
   });
 }
 
@@ -226,9 +279,6 @@ async function renderEmailHtml(data: EmailData): Promise<string> {
 // The POST endpoint that handles email sending
 emailApp.post("*", async (request, response) => {
   try {
-    // Create a Nodemailer transporter using SMTP
-    const transporter = buildTransport();
-
     response.set("Access-Control-Allow-Origin", "*");
     if (request.method === "OPTIONS") {
       response.set("Access-Control-Allow-Methods", "GET");
@@ -245,13 +295,13 @@ emailApp.post("*", async (request, response) => {
     // diverged.
     const html = await renderEmailHtml(data);
 
-    return transporter
-      .sendMail({
-        from: senderAddress(),
-        to: data.emailData.recipient,
-        subject: data.emailData.subject,
-        html: html,
-      })
+    // Through `deliver`, like every other mail. This endpoint used to call
+    // sendMail itself, so the text part and the attached logo added there
+    // reached the verification and reset mails but not the booking ones —
+    // which are the mails that actually go out in numbers. Template
+    // selection had already been de-duplicated out of here once; the
+    // sending had not.
+    return deliver(data.emailData.recipient, data.emailData.subject, html)
       .then(() => {
         response.status(200).json({ result: "Email sent successfully" });
       })

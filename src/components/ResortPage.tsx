@@ -387,7 +387,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         }
       );
 
-      const useremailSubject = `Úspešná rezervácie tréningu na ${selectedSession.date}`;
+      const useremailSubject = `Rezervácia tréningu na ${selectedSession.date} je vytvorená`;
       const useremailIdentifier = "USER_SUCCESS_RES";
 
       // send email to user

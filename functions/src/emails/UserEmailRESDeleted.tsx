@@ -75,8 +75,8 @@ export function ReservationDeletedNotification({
       <Body className="body">
         <Container className="container">
           <Img
-            src="https://sp-ao.shortpixel.ai/client/to_webp,q_glossy,ret_img,w_1020,h_994/https://www.zvazslovenskeholyzovania.sk/wp-content/uploads/zsl-rysko-zjazdove-lyzovanie-1024x998.png"
-            alt="Reservation Image"
+            src="cid:zsl-logo"
+            alt="Ski Team Slovakia"
             width="100"
             style={{ paddingLeft: "1vw" }}
           />
@@ -113,7 +113,7 @@ export function ReservationDeletedNotification({
           </Text>
 
           <Img
-            src="https://www.timing.sk/online14/ski/stsl.png"
+            src="cid:zsl-logo"
             alt="ZSL Logo"
             width="100"
             style={{ paddingBottom: "10px" }}
