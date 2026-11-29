@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import "../ForgottenPass.css";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../services/FirebaseService";
+import { passwordProblem, PASSWORD_RULE } from "../services/password";
 
 interface ResetPasswordResponse {
   status: string;
@@ -44,7 +45,7 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
       return;
     } else if (!isStrongPassword(formData.password)) {
       alert(
-        "Heslo musí obsahovať aspoň jedno veľké písmeno, jedno malé písmeno, jedno číslo a musí mať minimálne 6 znakov."
+        PASSWORD_RULE
       );
       return false;
     }
@@ -78,11 +79,8 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
     }
   };
 
-  const isStrongPassword = (password: string): boolean => {
-    const strongPasswordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{6,}$/;
-    return strongPasswordRegex.test(password);
-  };
+  const isStrongPassword = (password: string): boolean =>
+    passwordProblem(password) === null;
 
   return (
     <>
@@ -96,7 +94,7 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
                 Nové heslo:
                 <span
                   className="info-icon"
-                  data-tooltip="Heslo musí obsahovať aspoň jedno veľké písmeno, jedno malé písmeno, jedno číslo a musí mať minimálne 6 znakov."
+                  data-tooltip={PASSWORD_RULE}
                 >
                   <i className="fas fa-info-circle"></i>
                 </span>

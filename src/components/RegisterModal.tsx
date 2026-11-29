@@ -3,6 +3,7 @@ import { registerUser } from "../services/FirebaseService";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../services/FirebaseService";
 import { Link } from "react-router-dom";
+import { passwordProblem, PASSWORD_RULE } from "../services/password";
 
 interface RegisterModalProps {
   setShowRegisterModal: (show: boolean) => void;
@@ -55,11 +56,8 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
     setIsAccepted(e.target.checked);
   };
 
-  const isStrongPassword = (password: string): boolean => {
-    const strongPasswordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{6,}$/;
-    return strongPasswordRegex.test(password);
-  };
+  const isStrongPassword = (password: string): boolean =>
+    passwordProblem(password) === null;
 
   const isValidPhoneNumber = (tel_number: string): boolean => {
     const phoneNumberRegex = /^\+\d{3}\d{9}$/;
@@ -108,7 +106,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
       return;
     } else if (!isStrongPassword(password)) {
       setErrorMessage(
-        "Heslo musí obsahovať aspoň jedno veľké písmeno, jedno malé písmeno, jedno číslo a musí mať minimálne 6 znakov."
+        PASSWORD_RULE
       );
       return;
     } else if (!isValidPhoneNumber(tel_number)) {
@@ -209,7 +207,7 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
                 <span style={{ color: "red" }}>*</span> Heslo:
                 <span
                   className="info-icon"
-                  data-tooltip="Heslo musí obsahovať aspoň jedno veľké písmeno, jedno malé písmeno, jedno číslo a musí mať minimálne 6 znakov."
+                  data-tooltip={PASSWORD_RULE}
                 >
                   <i className="fas fa-info-circle"></i>
                 </span>
