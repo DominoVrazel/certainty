@@ -256,9 +256,9 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
-  /* The bar spans the screen, but its title and picker line up with the
-     centred 1400 px content below. */
-  padding: 22px max(32px, calc((100% - 1400px) / 2 + 32px)) 18px;
+  /* Its title and picker line up with the 1400 px content below, which sits
+     against the sidebar. */
+  padding: 22px max(32px, calc(100% - 1400px + 32px)) 18px 64px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
@@ -297,13 +297,12 @@
   width: 180px;
 }
 .ad-content {
-  padding: 24px 32px 40px;
+  padding: 24px 32px 40px 64px;
   display: flex;
   flex-direction: column;
   gap: 20px;
   width: 100%;
   max-width: 1400px;
-  margin: 0 auto;
   box-sizing: border-box;
 }
 
