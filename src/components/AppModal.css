@@ -431,6 +431,9 @@
  * `.app-modal h2` already styles the title.
  */
 .app-modal .help-modal {
+  /* `.modal-content` is padding: 0 — every window inside it brings its own,
+     the way `.regcontainer` does for the forms. Same inset as those. */
+  padding: 22px 24px 24px;
   font-family: "Noto Sans", sans-serif;
   color: #121820;
 }
@@ -498,15 +501,21 @@
   color: #5b6573;
 }
 
+/* Big enough to point a phone at from across a desk. At 180 px the code was
+   there but not scannable, which is the only thing it is for. */
 .app-modal .help-qr {
   display: block;
-  max-width: 180px;
   width: 100%;
+  max-width: 260px;
   height: auto;
-  margin-top: 4px;
+  margin-top: 8px;
+  border-radius: 8px;
 }
 
 @media screen and (max-width: 480px) {
+  .app-modal .help-modal {
+    padding: 18px 16px 20px;
+  }
   /* Three tabs do not fit; let the row scroll rather than wrap into a
      two-line block that pushes the text off a short screen. */
   .app-modal .help-tabs {
