@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import "../EmptyResortsPage.css";
 import skier_downhill from "../assets/images/skier_downhill.png";
 import skier_uphill from "../assets/images/skier_uphill.png";

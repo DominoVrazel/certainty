@@ -1,6 +1,5 @@
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/FirebaseService";
-import { useEffect, useState } from "react";
 
 interface PromoCode {
   id: string;

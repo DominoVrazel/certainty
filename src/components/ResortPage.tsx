@@ -5,15 +5,11 @@ import {
   getDoc,
   doc,
   deleteDoc,
-  where,
-  query,
   setDoc,
-  updateDoc,
   Timestamp,
 } from "firebase/firestore";
-import { format, addDays, set } from "date-fns";
-import { httpsCallable } from "firebase/functions";
-import { db, functions } from "../services/FirebaseService";
+import { format, addDays } from "date-fns";
+import { db } from "../services/FirebaseService";
 import { cancelForEveryone, confirmAndNotify, sendEmail } from "../services/bookingActions";
 import { Link } from "react-router-dom";
 
@@ -37,12 +33,9 @@ import { useAdminIdentity } from "../hooks/useAdminIdentity";
 import { mayAdminister } from "../services/roles";
 import { ReadOnlyError, assertWritable } from "../services/maintenance";
 import {
-  cancelTraining,
-  confirmTraining,
   unconfirmTraining,
   createTraining,
   closureId,
-  getTraining,
   joinTraining,
   leaveTraining,
   // Aliased: the page already has state called moveTraining.
@@ -54,9 +47,7 @@ import {
 import type {
   CalendarActions,
   Day,
-  ReservationDetails,
   Season,
-  User,
   Week,
 } from "../types/calendar";
 
@@ -89,9 +80,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   >({});
   const [weekOffset, setWeekOffset] = useState<Record<string, number>>({});
   const lang = "sk";
-  const [reservationStatus, setReservationStatus] = useState<
-    "vytvorená" | "prijata" | "zrusena"
-  >("vytvorená"); // NEW: Reservation status state
 
   const [selectedSession, setSelectedSession] = useState<{
     date: string;
@@ -273,10 +261,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     fetchResortEmail();
   }, [db, resortId]);
 
-  function formatDate(date: string) {
-    return format(new Date(date), "dd.MM");
-  }
-
   const handleNextWeek = (course: string) => {
     const nextOffset = (weekOffset[course] || 0) + 1;
     const nextDate = addDays(new Date(), nextOffset * 7);
@@ -303,13 +287,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         [course]: previousDate,
       }));
     }
-  };
-  const getDaysInRange = (startDate: Date, daysCount: number) => {
-    const days = [];
-    for (let i = 0; i < daysCount; i++) {
-      days.push(addDays(startDate, i));
-    }
-    return days;
   };
 
 

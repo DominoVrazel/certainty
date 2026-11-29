@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from "react";
 import Modal from "./Modal";
-import { doc, deleteDoc } from "firebase/firestore";
-import { db } from "../services/FirebaseService";
 
 interface ReservationModalProps {
   date: string;

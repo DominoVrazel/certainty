@@ -27,7 +27,6 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
     password: "",
     ConfirmPassword: "",
   });
-  const [message, setMessage] = useState("");
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -131,7 +130,6 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
               Obnoviť
             </button>
           </form>
-          {/* {message && <p>{message}</p>} */}
         </div>
       </div>
     </>

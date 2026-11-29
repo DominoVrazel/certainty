@@ -1,22 +1,12 @@
 import { useEffect, useState } from "react";
 import "../AdminPage.css";
-import {
-  collection,
-  getDocs,
-  doc,
-  deleteDoc,
-  getDoc,
-  updateDoc,
-  query,
-  where,
-} from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, updateDoc } from "firebase/firestore";
 import AddSeasonData from "./AddSeasonData";
 import AddResortData from "./AddResortData";
 import AddCourseData from "./AddCourseData";
 import AddPromocodes from "./AddPromocodes";
 import ImageUpload from "./ImageUpload";
 
-import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
 import { authReady, db, logoutUser } from "../services/FirebaseService";
 import {
   explainFirebaseError,
@@ -61,18 +51,6 @@ interface Course {
   name: string; // Course name from Firestore
 }
 
-interface Season {
-  id: string; // Add an id for the document reference
-  season: string; // This should match the structure in Firestore
-  weeks: Array<any>; // This can be typed more specifically based on your data structure
-}
-
-interface PromoCode {
-  id: string;
-  code: string;
-  Promo_name: string;
-}
-
 interface User {
   id: string;
   email: string;
@@ -87,26 +65,6 @@ interface User {
   /** The one resort a resort administrator administers. */
   resortId?: string | null;
   ownRacers: number; // Required field
-}
-
-interface Reservation {
-  id: string;
-  date: string;
-  discipline: string;
-  reservationDetails: {
-    resort: string;
-    course: string;
-    courseName?: string;
-  };
-  availableRacers: number;
-  user: {
-    email: string;
-    firstName: string;
-    secondName: string;
-    ownRacers: number;
-    sportClub: string;
-  };
-  addedUsers?: User[];
 }
 
 /**
@@ -130,11 +88,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
   const [resorts, setResorts] = useState<Resort[]>([]);
   const [selectedResort, setSelectedResort] = useState<string | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
-  const [seasons, setSeasons] = useState<Season[]>([]);
-  const [selectedSeason, setSelectedSeason] = useState<string | null>(null); // State to hold the selected season
-  const [currentWeekIndex, setCurrentWeekIndex] = useState(0); // State for current week index
-  const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const [autoConfirm, setAutoConfirmState] = useState(true);
   const [savingAutoConfirm, setSavingAutoConfirm] = useState(false);
   /** How late this resort lets clubs book and change their bookings. */
@@ -143,11 +96,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
   const [users, setUsers] = useState<User[]>([]); // State to hold users
   /** The user whose role is being written, so one row at a time goes quiet. */
   const [savingRole, setSavingRole] = useState<string | null>(null);
-  const [reservations, setReservations] = useState<Reservation[]>([]);
-  const lang = "sk";
-  const [verifyLoadingState, setVerifyLoadingState] = useState(
-    LoaderState.Loading
-  );
   /** Which section of the sidebar is open. */
   const [section, setSection] = useState<Section>("overview");
 
@@ -280,39 +228,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
     }
   }, [selectedResort, db]);
 
-  // Fetch seasons when a course is selected
-  useEffect(() => {
-    if (selectedResort && selectedCourse) {
-      const fetchSeasons = async () => {
-        try {
-          const seasonsSnapshot = await getDocs(
-            collection(
-              db,
-              "resorts",
-              selectedResort,
-              "courses",
-              selectedCourse,
-              "seasons"
-            )
-          );
-          const seasonsData: Season[] = [];
-          seasonsSnapshot.forEach((doc) => {
-            const data = doc.data();
-            seasonsData.push({
-              id: doc.id, // Document ID
-              season: data.season,
-              weeks: data.weeks,
-            });
-          });
-          setSeasons(seasonsData);
-        } catch (error) {
-          console.error("Chyba napájania kolekcie seasons: ", error);
-        }
-      };
-      fetchSeasons();
-    }
-  }, [selectedResort, selectedCourse, db]);
-
   // One read of the resort document for everything stored on it, rather than
   // one per setting.
   useEffect(() => {
@@ -322,16 +237,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
           const resortDoc = await getDoc(doc(db, "resorts", selectedResort));
           if (resortDoc.exists()) {
             const data = resortDoc.data();
-            // A resort with no promo codes has no field at all, and mapping
-            // over undefined threw before the rest of the settings could load.
-            const promoCodesData = (data.promocodes ?? []).map(
-              (promo: any, index: number) => ({
-                id: index.toString(),
-                code: promo.Code,
-                Promo_name: promo.Promo_name,
-              })
-            );
-            setPromoCodes(promoCodesData);
             setAutoConfirmState(autoConfirmFrom(data));
             setCutoffsState(cutoffsFrom(data));
           } else {
@@ -465,195 +370,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
     authReady.then(fetchUsers);
   }, [db]);
 
-  /**
-   * Loads the bookings the admin calendar shows.
-   *
-   * This used to read the entire `reservations` collection and then one
-   * subcollection per booking — 705 documents and 705 sequential round trips.
-   * It ran on mount, saturated the connection and starved every other read on
-   * the page, which is why the resort list beside it came back empty.
-   *
-   * Now it reads a bounded window of `trainings`, where participants travel
-   * inside the booking.
-   *
-   * The window has to follow what the admin is looking at. It used to be a
-   * fixed month back and six forward, while the calendar below lets them walk
-   * every week of a season — so a season starting earlier than that window
-   * rendered its first weeks completely empty, which reads as "nobody booked"
-   * rather than "not loaded". On a season running July to January that was
-   * thirteen weeks of twenty-seven showing nothing.
-   */
-  const fetchReservations = async (range?: { from: string; to: string }) => {
-    try {
-      setVerifyLoadingState(LoaderState.Loading);
-
-      const from = new Date();
-      from.setMonth(from.getMonth() - 1);
-      const to = new Date();
-      to.setMonth(to.getMonth() + 6);
-      const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-      const fromDate = range?.from ?? iso(from);
-      const toDate = range?.to ?? iso(to);
-
-      const snap = await getDocs(
-        query(
-          collection(db, "trainings"),
-          where("date", ">=", fromDate),
-          where("date", "<=", toDate)
-        )
-      );
-
-      const reservationsData: Reservation[] = snap.docs.map((d) => {
-        const t = d.data() as any;
-        const participants = Object.values(t.participants ?? {}) as any[];
-        const owner =
-          participants.find((p) => p.role === "owner") ?? participants[0] ?? {};
-
-        return {
-          id: d.id,
-          date: t.date,
-          discipline: t.discipline,
-          reservationDetails: {
-            resort: t.resortId,
-            course: t.courseId,
-            courseName: t.courseName,
-          },
-          availableRacers: t.racersTotal,
-          user: {
-            email: owner.email,
-            firstName: owner.firstName,
-            secondName: owner.secondName,
-            ownRacers: owner.racers,
-            sportClub: owner.sportClub,
-          },
-          addedUsers: participants
-            .filter((p) => p.role !== "owner")
-            .map((p) => ({
-              email: p.email,
-              firstName: p.firstName,
-              secondName: p.secondName,
-              ownRacers: p.racers,
-              sportClub: p.sportClub,
-            })) as User[],
-        };
-      });
-
-      setReservations(reservationsData);
-    } catch (error) {
-      console.error("Error fetching reservations: ", error);
-    } finally {
-      setVerifyLoadingState(LoaderState.Finished);
-    }
-  };
-
-
-  /**
-   * Nothing is fetched until a season is chosen.
-   *
-   * This used to run on mount. The bookings it loads are rendered only inside
-   * the season block below, so on a page where no season had been picked the
-   * work was wasted — and it was not free: with a full season in the database
-   * the query returns hundreds of documents, and every other read on the page
-   * goes down the same connection. The resort dropdowns beside it came back
-   * empty and stayed empty, which is the symptom that made the admin screen
-   * look broken under load.
-   *
-   * The range follows the season the admin picked, over exactly the days its
-   * calendar can show. Derived from the weeks rather than from `startDate`/`endDate`,
-   * because the weeks are what the grid below renders — the two would have to
-   * agree, and this way they cannot disagree.
-   */
-  useEffect(() => {
-    if (!selectedSeason) return;
-    const season = seasons.find((s) => s.id === selectedSeason);
-    const dates = (season?.weeks ?? [])
-      .flatMap((w) => w.days ?? [])
-      .map((d) => d.date)
-      .filter(Boolean)
-      .sort();
-    if (dates.length === 0) return;
-    fetchReservations({ from: dates[0], to: dates[dates.length - 1] });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSeason, seasons]);
-
-  const handleDeletePromoCode = async (promoCodeId: string) => {
-    if (!selectedResort) return;
-    try {
-      const resortDocRef = doc(db, "resorts", selectedResort);
-      const resortDoc = await getDoc(resortDocRef);
-      if (resortDoc.exists()) {
-        const data = resortDoc.data();
-        const updatedPromoCodes = data.promocodes.filter(
-          (promo: any, index: number) => index.toString() !== promoCodeId
-        );
-        await updateDoc(resortDocRef, { promocodes: updatedPromoCodes });
-        setPromoCodes((prevPromoCodes) =>
-          prevPromoCodes.filter((promoCode) => promoCode.id !== promoCodeId)
-        );
-      }
-    } catch (error) {
-      console.error("Error deleting promo code: ", error);
-    }
-  };
-
-  const handleNextWeek = () => {
-    setCurrentWeekIndex((prevIndex) => prevIndex + 1);
-  };
-
-  const handlePreviousWeek = () => {
-    setCurrentWeekIndex((prevIndex) => Math.max(prevIndex - 1, 0));
-  };
-
-  /*
-   * Deleting a resort lives in ResortList now, under the form that creates
-   * one. What stood here deleted the document and nothing else: the slopes
-   * and season calendars underneath survived as orphans no query would ever
-   * list, every booking kept pointing at a resort that no longer existed, and
-   * a failure was swallowed into the console. There was also no question
-   * asked, next to a button labelled "Zrušiť" in the middle of the statistics
-   * tab.
-   */
-
-  // Delete course from Firestore
-  const handleDeleteCourse = async (courseId: string) => {
-    if (!selectedResort) return;
-    try {
-      await deleteDoc(doc(db, "resorts", selectedResort, "courses", courseId));
-      setCourses((prevCourses) =>
-        prevCourses.filter((course) => course.id !== courseId)
-      );
-      setSelectedCourse(null);
-      setSelectedSeason(null);
-    } catch (error) {
-      console.error("Error deleting course: ", error);
-    }
-  };
-
-  // Delete season from Firestore
-  const handleDeleteSeason = async (seasonId: string) => {
-    if (!selectedResort || !selectedCourse) return;
-    try {
-      await deleteDoc(
-        doc(
-          db,
-          "resorts",
-          selectedResort,
-          "courses",
-          selectedCourse,
-          "seasons",
-          seasonId
-        )
-      );
-      setSeasons((prevSeasons) =>
-        prevSeasons.filter((season) => season.id !== seasonId)
-      );
-      setSelectedSeason(null);
-    } catch (error) {
-      console.error("Error deleting season: ", error);
-    }
-  };
-
   const resortName =
     resorts.find((r) => r.id === selectedResort)?.name ?? onlyResort?.name ?? "";
   const nav = NAV.filter((n) => n.id !== "resorts" || mayCreateResorts(who));
@@ -673,9 +389,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
 
   const pickResort = (id: string) => {
     setSelectedResort(id || null);
-    setPromoCodes([]);
-    setSelectedCourse(null);
-    setSelectedSeason(null);
   };
 
   return (

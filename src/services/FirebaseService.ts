@@ -27,13 +27,7 @@ import {
   Functions,
 } from "firebase/functions";
 
-import {
-  getStorage,
-  connectStorageEmulator,
-  ref,
-  uploadBytes,
-  getDownloadURL,
-} from "firebase/storage";
+import { getStorage, connectStorageEmulator } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDuV2weROSjrpxjtDvGI0o1vkVAWjeMKas",

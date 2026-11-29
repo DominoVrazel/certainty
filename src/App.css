@@ -27,132 +27,16 @@ button:hover {
   background-color: #ebebeb !important; /* Match with button hover */
 }
 
-.card-header {
-  display: flex; /* Use flexbox for layout */
-  justify-content: space-between; /* Space between left and right elements */
-  align-items: center; /* Center vertically */
-  padding-top: 0.5vw !important;
-  padding-bottom: 0.5vw !important;
-  background-color: #f8f8f8 !important;
-}
-
 .nav {
   display: flex; /* Use flex to layout nav items */
   align-items: center;
   /* Match with your text color */
 }
 
-.navleft {
-  display: flex;
-  align-items: center !important;
-  align-content: center !important;
-  margin-left: 2.5vw !important; /* Match with your text color */
-  width: 70% !important;
-}
-
-.navleft-p {
-  display: flex;
-  text-align: right;
-  margin-top: auto;
-  margin-bottom: auto;
-  margin-left: 6vw;
-  font-size: 0.9vw;
-  font-family: "DM Sans", sans-serif;
-  font-weight: 500; /* Medium 500 variant */
-  position: relative;
-}
-
-.navleft-p::after {
-  content: "";
-  display: block;
-  width: 0.1vw;
-  height: 100%;
-  background-color: black; /* Adjust the color as needed */
-  position: absolute;
-  right: -0.6vw; /* Adjust the position as needed */
-  top: 0;
-}
-
-.resort-logo {
-  transition: transform 0.3s ease;
-  max-width: 15vw;
-  max-height: 2.5vw;
-}
-
-.resort-logo:hover {
-  transform: scale(1.1);
-}
-
-.navleft ul {
-  display: flex;
-  flex-wrap: wrap; /* Allow items to wrap to the next line */
-  align-items: center !important;
-  align-content: center !important;
-  gap: 0.2rem 4rem !important;
-  width: 100% !important;
-  height: 100% !important;
-  list-style: none; /* Remove list item dots */
-  margin-top: 0.75vw !important;
-}
-
-.navright {
-  padding-right: 3vw;
-  display: flex; /* Use flexbox to align elements side by side */
-  align-items: center; /* Align items vertically */
-  gap: 10px; /* Space between the greeting and the dropdown */
-}
-
 .nav-item {
   align-items: center !important; /* Add some margin on the right side */
   align-content: center !important; /* Add some margin on the right side */
   text-align: center !important;
-}
-
-.nav-admin {
-  color: rgb(48, 48, 48) !important;
-  background-color: #e2e2e2;
-  text-decoration: none !important;
-  font-weight: 500;
-  padding-left: 0.7vw !important;
-  padding-right: 0.7vw !important;
-  padding-top: 0.3vw !important;
-  padding-bottom: 0.5vw !important;
-  border-radius: 10px !important;
-  font-size: 0.9vw !important;
-}
-
-.nav-resort {
-  color: inherit !important;
-  text-decoration: none !important;
-  font-weight: 500;
-  padding-left: 0.5vw !important;
-  padding-right: 0.5vw !important;
-  font-size: 0.9vw !important;
-  align-items: center !important; /* Add some margin on the right side */
-  align-content: center !important;
-}
-
-.nav-resort:hover {
-  padding-top: 0.3vw !important;
-
-  padding-left: 0.5vw !important;
-  text-decoration: underline !important;
-  text-underline-offset: 0.5em;
-  text-decoration-thickness: 2px !important;
-
-  color: #757575 !important;
-  margin-left: -0vw !important;
-}
-
-.user-greeting {
-  font-size: 0.8vw !important; /* Adjust font size if necessary */
-  font-weight: 500 !important;
-  margin-right: 10px; /* Add some margin on the right side */
-}
-
-.user-icon {
-  margin-right: 0.5vw; /* Adjust the margin as needed */
-  font-size: 1.2vw;
 }
 
 .dropdown {
@@ -170,59 +54,6 @@ button:hover {
   align-items: center !important; /* Add some margin on the right side */
   align-content: center !important;
   font-size: 0.9vw !important;
-}
-
-.nav-course {
-  color: inherit;
-  text-decoration: none;
-  font-weight: 500;
-  padding-left: 0.5vw;
-  padding-right: 0.5vw;
-}
-
-.nav-course:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.5em;
-  text-decoration-thickness: 2px;
-  color: #757575;
-}
-
-.ForgottenPassDropdown {
-  margin-top: 1vw;
-  background-color: #f3f3f3;
-  padding-left: 1vw;
-  padding-right: 1vw;
-  padding-top: 1vw;
-  padding-bottom: 1vw;
-  border-radius: 10px;
-}
-
-.SendForgottenPass {
-  padding: 0.5vw;
-  font-size: 0.8vw;
-  font-weight: 500;
-  background-color: #3b9238;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-.SendForgottenPass:hover {
-  background-color: #297427 !important;
-}
-
-.CancelForgottenPass {
-  padding: 0.5vw;
-  font-size: 0.8vw;
-  font-weight: 500;
-  background-color: #4f84e7;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-.CancelForgottenPass:hover {
-  background-color: #3963b3 !important;
 }
 
 .ForgottenPassCon {
@@ -271,17 +102,11 @@ button:hover {
 }
 
 @media screen and (max-width: 768px) {
-  .user-greeting {
-    display: none;
-  }
+  
 
-  .account-text {
-    display: none;
-  }
+  
 
-  .user-icon {
-    font-size: 4.5vw;
-  }
+  
 
   .btn-success {
     background-color: rgba(255, 255, 255, 0) !important;
@@ -303,16 +128,9 @@ button:hover {
     display: none;
   }
 
-  .navleft-p {
-    margin-left: 1vw;
-    font-size: 1.8vw;
-  }
+  
 
-  .resort-logo {
-    transition: transform 0.3s ease;
-    max-width: 15vw;
-    max-height: 4vw;
-  }
+  
 
   .nav-item {
   }

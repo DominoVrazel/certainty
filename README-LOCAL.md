@@ -131,6 +131,21 @@ superadministrator with `SEED_SUPERADMIN`.
 | `npm run bench` | Count the round trips the calendar and the admin list cost. |
 | `npm run deploy` | Deploy hosting only. |
 
+### When the stack will not start
+
+- **"No local emulator data found"** although you never deleted anything: the
+  emulators save on exit into a `firebase-export-*` folder, and
+  `scripts/finalize-export.mjs` moves it to `.emulator-data` once they are
+  gone. A stack that was killed rather than stopped never got that far. Run
+  `node scripts/finalize-export.mjs` — it takes the newest export — then
+  `npm run dev` again.
+- **A second checkout on another port** (a worktree on 5173, say) shares
+  `node_modules` and with it Vite's dependency cache. Start the two Vites
+  together and they can pre-bundle React twice: the page stays blank with
+  "Invalid hook call" in the console. Stop the second one, make sure its
+  process is gone (`netstat -ano | findstr :5173`), and start it again once
+  the first is up.
+
 ## Trying the migration
 
 ```bash

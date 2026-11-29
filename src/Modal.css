@@ -9,19 +9,6 @@
   z-index: 1000 !important; /* Ensure it stays below modal if needed */
 }
 
-.modal-overlay {
-  position: fixed; /* Cover entire screen */
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(253, 253, 253, 0.5); /* Semi-transparent black */
-  display: flex;
-  justify-content: center; /* Center modal */
-  align-items: center; /* Center modal vertically */
-  z-index: 1000; /* Ensure it appears above everything else */
-}
-
 .modal-container {
   background-color: rgb(247, 247, 247);
   border-radius: 8px;
@@ -109,26 +96,8 @@ input {
   margin-top: 1vw;
 }
 
-.ResDelButton {
-  padding: 0.6vw;
-  font-size: 0.9vw;
-  font-weight: 500;
-  background-color: rgba(179, 61, 15, 0.856);
-  color: white;
-  border: none;
-  border-radius: 0.5vw;
-  cursor: pointer;
-  margin-top: 0.5vw;
-  width: 100%;
-}
-
 .RegButton:hover {
   background-color: #3963b3 !important;
-  box-shadow: none !important;
-}
-
-.ResDelButton:hover {
-  background-color: rgba(128, 42, 9, 0.7) !important;
   box-shadow: none !important;
 }
 
@@ -402,8 +371,7 @@ input {
     font-size: 1.75rem;
   }
 
-  .RegButton,
-  .ResDelButton {
+  .RegButton {
     font-size: 1rem;
   }
 

@@ -31,7 +31,7 @@ import ZSLLogo from "./assets/images/Logo-ZSL.png";
 
 import "./App.css";
 import "./Modal.css";
-import { collection, getDocs, doc } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 
 /**
  * Split out of the main bundle.

@@ -9,7 +9,6 @@ import {
   onSnapshot,
   query,
   runTransaction,
-  updateDoc,
   serverTimestamp,
   Timestamp,
   where,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { loginUser } from "../services/FirebaseService";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../services/FirebaseService";
@@ -14,12 +14,6 @@ function LoginModal() {
   const [notice, setNotice] = useState<string | null>(null);
 
   //const navigate = useNavigate();
-
-  // Check if user is already logged in when the component mounts
-  useEffect(() => {
-    const loggedInUser = localStorage.getItem("userEmail");
-    const userFirstName = localStorage.getItem("userFirstName");
-  }, []);
 
   // Function to handle login logic
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -47,35 +41,6 @@ function LoginModal() {
       }
     } catch (error) {
       setErrorMessage("Chyba pri prihlasovaní. Skúste znova."); // Set error message if login fails
-    }
-  };
-
-  const sendEmail = async (
-    subject: string,
-    recipient: string,
-    emailIdentifier: string,
-    uuid: string
-  ) => {
-    const sendEmailFunction = httpsCallable<{
-      emailData: {
-        recipient: string;
-        subject: string;
-        emailIdentifier: string;
-        uuid: string;
-      };
-    }>(functions, "sendEmail");
-    try {
-      const result = await sendEmailFunction({
-        emailData: {
-          recipient,
-          subject,
-          emailIdentifier,
-          uuid,
-        },
-      });
-      console.log("Email sent:", result);
-    } catch (error) {
-      console.error("Error sending email:", error);
     }
   };
 

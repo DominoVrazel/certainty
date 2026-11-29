@@ -204,12 +204,19 @@ reconciles that direction too, by signing out.
 
 ## Known issues — need fixing
 
-### 1. The admin screen is still one 1000-line component
+### 1. The admin screen still holds its settings inline
 
-The redesign split the screen into sections, but `AdminPage.tsx` still holds
-the settings, the user list, the role select and the shell itself. The slope
-list, season week and monthly report are already their own components under
-`src/components/admin/`; the rest would follow the same way.
+`AdminPage.tsx` is down to about 750 lines: the shell, the sidebar and the
+resort settings (automatic confirmation, deadlines). The slope list, season
+week, monthly report, user list and contact panel are their own components
+under `src/components/admin/`; the settings block would follow the same way.
+
+The legacy stylesheets (`App.css`, `AdminPage.css`, `Calendar.css`,
+`ResortPage.css`, `Modal.css`) were pruned of every rule whose class nothing
+renders any more, about 1 500 lines. What is left still matters — including
+the global `button:hover`, `.block` and `.btn-primary` rules the `ad-`/`rc-`
+prefixes exist to dodge. `tsc --noUnusedLocals` comes back clean; keep it that
+way when removing a screen.
 
 Smaller, still open: no email when the owner leaves a shared training, and none
 when the resort un-confirms one.
