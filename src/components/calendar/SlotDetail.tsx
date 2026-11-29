@@ -155,7 +155,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
       )}
       {slot.closedToClub && !slot.clubLocked && (
         <p className="rc-note" data-testid="cutoff-note">
-          Zmeny sú uzavreté. Rezerváciu môžete meniť a rušiť do{" "}
+          Zmeny sú uzavreté. Rezerváciu bolo možné meniť a rušiť najneskôr{" "}
           {describeCutoff(cutoffs, "change")}. Potrebujete ešte niečo zmeniť?
           Ozvite sa stredisku.
         </p>

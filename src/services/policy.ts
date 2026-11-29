@@ -125,11 +125,20 @@ function beyond(
   return startAtMs - mins * MINUTE_MS > nowMs;
 }
 
-/** "2 hodiny", "90 minút" — for telling a club what the limit actually is. */
+/**
+ * What the limit actually is, for telling a club: "2 hodiny pred začiatkom",
+ * "do konca predchádzajúceho dňa". Every caller puts "najneskôr" in front.
+ *
+ * The "day" mode used to describe itself as "v deň tréningu", which says a
+ * club may book on the day — the exact thing `mayBook` refuses, since it
+ * wants `dateIso > todayIso`. The screen and the rule contradicting each
+ * other is the failure this codebase keeps producing, and here it was the
+ * sentence that was wrong, not the check.
+ */
 export function describeCutoff(cutoffs: ResortCutoffs, which: "booking" | "change"): string {
   const mode = which === "booking" ? cutoffs.bookingCutoffMode : cutoffs.changeCutoffMode;
   const mins = which === "booking" ? cutoffs.bookingCutoffMinutes : cutoffs.changeCutoffMinutes;
-  if (mode === "day") return "v deň tréningu";
+  if (mode === "day") return "do konca predchádzajúceho dňa";
   if (mins % 60 === 0) {
     const h = mins / 60;
     return `${h} ${h === 1 ? "hodinu" : h < 5 ? "hodiny" : "hodín"} pred začiatkom`;
