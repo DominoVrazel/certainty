@@ -714,22 +714,13 @@
   border-radius: 3px;
   border: 1px solid var(--rc-line-strong);
 }
-/* Free and booked are both light, so the legend says it the way the cards
-   do: free carries the green, booked the plain grey line. */
+/* Free and booked are both light, so the legend tells them apart by the
+   frame rather than the fill: free is drawn in green, booked in the plain
+   grey line. The dot that used to sit inside the free swatch is gone — at
+   14×12 px it read as a speck rather than as the card's status dot. */
 .rc-sw.free {
   background: var(--rc-cell-free);
-  border-color: #9fcbb0;
-  position: relative;
-}
-.rc-sw.free::after {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 3px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--rc-free);
+  border-color: var(--rc-free);
 }
 .rc-sw.booked {
   background: var(--rc-cell-booked);
