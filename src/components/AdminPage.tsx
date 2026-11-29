@@ -17,7 +17,7 @@ import AddPromocodes from "./AddPromocodes";
 import ImageUpload from "./ImageUpload";
 
 import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
-import { auth, authReady, db, logoutUser } from "../services/FirebaseService";
+import { authReady, db, logoutUser } from "../services/FirebaseService";
 import {
   explainFirebaseError,
   readWithRetry,
@@ -31,15 +31,12 @@ import Dropdown from "react-bootstrap/Dropdown";
 import { READ_ONLY } from "../services/maintenance";
 import ResortList from "./admin/ResortList";
 import ResortContactPanel from "./admin/ResortContactPanel";
+import UserList from "./admin/UserList";
 import { useAdminIdentity } from "../hooks/useAdminIdentity";
 import {
   administeredResorts,
   fixedResort,
-  identityFrom,
-  mayAssignRoles,
-  mayChangeRole,
   mayCreateResorts,
-  mayGrant,
   needsResortAssignment,
   type AdminIdentity,
 } from "../services/roles";
@@ -395,7 +392,7 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
   };
 
   /** Which role a row in the user list currently holds, as the select sees it. */
-  const roleValue = (u: User) =>
+  const roleValue = (u: Pick<User, "isAdmin" | "isSuperAdmin" | "resortId">) =>
     u.isSuperAdmin ? "super" : u.isAdmin ? `admin:${u.resortId ?? ""}` : "club";
 
   /**
@@ -966,98 +963,14 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
             )}
 
             {current.id === "users" && (
-              <section className="ad-panel">
-                <div className="ad-panel-head">
-                  <div>
-                    <h2 className="ad-panel-title">Registrovaní používatelia</h2>
-                    <p className="ad-panel-sub">
-                      <span className="ad-num">{users.length}</span> účtov
-                    </p>
-                  </div>
-                </div>
-                {users.length === 0 ? (
-                  <p className="ad-empty">Žiadni užívatelia</p>
-                ) : (
-                  <div className="ad-table-wrap">
-                    <table className="ad-table" data-testid="users-list">
-                      <thead>
-                        <tr>
-                          <th>Meno</th>
-                          <th>E-mail</th>
-                          <th>Telefón</th>
-                          <th>Klub</th>
-                          <th>ZSL číslo</th>
-                          <th>Rola</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {users.map((user) => (
-                          <tr key={user.id}>
-                            <td>
-                              {user.firstName} {user.secondName}
-                            </td>
-                            <td>{user.email}</td>
-                            <td className="ad-num">{user.tel_number}</td>
-                            <td>{user.sportClub}</td>
-                            {user.ZSL_code ? (
-                              <td className="ad-num">{user.ZSL_code}</td>
-                            ) : (
-                              <td className="muted">nezadané</td>
-                            )}
-                            <td>
-                              {/* What this person may give this account; everybody
-                                  else sees what the account is. */}
-                              {mayChangeRole(
-                                who,
-                                identityFrom(user),
-                                user.id === auth.currentUser?.uid
-                              ) ? (
-                                <select
-                                  className="ad-select user-role-select"
-                                  style={{ height: 32, minWidth: 210 }}
-                                  aria-label={`Rola pre ${user.email}`}
-                                  value={roleValue(user)}
-                                  disabled={savingRole === user.id}
-                                  onChange={(e) => changeUserRole(user.id, e.target.value)}
-                                >
-                                  <option value="club">klub</option>
-                                  {resorts
-                                    .filter((resort) =>
-                                      mayGrant(who, {
-                                        isAdmin: true,
-                                        isSuperAdmin: false,
-                                        resortId: resort.id,
-                                      })
-                                    )
-                                    .map((resort) => (
-                                      <option key={resort.id} value={`admin:${resort.id}`}>
-                                        administrátor — {resort.name}
-                                      </option>
-                                    ))}
-                                  {user.isAdmin && !user.resortId && !user.isSuperAdmin && (
-                                    <option value="admin:">administrátor — bez strediska</option>
-                                  )}
-                                  {mayAssignRoles(who) && (
-                                    <option value="super">správca systému</option>
-                                  )}
-                                </select>
-                              ) : user.isAdmin ? (
-                                <span className="user-role">
-                                  {user.isSuperAdmin
-                                    ? "správca systému"
-                                    : `administrátor${user.resortId ? ` — ${user.resortId}` : ""}`}
-                                </span>
-                              ) : (
-                                <span className="ad-hint">klub</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
+              <UserList
+                users={users}
+                who={who}
+                resorts={resorts}
+                savingRole={savingRole}
+                roleValue={roleValue}
+                onChangeRole={changeUserRole}
+              />
             )}
           </div>
         </main>

@@ -134,6 +134,9 @@ someone who has a choice to make.
   links are in a "Môj účet" menu like the user view's. Sticky only works
   because `html, body` in `AdminPage.css` are `overflow-x: clip` — `hidden`
   made the body a scroll container and nothing inside could stick.
+- Používatelia is `admin/UserList.tsx`: twenty to a page, with a search over
+  name, e-mail, club, phone and ZSL number that ignores case and diacritics.
+  A spec that needs one account searches for it — it may not be on page one.
 - `admin/SeasonWeek.tsx` — "Rezervácie v sezóne" on Prehľad: a week of the
   chosen slope and season, live, with cancel (inline confirm), edit, and a
   "⋯" menu for confirm, un-confirm, detail and move. It opens on the season

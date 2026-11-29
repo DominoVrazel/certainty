@@ -65,12 +65,18 @@ test("a resort administrator is never asked which resort", async ({ page }) => {
   const users = page.getByTestId("users-list");
   await expect(users).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".user-role-select").first()).toBeVisible();
-  await expect(users.locator("tr", { hasText: RESORT_ADMIN }).locator("select")).toHaveCount(0);
-  await expect(users.locator("tr", { hasText: ADMIN_EMAIL }).locator("select")).toHaveCount(0);
   await expect(page.locator(".user-role-select").first().locator("option")).toHaveText([
     "klub",
     "administrátor — Bachledka",
   ]);
+  // The list is a page at a time, so find each account first.
+  const search = page.getByLabel("Hľadať používateľa");
+  for (const account of [RESORT_ADMIN, ADMIN_EMAIL]) {
+    await search.fill(account);
+    const row = users.locator("tr", { hasText: account });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator("select")).toHaveCount(0);
+  }
 });
 
 test("the superadministrator keeps the choice, and hands out roles", async ({
@@ -90,7 +96,9 @@ test("the superadministrator keeps the choice, and hands out roles", async ({
   await openAdminSection(page, "Používatelia");
   const roles = page.locator(".user-role-select").first();
   await expect(roles).toBeVisible({ timeout: 30_000 });
-  // The resort's own administrator shows as exactly that.
+  // The resort's own administrator shows as exactly that — found by search,
+  // since the list is a page at a time.
+  await page.getByLabel("Hľadať používateľa").fill(RESORT_ADMIN);
   await expect(
     page
       .getByTestId("users-list")

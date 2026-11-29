@@ -194,7 +194,6 @@
 }
 .ad-side-foot {
   margin-top: auto;
-  border-top: 1px solid var(--line);
   padding: 14px 8px 0;
   display: flex;
   flex-direction: column;
@@ -789,6 +788,61 @@ textarea.ad-input {
 }
 .ad-table td.muted {
   color: var(--muted);
+}
+
+/* ---- user list: search, compact rows, pages ---- */
+.ad-search {
+  position: relative;
+  flex: 0 1 300px;
+  min-width: 200px;
+  margin: 0;
+}
+.ad-search i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ad-search .ad-input {
+  padding-left: 34px !important;
+}
+.ad-users td {
+  vertical-align: middle;
+}
+.ad-users .nm {
+  display: block;
+  font-weight: 500;
+}
+.ad-users .em {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ad-select.sm {
+  width: auto;
+  min-width: 150px;
+  height: 32px;
+  font-size: 14px !important;
+}
+.ad-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.ad-pager-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* ---- key-value lists (detail windows) ---- */

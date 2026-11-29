@@ -169,6 +169,22 @@ test.describe("admin", () => {
       timeout: 30_000,
     });
 
+    // Twenty to a page, with the next page a click away.
+    const rows = page.getByTestId("users-list").locator("tbody tr");
+    expect(await rows.count()).toBeLessThanOrEqual(20);
+    const next = page.getByRole("button", { name: /Ďalšia/ });
+    if (await next.isEnabled()) {
+      const first = await rows.first().textContent();
+      await next.click();
+      await expect(page.getByText(/Strana 2 z \d+/)).toBeVisible();
+      await expect(rows.first()).not.toHaveText(first ?? "");
+    }
+
+    // Search narrows it, ignoring case and diacritics.
+    await page.getByLabel("Hľadať používateľa").fill(ADMIN_EMAIL.toUpperCase());
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(ADMIN_EMAIL);
+
     const denied: string[] = [];
     page.on("console", (m) => {
       if (/permission|insufficient/i.test(m.text())) denied.push(m.text());
