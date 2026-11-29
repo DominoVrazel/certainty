@@ -1,205 +1,119 @@
 import React, { useState } from "react";
 import Modal from "./Modal";
 import whatsapp_skupina_QR from "../assets/images/whatsapp_skupina_QR.png";
-import zrusenie_mojej_rezervacie from "../assets/images/zrusenie_mojej_rezervacie.png";
-import uprava_zmazanie_pridanej_rezervacie from "../assets/images/uprava_zmazanie_pridanej_rezervacie.png";
-import uprava_zmazanie_pridanej_rezervacie_2 from "../assets/images/uprava_zmazanie_pridanej_rezervacie_2.png";
-import uprava_mojej_rezervacie from "../assets/images/uprava_mojej_rezervacie.png";
+import { describeCutoff, type ResortCutoffs } from "../services/policy";
 
 interface ShowInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
   /** The resort's contact address, from Nastavenia strediska. */
   contactEmail?: string;
+  /** The resort's own deadlines, so the guide cannot contradict the calendar. */
+  cutoffs: ResortCutoffs;
 }
 
-const ShowInfoModal: React.FC<ShowInfoModalProps> = ({ isOpen, onClose, contactEmail }) => {
-  const email = contactEmail || "skola@bachledka.sk";
-  const [activeTab, setActiveTab] = useState<string>("tab1");
+type Tab = "booking" | "changes" | "contact";
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case "tab1":
-        return (
-          <div className="tab-content">
-            <p className="article-heading">
-              V prípade otázok píšte na emailovú adresu:{" "}
-              <b>{email}</b>{" "}
-            </p>
-            <p className="article-heading">
-              Pre <b>najaktúalnejšie informácie</b> pridajte sa do našej{" "}
-              <b>Whatsapp skupiny</b>.
-            </p>
-            <img
-              src={whatsapp_skupina_QR}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginTop: "-2vw",
-              }}
-            />
-          </div>
-        );
-      case "tab2":
-        return (
-          <div className="tab-content">
-            <h3 className="article-heading">
-              <b>
-                Ak je rezerácia potvrdená strediskom, nie je možné ju zmazať. Ak
-                chcete rezerváciu zmazať kontaktujte nás na {email}
-              </b>
-            </h3>
-            <h3 className="article-heading">
-              Ak ste danú rezerváciu vytvorili.
-            </h3>
-            <p className="number-steps">
-              1. jednoducho kliknite na tlačidlo{" "}
-              <b>"zmazať svoju rezerváciu"</b>
-            </p>
-            <img
-              src={zrusenie_mojej_rezervacie}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginLeft: "auto",
-                marginRight: "auto",
-              }}
-            />
-            <h3 className="article-heading">
-              Ak ste sa ku danej rezervácii pridali.
-            </h3>
-            <p className="number-steps">
-              1. kliknite na tlačidlo <b>"editovať rezerváciu"</b>
-            </p>
-            <img
-              src={uprava_zmazanie_pridanej_rezervacie}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginLeft: "auto",
-                marginRight: "auto",
-              }}
-            />
-            <p className="number-steps">
-              2. vyberte možnosť <b>"zmazať rezerváciu"</b>
-            </p>
-            <img
-              src={uprava_zmazanie_pridanej_rezervacie_2}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginLeft: "auto",
-                marginRight: "auto",
-                marginTop: "-1vw",
-              }}
-            />
-          </div>
-        );
-      case "tab3":
-        return (
-          <div className="tab-content">
-            <h3 className="article-heading">
-              Ak ste danú rezerváciu vytvorili.
-            </h3>
-            <p className="number-steps">
-              1. jednoducho kliknite na tlačidlo <b>"upraviť rezerváciu"</b>
-            </p>
-            <img
-              src={uprava_mojej_rezervacie}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginLeft: "auto",
-                marginRight: "auto",
-              }}
-            />
-            <h3 className="article-heading">
-              Ak ste sa ku danej rezervácii pridali.
-            </h3>
-            <p className="number-steps">
-              1. kliknite na tlačidlo <b>"editovať rezerváciu"</b>
-            </p>
-            <img
-              src={uprava_zmazanie_pridanej_rezervacie}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginLeft: "auto",
-                marginRight: "auto",
-              }}
-            />
-            <p className="number-steps">
-              2. upravte svoju rezerváciu a kliknite na tlačidlo <b>"Uložiť"</b>
-            </p>
-            <img
-              src={uprava_zmazanie_pridanej_rezervacie_2}
-              alt="Informative"
-              className="info-image"
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                display: "block",
-                marginLeft: "auto",
-                marginRight: "auto",
-                marginTop: "-1vw",
-              }}
-            />
-          </div>
-        );
-      default:
-        return null;
-    }
-  };
+const TABS: { id: Tab; label: string }[] = [
+  { id: "booking", label: "Rezervácia" },
+  { id: "changes", label: "Úprava a zrušenie" },
+  { id: "contact", label: "Kontakt" },
+];
+
+/**
+ * "Návod ako postupovať" — three tabs of text.
+ *
+ * It used to be nine cropped screenshots of an interface that no longer
+ * exists, captioned with button names the redesign renamed. A screenshot of a
+ * screen is the one kind of documentation that cannot be kept true by the
+ * compiler, and this one had already drifted.
+ *
+ * The deadlines come from `describeCutoff`, the same call the calendar and the
+ * slot detail make. A guide that says "deň vopred" while the resort set 120
+ * minutes is the screen and the database disagreeing about what is allowed —
+ * in prose, where nothing would catch it.
+ */
+const ShowInfoModal: React.FC<ShowInfoModalProps> = ({
+  isOpen,
+  onClose,
+  contactEmail,
+  cutoffs,
+}) => {
+  const [tab, setTab] = useState<Tab>("booking");
 
   return (
     <Modal show={isOpen} onClose={onClose}>
-      <div className="info-modal-content">
-        <h2 className="info-modal-heading">Návod ako postupovať</h2>
-        <div className="tabs-menu">
-          <button
-            className="tabs-menu-button"
-            onClick={() => setActiveTab("tab1")}
-          >
-            Úvod
-          </button>
-          <button
-            className="tabs-menu-button"
-            onClick={() => setActiveTab("tab2")}
-          >
-            Zrušenie rezervácie
-          </button>
-          <button
-            className="tabs-menu-button"
-            onClick={() => setActiveTab("tab3")}
-          >
-            Úprava rezervácie
-          </button>
+      <div className="help-modal">
+        <h2 className="help-title">Návod ako postupovať</h2>
+
+        <div className="help-tabs" role="tablist" aria-label="Návod">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              className={`help-tab${tab === id ? " is-active" : ""}`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <div className="tab-content">{renderContent()}</div>
-        {/* <p>This is some plain text to display in the modal.</p>
-        <img
-          src={whatsapp_skupina_QR}
-          alt="Informative"
-          className="info-image"
-        /> */}
+
+        <div className="help-body" role="tabpanel">
+          {tab === "booking" && (
+            <>
+              <ol className="help-steps">
+                <li>Vyberte zjazdovku a deň.</li>
+                <li>
+                  Kliknite na voľný blok a potom na <b>Rezervovať</b>.
+                </li>
+                <li>
+                  Vyplňte počet pretekárov, trénerov a lístkov. Ak na tréningu
+                  ešte zostane miesto, iný klub sa k nemu môže pridať.
+                </li>
+              </ol>
+              <p className="help-hint">
+                Rezervovať sa dá najneskôr {describeCutoff(cutoffs, "booking")}.
+              </p>
+            </>
+          )}
+
+          {tab === "changes" && (
+            <>
+              <p>
+                Kliknite na svoj tréning. V jeho detaile ho upravíte alebo
+                zrušíte. Ak sú na tréningu aj iné kluby, len sa z neho
+                odhlásite a tréning im zostane.
+              </p>
+              <p className="help-hint">
+                Meniť a rušiť sa dá najneskôr {describeCutoff(cutoffs, "change")}.
+                Rezerváciu, ktorú potvrdilo stredisko, už meníte cez stredisko.
+              </p>
+            </>
+          )}
+
+          {tab === "contact" && (
+            <>
+              {contactEmail && (
+                <p>
+                  Otázky posielajte na{" "}
+                  <a href={`mailto:${contactEmail}`}>
+                    <b>{contactEmail}</b>
+                  </a>
+                  .
+                </p>
+              )}
+              <p>Najaktuálnejšie informácie sú vo WhatsApp skupine strediska.</p>
+              <img
+                src={whatsapp_skupina_QR}
+                alt="QR kód WhatsApp skupiny strediska"
+                className="help-qr"
+              />
+            </>
+          )}
+        </div>
       </div>
     </Modal>
   );

@@ -423,3 +423,97 @@
     grid-column: 1 / -1 !important;
   }
 }
+
+/* ---------------------------------------------------------- Návod ---
+ *
+ * "Návod ako postupovať" (ShowInfoModal). Three tabs of text, where there
+ * used to be nine screenshots of an interface this redesign replaced.
+ * `.app-modal h2` already styles the title.
+ */
+.app-modal .help-modal {
+  font-family: "Noto Sans", sans-serif;
+  color: #121820;
+}
+
+.app-modal .help-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e2e6eb;
+}
+
+.app-modal .help-tab {
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: #5b6573;
+  cursor: pointer;
+  /* The row has to survive three Slovak labels on a 320 px screen. */
+  white-space: nowrap;
+}
+
+.app-modal .help-tab:hover {
+  background: #f4f6f8;
+  color: #121820;
+}
+
+.app-modal .help-tab.is-active {
+  border-bottom-color: #1a6191;
+  background: #eef4f8;
+  font-weight: 600;
+  color: #1a6191;
+}
+
+.app-modal .help-body {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.app-modal .help-body p {
+  margin: 0 0 10px;
+}
+
+.app-modal .help-body a {
+  color: #1a6191;
+}
+
+.app-modal .help-steps {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.app-modal .help-steps li {
+  margin-bottom: 6px;
+}
+
+.app-modal .help-hint {
+  margin-top: 12px !important;
+  padding-top: 10px;
+  border-top: 1px solid #e2e6eb;
+  font-size: 13.5px;
+  color: #5b6573;
+}
+
+.app-modal .help-qr {
+  display: block;
+  max-width: 180px;
+  width: 100%;
+  height: auto;
+  margin-top: 4px;
+}
+
+@media screen and (max-width: 480px) {
+  /* Three tabs do not fit; let the row scroll rather than wrap into a
+     two-line block that pushes the text off a short screen. */
+  .app-modal .help-tabs {
+    overflow-x: auto;
+  }
+  .app-modal .help-tab {
+    padding: 8px 10px;
+    font-size: 13.5px;
+  }
+}

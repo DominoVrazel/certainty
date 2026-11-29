@@ -1121,6 +1121,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
             <ShowInfoModal
               isOpen={isShowInfoModalOpen}
               contactEmail={contact.email}
+              cutoffs={cutoffs}
               onClose={() => setisShowInfoModalOpen(false)}
             />
           )}

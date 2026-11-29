@@ -380,3 +380,51 @@ input {
     min-height: 2.5rem;
   }
 }
+
+/* ------------------------------------------------------- tooltips ---
+ *
+ * The ⓘ bubbles beside Heslo, Telefónne číslo, ZSL číslo and the ticket
+ * count.
+ *
+ * They were anchored to the icon and centred on it (`left: 50%;
+ * transform: translateX(-50%)`), so a 200 px box over an icon near a
+ * modal's edge hung outside the card — and `.modal-container` is
+ * `overflow: auto`, which cut it off. The password hint, the longest of
+ * them, lost its first few characters and read "deslo musí obsahovať".
+ *
+ * Anchoring to the field instead of the icon fixes it for every column:
+ * the bubble spans exactly the field it explains and so cannot leave the
+ * card, whichever side of the grid the field is on. The icon has to give
+ * up `position: relative` for that, or it stays the containing block.
+ */
+/* The three wrappers a field with a ⓘ actually uses: the reservation window
+   has `.form-group`, registration has `.mb3`, password recovery has `.pass1`. */
+.form-group,
+.mb3,
+.pass1 {
+  position: relative;
+}
+
+.form-group .info-icon,
+.mb3 .info-icon,
+.pass1 .info-icon {
+  position: static;
+}
+
+.form-group .info-icon::before,
+.mb3 .info-icon::before,
+.pass1 .info-icon::before {
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  transform: none;
+  width: auto;
+  max-width: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #121820;
+  box-shadow: 0 6px 18px rgba(18, 24, 32, 0.18);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+}
