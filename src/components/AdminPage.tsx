@@ -27,6 +27,7 @@ import SeasonWeek from "./admin/SeasonWeek";
 import "./admin/AdminDesign.css";
 import ZSLLogo from "../assets/images/Logo-ZSL.png";
 import { Link } from "react-router-dom";
+import Dropdown from "react-bootstrap/Dropdown";
 import { READ_ONLY } from "../services/maintenance";
 import ResortList from "./admin/ResortList";
 import ResortContactPanel from "./admin/ResortContactPanel";
@@ -715,9 +716,43 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
 
       <div className="ad-shell">
         <aside className="ad-side">
-          <Link to="/" className="ad-brand">
-            <img src={ZSLLogo} alt="Zväz slovenského lyžovania" />
-          </Link>
+          <div className="ad-side-top">
+            <Link to="/" className="ad-brand">
+              <img src={ZSLLogo} alt="Zväz slovenského lyžovania" />
+            </Link>
+            {/* On a phone the sidebar's foot gives way to the account menu the
+                user view has, with who is signed in and as what added to it. */}
+            <div className="app-account ad-account-m">
+              <Dropdown align="end">
+                <Dropdown.Toggle id="ad-account" variant="account" className="app-account-btn">
+                  Môj účet
+                </Dropdown.Toggle>
+                <Dropdown.Menu>
+                  <Dropdown.ItemText className="ad-acc-who">
+                    <b>
+                      {firstName} {secondName}
+                    </b>
+                    <span>{localStorage.getItem("userEmail")}</span>
+                    <span>{roleLine}</span>
+                  </Dropdown.ItemText>
+                  <Dropdown.Divider />
+                  <Dropdown.Item
+                    as={Link}
+                    to={selectedResort ? `/resort/${selectedResort}` : "/"}
+                  >
+                    Zobraziť kalendár
+                  </Dropdown.Item>
+                  <Dropdown.Item as={Link} to="/account-settings">
+                    Nastavenia účtu
+                  </Dropdown.Item>
+                  <Dropdown.Divider />
+                  <Dropdown.Item className="ad-acc-logout" onClick={logout}>
+                    Odhlásiť
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown>
+            </div>
+          </div>
           <nav className="ad-nav" aria-label="Sekcie administrácie">
             <span className="ad-nav-label">Administrácia</span>
             {nav.map((n) => (
@@ -734,15 +769,23 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
             ))}
           </nav>
           <div className="ad-side-foot">
-            <span className="who">
-              {firstName} {secondName}
-            </span>
-            <span className="muted">{localStorage.getItem("userEmail")}</span>
-            <span className="muted">{roleLine}</span>
-            <Link to="/account-settings">Nastavenia účtu</Link>
-            <button type="button" className="ad-linkbtn muted" onClick={logout}>
-              Odhlásiť
-            </button>
+            {/* Who is signed in, and as what — together, apart from the links. */}
+            <div className="ad-foot-who">
+              <span className="who">
+                {firstName} {secondName}
+              </span>
+              <span className="muted">{roleLine}</span>
+            </div>
+            {/* The account's links, the same three the phone's Môj účet menu has. */}
+            <div className="ad-foot-actions">
+              <Link to={selectedResort ? `/resort/${selectedResort}` : "/"}>
+                Zobraziť kalendár
+              </Link>
+              <Link to="/account-settings">Nastavenia účtu</Link>
+              <button type="button" className="ad-linkbtn danger" onClick={logout}>
+                Odhlásiť
+              </button>
+            </div>
           </div>
         </aside>
 
@@ -771,11 +814,6 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                     ))}
                   </select>
                 </label>
-              )}
-              {selectedResort && (
-                <Link to={`/resort/${selectedResort}`} className="ad-btn ghost">
-                  Zobraziť kalendár
-                </Link>
               )}
             </div>
           </div>

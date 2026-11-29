@@ -158,12 +158,8 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
   };
   const dayNumbers = Array.from({ length: dayCount }, (_, i) => i + 1);
 
-  const suffix =
-    when === "current"
-      ? " · do dneška odtrénované, ďalej rezervované"
-      : when === "future"
-      ? " · zatiaľ len rezervácie"
-      : " · každý štvorček je jeden deň";
+  // Booked or free, whatever side of today a day is on.
+  const suffix = " · každý štvorček je jeden deň";
 
   return (
     <div className="ad-panel">
@@ -212,7 +208,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
           </p>
         </div>
       )}
-      {loading && <p className="ad-empty">Načítavam…</p>}
+      {loading && <p className="ad-empty rep-empty">Načítavam…</p>}
 
       {!loading && !error && (
         <>
@@ -233,7 +229,7 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
           </div>
 
           {rows.length === 0 ? (
-            <p className="ad-empty">
+            <p className="ad-empty rep-empty">
               {when === "future"
                 ? "Na tento mesiac zatiaľ nie je žiadna rezervácia."
                 : "V tomto mesiaci neprebehol žiadny tréning."}
@@ -242,8 +238,9 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
             <>
               <div className="rep-wrap">
                 <div className="rep-grid">
-                  <span />
-                  <div className="rep-axis" style={daysStyle} aria-hidden="true">
+                  {/* The day axis stays in view while the clubs scroll under it. */}
+                  <span className="rep-sticky" />
+                  <div className="rep-axis rep-sticky" style={daysStyle} aria-hidden="true">
                     {axisDays.map((d) => (
                       <span
                         key={d}
@@ -254,11 +251,13 @@ const MonthlyReport: React.FC<MonthlyReportProps> = ({ resortId }) => {
                       </span>
                     ))}
                   </div>
-                  <span />
+                  <span className="rep-sticky" />
 
                   {rows.map((r) => (
                     <React.Fragment key={r.club}>
-                      <div className="rep-club">{r.club}</div>
+                      <div className="rep-club" title={r.club}>
+                        {r.club}
+                      </div>
                       <div
                         className="rep-days"
                         style={daysStyle}

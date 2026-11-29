@@ -5,9 +5,12 @@
   margin: 0;
   padding: 0;
 }
+/* `clip`, not `hidden`: still no sideways scrolling, but `hidden` makes the
+   body a scroll container of its own, and then nothing inside can be sticky —
+   the admin sidebar scrolled away with the page. */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .AppBody {

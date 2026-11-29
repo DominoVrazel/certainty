@@ -221,7 +221,7 @@ const SeasonWeek: React.FC<SeasonWeekProps> = ({ resortId, courses: stored, auto
         <div className="ad-row">
           <select
             className="ad-select"
-            style={{ width: 200 }}
+            style={{ width: 220 }}
             aria-label="Zjazdovka"
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
@@ -235,7 +235,7 @@ const SeasonWeek: React.FC<SeasonWeekProps> = ({ resortId, courses: stored, auto
           </select>
           <select
             className="ad-select"
-            style={{ width: 170 }}
+            style={{ width: 180 }}
             aria-label="Sezóna"
             value={seasonId}
             onChange={(e) => {

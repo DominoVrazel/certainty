@@ -125,6 +125,15 @@ someone who has a choice to make.
   user view's windows. Pickers in the top bar and panel heads are the same
   field at 36 px, to sit with the buttons. No steppers: numbers are plain
   fields, as they are in the edit windows.
+- The monthly report's club list is a fixed height — six clubs, the rest
+  scroll under a sticky day axis — and an empty month keeps that height, so
+  the overview does not jump between months. Rows are fixed at 22 px for the
+  sum to hold; a long club name is cut with an ellipsis.
+- The sidebar is sticky at screen height, so its foot (name and role, then
+  Zobraziť kalendár, Nastavenia účtu, a red Odhlásiť) is always in view; on a phone the same
+  links are in a "Môj účet" menu like the user view's. Sticky only works
+  because `html, body` in `AdminPage.css` are `overflow-x: clip` — `hidden`
+  made the body a scroll container and nothing inside could stick.
 - `admin/SeasonWeek.tsx` — "Rezervácie v sezóne" on Prehľad: a week of the
   chosen slope and season, live, with cancel (inline confirm), edit, and a
   "⋯" menu for confirm, un-confirm, detail and move. It opens on the season

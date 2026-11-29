@@ -95,7 +95,14 @@
   flex-wrap: wrap;
   min-height: 100vh;
 }
+/* The sidebar holds still at the height of the screen while the page
+   scrolls, so the account and Odhlásiť at its foot are always in view. */
 .ad-side {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow-y: auto;
   flex: 1 1 220px;
   max-width: 240px;
   background: var(--surface);
@@ -104,6 +111,30 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+.ad-side-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* The phone's account menu; the sidebar foot does this job on a wide screen. */
+.ad-account-m {
+  display: none !important;
+}
+.ad-acc-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.ad-acc-who span {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .ad-brand {
   display: flex;
@@ -167,6 +198,22 @@
   gap: 8px;
   font-size: 13px;
 }
+.ad-side-foot {
+  gap: 14px;
+}
+.ad-foot-who {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ad-foot-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .ad-side-foot .who {
   font-weight: 600;
 }
@@ -185,6 +232,14 @@
 .ad-linkbtn.muted {
   color: var(--muted);
 }
+/* Signing out, in red here and in the phone's Môj účet menu. */
+.ad-linkbtn.danger,
+.app-account .dropdown-item.ad-acc-logout {
+  color: var(--gate-red);
+}
+.app-account .dropdown-item.ad-acc-logout:hover {
+  background: var(--danger-soft);
+}
 .ad-linkbtn:hover {
   text-decoration: underline;
 }
@@ -201,7 +256,9 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
-  padding: 22px 32px 18px;
+  /* The bar spans the screen, but its title and picker line up with the
+     centred 1400 px content below. */
+  padding: 22px max(32px, calc((100% - 1400px) / 2 + 32px)) 18px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
@@ -244,8 +301,10 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 1180px;
   width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 
 /* ---- panels ---- */
@@ -781,6 +840,9 @@ dl.ad-kv dd {
 /* ---- phone ---- */
 @media (max-width: 720px) {
   .ad-side {
+    position: static;
+    height: auto;
+    overflow: visible;
     flex-basis: 100%;
     max-width: none;
     border-right: 0;
@@ -798,8 +860,24 @@ dl.ad-kv dd {
   .ad-nav-item {
     width: auto;
   }
+  /* No site header on the admin screen: on a phone the account lives in the
+     same "Môj účet" menu as in the user view, and the foot goes. */
   .ad-side-foot {
     display: none;
+  }
+  .ad-account-m {
+    display: flex !important;
+  }
+  /* Pickers in a panel head take the full width rather than clipping. */
+  .ad-panel-head .ad-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .ad-panel-head .ad-row .ad-select {
+    width: 100% !important;
+    min-width: 0;
   }
   .ad-top {
     padding: 16px 14px 14px;
