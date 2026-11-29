@@ -144,7 +144,7 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
           </p>
         </div>
         <div className="ad-field">
-          <label htmlFor="rc-booking-email">E-mail pre rezervácie</label>
+          <label htmlFor="rc-booking-email">E-mail administrátora</label>
           <input
             id="rc-booking-email"
             className="ad-input"
@@ -164,7 +164,7 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
               ? notifyEmail === ""
                 ? "Bez adresy sa o novej rezervácii nedozviete."
                 : "Toto nie je platná e-mailová adresa."
-              : "Sem príde správa o každej novej rezervácii. Klubom sa nezobrazuje."}
+              : "Sem budú chodiť upozornenia na nové rezervácie. Klubom sa nezobrazuje."}
           </p>
         </div>
         {msg && (

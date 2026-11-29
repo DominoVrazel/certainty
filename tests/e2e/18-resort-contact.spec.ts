@@ -81,7 +81,7 @@ test("the booking address is its own, and moving it leaves the banner alone", as
   await page.locator("#settings-resort").selectOption("Bachledka");
 
   const panel = page.getByTestId("resort-contact");
-  const notify = panel.getByLabel("E-mail pre rezervácie", { exact: true });
+  const notify = panel.getByLabel("E-mail administrátora", { exact: true });
   await expect(notify).toHaveValue(BOOKING_EMAIL, { timeout: 30_000 });
 
   // Nobody would be told about a booking, so it cannot be saved empty.
