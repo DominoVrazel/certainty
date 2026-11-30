@@ -130,3 +130,34 @@ test.describe("authentication", () => {
     expect(stored).toBeNull();
   });
 });
+
+/**
+ * A logo nobody can fetch must not hold up the calendar.
+ *
+ * A club reported minutes of "Pripravujeme kalendár…" with nothing on
+ * screen. Its console was full of blocked Storage requests — an ad blocker,
+ * a filtering network or antivirus scanning HTTPS, which never reaches the
+ * server at all (`net::ERR_FAILED`). The resorts were fetched with their
+ * logos inside the same loop, awaited, before the list was handed over, and
+ * the Storage SDK retries a failed operation for two minutes before giving
+ * up. So one unreachable picture stopped the whole site.
+ */
+test("the calendar arrives even when Storage cannot be reached", async ({
+  page,
+}) => {
+  // Exactly what the club's browser did to it: the request never lands.
+  await page.route("**/v0/b/**", (route) => route.abort("failed"));
+
+  const started = Date.now();
+  await page.goto("/");
+
+  // The resort page, not a loading screen — and quickly, because the logo
+  // is decoration and nothing here waits for it.
+  await expect(page.getByText(/Rezervácie od/)).toBeVisible({ timeout: 15_000 });
+  expect(Date.now() - started).toBeLessThan(15_000);
+
+  // The name stands in for the logo rather than leaving a hole.
+  await expect(page.getByRole("navigation", { name: /stredisk/i })).toContainText(
+    /\S/
+  );
+});

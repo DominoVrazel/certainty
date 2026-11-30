@@ -72,6 +72,18 @@ const db: Firestore = USING_EMULATORS_EARLY
   ? initializeFirestore(app, { experimentalForceLongPolling: true })
   : getFirestore(app);
 const storage = getStorage(app);
+
+/**
+ * Give up on an unreachable Storage call in ten seconds, not two minutes.
+ *
+ * The default retry window is 120 s per operation. Everything this app
+ * fetches from Storage is a logo — decoration — and when the endpoint is
+ * blocked (an ad blocker, a filtering network, antivirus scanning HTTPS)
+ * that default turns a missing picture into minutes of silent waiting.
+ * Ten seconds is long enough to ride out a flaky connection and short
+ * enough that nobody notices the difference.
+ */
+storage.maxOperationRetryTime = 10_000;
 const functions: Functions = getFunctions(app);
 
 // Local development runs against the Firebase emulator suite (`npm run dev`).

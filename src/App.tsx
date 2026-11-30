@@ -145,41 +145,41 @@ function App() {
         const querySnapshot = await readWithRetry(() =>
           getDocs(collection(db, "resorts"))
         );
-        const resortsData: Resort[] = [];
+        const resortsData: Resort[] = querySnapshot.docs.map((d) => ({
+          id: d.id,
+          name: d.data().name,
+          image: "",
+        }));
 
-        for (const docSnapshot of querySnapshot.docs) {
-          const data = docSnapshot.data();
-          const resortId = docSnapshot.id;
-
-          let imageURL = "";
-
-          try {
-            // Firebase Storage folder path
-            const folderPath = `resorts/${resortId}/logo/`;
-            const folderRef = ref(storage, folderPath);
-
-            // List all files in the folder
-            const files = await listAll(folderRef);
-            if (files.items.length > 0) {
-              // Fetch the URL of the first file in the folder
-              imageURL = await getDownloadURL(files.items[0]);
-            }
-          } catch (error) {
-            console.error(
-              `Error fetching image for resort ${resortId}:`,
-              error
-            );
-          }
-
-          resortsData.push({
-            id: resortId,
-            name: data.name,
-            image: imageURL,
-          });
-        }
-
+        // The calendar first, the logos after.
+        //
+        // The logo used to be fetched inside this loop and awaited before
+        // the list was handed over, so a resort's decoration gated the whole
+        // site. When Storage cannot be reached — an ad blocker, a filtering
+        // network, an antivirus scanning HTTPS — the SDK does not fail fast:
+        // it retries for up to two minutes per operation. A club on such a
+        // network sat on "Pripravujeme kalendár…" for minutes, with nothing
+        // wrong but a picture it did not need.
         setResorts(resortsData);
         setResortsState("ready");
+
+        // Each on its own, so one unreachable logo cannot hold up another,
+        // and the name stays in the header until its logo turns up.
+        for (const resort of resortsData) {
+          void (async () => {
+            try {
+              const folderRef = ref(storage, `resorts/${resort.id}/logo/`);
+              const files = await listAll(folderRef);
+              if (!files.items.length) return;
+              const imageURL = await getDownloadURL(files.items[0]);
+              setResorts((prev) =>
+                prev.map((r) => (r.id === resort.id ? { ...r, image: imageURL } : r))
+              );
+            } catch (error) {
+              console.error(`Error fetching image for resort ${resort.id}:`, error);
+            }
+          })();
+        }
       } catch (error) {
         console.error("Error fetching resorts:", error);
         setResortsState("error");
