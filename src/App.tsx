@@ -145,10 +145,14 @@ function App() {
         const querySnapshot = await readWithRetry(() =>
           getDocs(collection(db, "resorts"))
         );
+        // The logo's address travels with the resort document, so the
+        // common case needs no Storage API call at all — the browser just
+        // loads an <img>, which a blocker stops far less often than it
+        // stops an SDK request.
         const resortsData: Resort[] = querySnapshot.docs.map((d) => ({
           id: d.id,
           name: d.data().name,
-          image: "",
+          image: typeof d.data().logoUrl === "string" ? d.data().logoUrl : "",
         }));
 
         // The calendar first, the logos after.
@@ -163,9 +167,11 @@ function App() {
         setResorts(resortsData);
         setResortsState("ready");
 
-        // Each on its own, so one unreachable logo cannot hold up another,
-        // and the name stays in the header until its logo turns up.
-        for (const resort of resortsData) {
+        // Only for a resort whose logo predates `logoUrl` on the document:
+        // it is looked up the old way, in the background, and the header
+        // shows the name until it arrives. One upload from the admin screen
+        // retires this path for that resort.
+        for (const resort of resortsData.filter((r) => !r.image)) {
           void (async () => {
             try {
               const folderRef = ref(storage, `resorts/${resort.id}/logo/`);

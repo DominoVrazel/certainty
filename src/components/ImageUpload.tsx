@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
-import { ref, uploadBytes } from "firebase/storage";
-import { storage } from "../services/FirebaseService";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { doc, updateDoc } from "firebase/firestore";
+import { db, storage } from "../services/FirebaseService";
 
 interface ImageUploadProps {
   selectedResort: string | null;
@@ -61,6 +62,15 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
         `resorts/${sanitizedResortName}/logo/${selectedFile.name}`
       );
       await uploadBytes(storageRef, selectedFile);
+
+      // The address goes on the resort document, so loading the site needs
+      // no Storage API call at all: the browser fetches the picture as an
+      // ordinary <img>. Two SDK calls per resort used to run on every page
+      // load — `listAll` then `getDownloadURL` — and those are the ones a
+      // blocker or a filtering network stops.
+      const logoUrl = await getDownloadURL(storageRef);
+      await updateDoc(doc(db, "resorts", selectedResort), { logoUrl });
+
       setDone("Logo je nahraté.");
       onImageUpload(selectedFile);
       setSelectedFile(null);

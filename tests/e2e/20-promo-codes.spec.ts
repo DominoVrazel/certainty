@@ -90,3 +90,42 @@ test("the resort says whether it hands out codes, and sees what is left", async 
     )
     .toBe(false);
 });
+
+/**
+ * Uploading a logo records where it ended up.
+ *
+ * The site used to find the logo by asking Storage twice on every page load
+ * — `listAll`, then `getDownloadURL` — and those are exactly the calls a
+ * blocker or a filtering network stops. The address belongs on the resort
+ * document, so the browser can fetch the picture as an ordinary <img>.
+ */
+test("uploading a logo puts its address on the resort", async ({ page }) => {
+  const before = await (await fetch(RESORT)).json();
+  const hadUrl = before.fields?.logoUrl?.stringValue ?? null;
+
+  await openSettings(page);
+
+  // The app's own logo will do: a real PNG, and small.
+  await page
+    .locator('input[type="file"][accept="image/*"]')
+    .setInputFiles("src/assets/images/ZSL-logo.png");
+  await page.getByRole("button", { name: "Nahrať logo" }).click();
+  await expect(page.getByText("Logo je nahraté.")).toBeVisible({ timeout: 30_000 });
+
+  await expect
+    .poll(
+      async () => (await (await fetch(RESORT)).json()).fields?.logoUrl?.stringValue,
+      { timeout: 20_000, message: "the logo's address never reached the resort" }
+    )
+    // http here, https in production: the emulator serves Storage itself.
+    .toMatch(/^https?:\/\/.+ZSL-logo\.png/);
+
+  // Put the resort back as it was.
+  if (hadUrl === null) {
+    await fetch(`${RESORT}?updateMask.fieldPaths=logoUrl`, {
+      method: "PATCH",
+      headers: HEADERS,
+      body: JSON.stringify({ fields: {} }),
+    });
+  }
+});
