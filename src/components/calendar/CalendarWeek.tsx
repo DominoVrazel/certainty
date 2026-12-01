@@ -87,10 +87,21 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
     const inRange = new Set(
       Array.from({ length: 7 }, (_, i) => format(addDays(weekStart, i), "yyyy-MM-dd"))
     );
-    return weeks.flatMap((week) => week.days).filter((d) => inRange.has(d.date));
+    /*
+     * Nothing already past.
+     *
+     * The window is a whole Monday-to-Sunday week, so the page the calendar
+     * opens on reaches back to its Monday — on a Wednesday that put two
+     * dead days at the head of the strip. The page it belongs to is still
+     * the week's, which is what the arrows compare; only the days shown are
+     * trimmed.
+     */
+    return weeks
+      .flatMap((week) => week.days)
+      .filter((d) => inRange.has(d.date) && d.date >= today);
     // weekIso, not weekStart: the Date carries the clock time it was made at.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weeks, weekIso]);
+  }, [weeks, weekIso, today]);
 
   /** Every block of every visible day, worked out once per render. */
   const slotsByDay = useMemo(() => {

@@ -32,6 +32,19 @@ import {
  * whatever range the dev database's season happens to have.
  */
 const KRAJNAKA = "Tr_ningov__centrum_O_a_V_Kraj_aka";
+
+/**
+ * These specs seed a training at 09:00–11:00 today and call it finished,
+ * which it is for most of the working day and is not before 11:00 — run at
+ * half past midnight, that training is eight hours away and the club's
+ * change window is wide open, exactly as it should be. The fixture cannot
+ * be moved: "a finished training today" does not exist at 00:30.
+ *
+ * The admin's half runs regardless — the resort may cancel today whatever
+ * the hour, which is the point of it.
+ */
+const NOT_FINISHED_YET =
+  new Date() < new Date(`${new Date().toLocaleDateString("sv-SE")}T11:00:00`);
 let restoreSeason: () => Promise<void> = async () => {};
 
 test.beforeEach(async () => {
@@ -97,9 +110,13 @@ test("an admin cancels today's training, and it is really gone", async ({
   );
 });
 
-test("the club on it cannot cancel today's training itself", async ({
-  page,
-}) => {
+test("the club on it cannot cancel today's training itself", async ({ page }) => {
+  // Playwright skips from inside the body; the options object takes
+  // annotations and tags, not a condition, and silently ran the test.
+  test.skip(
+    NOT_FINISHED_YET,
+    "runs after 11:00, when today's seeded training has really finished"
+  );
   const email = uniqueEmail("today-club");
   const uid = await createVerifiedAccount(email, DEV_PASSWORD);
   const seeded = await seedFinishedTrainingToday(uid, "E2E Fixture Club");
