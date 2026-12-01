@@ -27,6 +27,7 @@ import {
   currentSeasons,
   rangesOverlap,
   seasonLabel,
+  seasonWeeks,
 } from "../src/services/seasons.ts";
 
 const season = (name, startDate, endDate) => ({
@@ -183,5 +184,74 @@ describe("naming a season", () => {
 
   test("a date it cannot read names nothing", () => {
     assert.equal(seasonLabel(""), "");
+  });
+});
+
+describe("the days a season covers", () => {
+  const allDays = (s, e) => seasonWeeks(s, e).flatMap((w) => w.days.map((d) => d.date));
+
+  test("nothing before the season starts — the bug on track 7", () => {
+    // Reported from production: a season set from 2027-01-01 (a Friday) could
+    // be booked from Monday 2026-12-28, the Monday of that week.
+    const days = allDays("2027-01-01", "2027-03-31");
+    assert.equal(days[0], "2027-01-01");
+    assert.equal(days.filter((d) => d < "2027-01-01").length, 0);
+  });
+
+  test("nor anything after it ends", () => {
+    const days = allDays("2027-01-01", "2027-01-06");
+    assert.deepEqual(days, [
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+      "2027-01-04",
+      "2027-01-05",
+      "2027-01-06",
+    ]);
+  });
+
+  test("the first week still starts on its Monday, it just joins late", () => {
+    const [first] = seasonWeeks("2027-01-01", "2027-01-31");
+    assert.equal(first.startOfWeek, "2026-12-28");
+    assert.equal(first.days[0].date, "2027-01-01");
+    assert.equal(first.days.length, 3); // Friday, Saturday, Sunday
+  });
+
+  test("a season that opens on a Monday loses nothing", () => {
+    const [first] = seasonWeeks("2027-01-04", "2027-01-31");
+    assert.equal(first.startOfWeek, "2027-01-04");
+    assert.equal(first.days.length, 7);
+  });
+
+  test("a Sunday start is six days past Monday, not one", () => {
+    // `(getUTCDay() + 6) % 7` exists for this: Sunday is 0.
+    const [first] = seasonWeeks("2027-01-03", "2027-01-31");
+    assert.equal(first.startOfWeek, "2026-12-28");
+    assert.deepEqual(first.days.map((d) => d.date), ["2027-01-03"]);
+  });
+
+  test("one day is one week of one day", () => {
+    const weeks = seasonWeeks("2027-02-10", "2027-02-10");
+    assert.equal(weeks.length, 1);
+    assert.deepEqual(weeks[0].days.map((d) => d.date), ["2027-02-10"]);
+  });
+
+  test("the day names match the dates", () => {
+    const [first] = seasonWeeks("2027-01-01", "2027-01-03");
+    assert.equal(first.days[0].dayOfWeek.sk, "Piatok");
+    assert.equal(first.days[2].dayOfWeek.sk, "Nedeľa");
+  });
+
+  test("an unusable range gives nothing rather than a guess", () => {
+    assert.deepEqual(seasonWeeks("2027-03-31", "2027-01-01"), []);
+    assert.deepEqual(seasonWeeks("", "2027-01-01"), []);
+  });
+
+  test("every day of a long season is there exactly once", () => {
+    const days = allDays("2026-11-23", "2027-04-04");
+    const expected =
+      (Date.UTC(2027, 3, 4) - Date.UTC(2026, 10, 23)) / 86_400_000 + 1;
+    assert.equal(days.length, expected);
+    assert.equal(new Set(days).size, expected);
   });
 });

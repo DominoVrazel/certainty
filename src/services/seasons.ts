@@ -138,3 +138,79 @@ export function calendarCourseOrder<T>(courses: T[]): T[] {
   if (courses.length < 2) return [...courses];
   return [courses[1], courses[0], ...courses.slice(2)];
 }
+
+/* ------------------------------------------------- a season's days --- */
+
+const DAY_NAMES = {
+  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  sk: ["Nedeľa", "Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"],
+};
+
+export interface SeasonDay {
+  date: string;
+  dayOfWeek: { en: string; sk: string };
+}
+
+export interface SeasonWeek {
+  startOfWeek: string;
+  endOfWeek: string;
+  days: SeasonDay[];
+}
+
+/* Dates are handled in UTC throughout. `new Date("2027-01-01")` parses as
+   UTC midnight but `getDay()` answers in local time, so west of Greenwich
+   the old code asked which weekday the *previous* day was. */
+const atUtc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const isoOf = (d: Date) => d.toISOString().slice(0, 10);
+const plusDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
+
+/**
+ * The days a season covers, grouped into weeks that begin on Monday.
+ *
+ * Weeks start on Monday because the calendar shows a Monday-to-Sunday strip,
+ * so the first and last week of a season are usually partial — and that is
+ * the whole point of this function: **a week is clipped to the season at
+ * both ends**.
+ *
+ * It used to be clipped at one. The generator stepped back to the Monday on
+ * or before `startDate` and then listed every day from there, capping only
+ * the far end against `endDate`. A season opening on Friday 2027-01-01 came
+ * out with 2026-12-28 to 12-31 in it, and since the calendar renders exactly
+ * the days stored on the season document, those four were bookable — a club
+ * could book a slope four days before it opened.
+ */
+export function seasonWeeks(startDate: string, endDate: string): SeasonWeek[] {
+  if (!startDate || !endDate || endDate < startDate) return [];
+
+  const start = atUtc(startDate);
+  const end = atUtc(endDate);
+  // Days since Monday: Sunday is 0, so it is six days past Monday, not one.
+  const monday = plusDays(start, -((start.getUTCDay() + 6) % 7));
+
+  const weeks: SeasonWeek[] = [];
+  for (let weekStart = monday; weekStart <= end; weekStart = plusDays(weekStart, 7)) {
+    const from = weekStart < start ? start : weekStart;
+    const weekEnd = plusDays(weekStart, 6);
+    const to = weekEnd > end ? end : weekEnd;
+
+    const days: SeasonDay[] = [];
+    for (let d = from; d <= to; d = plusDays(d, 1)) {
+      days.push({
+        date: isoOf(d),
+        dayOfWeek: {
+          en: DAY_NAMES.en[d.getUTCDay()],
+          sk: DAY_NAMES.sk[d.getUTCDay()],
+        },
+      });
+    }
+
+    weeks.push({
+      // The Monday the strip starts on, even when the season joins it later.
+      startOfWeek: isoOf(weekStart),
+      endOfWeek: isoOf(to),
+      days,
+    });
+  }
+
+  return weeks;
+}

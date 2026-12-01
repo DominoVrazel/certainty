@@ -36,7 +36,8 @@
     "bench": "node scripts/benchmark-reads.mjs",
     "db:load": "node scripts/seed-load-test.mjs && node scripts/export-emulator.mjs",
     "db:load:clear": "node scripts/seed-load-test.mjs --clear && node scripts/export-emulator.mjs",
-    "db:load:offline": "node scripts/with-jdk.mjs firebase emulators:exec --only auth,firestore,storage --import=./.emulator-data \"node scripts/seed-load-test.mjs && node scripts/export-emulator.mjs\" && node scripts/finalize-export.mjs"
+    "db:load:offline": "node scripts/with-jdk.mjs firebase emulators:exec --only auth,firestore,storage --import=./.emulator-data \"node scripts/seed-load-test.mjs && node scripts/export-emulator.mjs\" && node scripts/finalize-export.mjs",
+    "db:repair:weeks": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/repair-season-weeks.mjs"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.6.0",

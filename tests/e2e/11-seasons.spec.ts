@@ -264,3 +264,75 @@ test("a calendar can be renamed, and not onto another one's name", async ({
 
   await deleteSeason("Bachledka", KRAJNAKA, created);
 });
+
+/**
+ * A season created through the form covers its own dates and nothing else.
+ *
+ * The calendar renders exactly the days stored on the season document, and
+ * the generator used to step back to the Monday on or before the start and
+ * list every day from there. A season opening on a Friday therefore carried
+ * the Monday to Thursday before it — and those days were bookable. Reported
+ * from production on track 7: season from 2027-01-01, bookings from
+ * 2026-12-28.
+ */
+test("a season's days start on its start date, whatever weekday that is", async ({
+  page,
+}) => {
+  const KRAJNAKA = "Tr_ningov__centrum_O_a_V_Kraj_aka";
+  const created = "e2e_piatkova_sezona";
+  await deleteSeason("Bachledka", KRAJNAKA, created);
+
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/resort/Bachledka");
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Prihlásiť" }).first().click();
+  await page.getByPlaceholder("Váš email").first().fill(ADMIN_EMAIL);
+  await page.getByPlaceholder("Vaše heslo").first().fill(DEV_PASSWORD);
+  await page.getByRole("button", { name: "Prihlásiť", exact: true }).last().click();
+  await expect(page.getByRole("button", { name: "Môj účet" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.goto("/AdminPage");
+  await openAdminSection(page, "Sezóny");
+  const slope = page.getByLabel("Zjazdovka");
+  await expect(slope).toBeVisible({ timeout: 30_000 });
+  await slope.selectOption(KRAJNAKA);
+
+  // 2027-10-01 is a Friday; the Monday of its week is 2027-09-27.
+  const form = page.locator(".add-season-form");
+  await form.getByLabel("Názov sezóny").fill("e2e piatkova sezona");
+  await form.locator('input[type="date"]').nth(0).fill("2027-10-01");
+  await form.locator('input[type="date"]').nth(1).fill("2027-10-31");
+  await form.getByRole("button", { name: "Pridať kalendár" }).click();
+
+  await expect(page.getByTestId("existing-seasons")).toContainText(
+    "e2e piatkova sezona",
+    { timeout: 20_000 }
+  );
+
+  const doc = await (
+    await fetch(
+      "http://127.0.0.1:8080/v1/projects/certaintyapp/databases/(default)/documents/" +
+        `resorts/Bachledka/courses/${KRAJNAKA}/seasons/${created}`,
+      { headers: { Authorization: "Bearer owner" } }
+    )
+  ).json();
+
+  const days: string[] = (doc.fields?.weeks?.arrayValue?.values ?? []).flatMap(
+    (w: any) =>
+      (w.mapValue.fields.days?.arrayValue?.values ?? []).map(
+        (d: any) => d.mapValue.fields.date.stringValue
+      )
+  );
+
+  expect(days[0]).toBe("2027-10-01");
+  expect(days.filter((d) => d < "2027-10-01")).toEqual([]);
+  expect(days.filter((d) => d > "2027-10-31")).toEqual([]);
+  // The strip still begins on the Monday; the season simply joins it later.
+  expect(doc.fields.weeks.arrayValue.values[0].mapValue.fields.startOfWeek.stringValue).toBe(
+    "2027-09-27"
+  );
+
+  await deleteSeason("Bachledka", KRAJNAKA, created);
+});

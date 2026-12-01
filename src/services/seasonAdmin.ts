@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./FirebaseService";
 import { assertWritable } from "./maintenance";
+import { seasonWeeks } from "./seasons";
 
 /**
  * Changing and removing a season calendar.
@@ -104,9 +105,19 @@ export async function updateSeasonRange(
     }
   }
 
+  // The days too, not just the dates.
+  //
+  // The calendar renders exactly the days stored on the season document, so
+  // writing the range alone left them as they were: lengthening a season
+  // added no day anybody could book, and shortening one left the days it no
+  // longer covers on screen. `seasonWeeks` clips to the range at both ends.
   await updateDoc(
     doc(db, "resorts", resortId, "courses", courseId, "seasons", seasonId),
-    { startDate: next.startDate, endDate: next.endDate }
+    {
+      startDate: next.startDate,
+      endDate: next.endDate,
+      weeks: seasonWeeks(next.startDate, next.endDate),
+    }
   );
 }
 

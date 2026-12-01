@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { collection, doc, getDoc, setDoc, getDocs } from "firebase/firestore";
-import { rangesOverlap, seasonLabel, todayIso } from "../services/seasons";
+import {
+  rangesOverlap,
+  seasonLabel,
+  seasonWeeks,
+  todayIso,
+} from "../services/seasons";
 import Modal from "./Modal";
 import {
   bookingsInRange,
@@ -11,20 +16,6 @@ import {
 } from "../services/seasonAdmin";
 import { explainFirebaseError } from "../services/resilience";
 import { db } from "../services/FirebaseService";
-import { format, addDays, eachDayOfInterval } from "date-fns";
-
-const dayNames = {
-  en: [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ],
-  sk: ["Nedeľa", "Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"],
-};
 
 interface Course {
   id: string;
@@ -55,53 +46,9 @@ const weeksLabel = (n: number) =>
  * The weeks a season calendar is split into, Monday to Sunday, the last one
  * cut short at the season's end. This is what is stored on the season.
  */
-function generateWeeks(startDate: string, endDate: string) {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-
-  // Calculate the first Monday before or on the start date
-  const firstMonday =
-    start.getDay() === 0
-      ? addDays(start, 1)
-      : addDays(start, -((start.getDay() + 6) % 7));
-
-  const weeks = [];
-  let currentStart = firstMonday;
-
-  while (currentStart <= end) {
-    const weekEnd = addDays(currentStart, 6);
-    // If weekEnd exceeds end date, cap it at end date for incomplete weeks
-    const actualWeekEnd = weekEnd > end ? end : weekEnd;
-
-    const days = eachDayOfInterval({
-      start: currentStart,
-      end: actualWeekEnd,
-    }).map((currentDay) => {
-      const dayIndex = currentDay.getDay();
-      return {
-        date: format(currentDay, "yyyy-MM-dd"),
-        dayOfWeek: {
-          en: dayNames.en[dayIndex],
-          sk: dayNames.sk[dayIndex],
-        },
-      };
-    });
-
-    weeks.push({
-      startOfWeek: format(currentStart, "yyyy-MM-dd"),
-      endOfWeek: format(actualWeekEnd, "yyyy-MM-dd"),
-      days,
-    });
-
-    currentStart = addDays(currentStart, 7);
-  }
-
-  return weeks;
-}
-
 const weekCount = (s: ExistingSeason) =>
   s.startDate && s.endDate && s.endDate >= s.startDate
-    ? generateWeeks(s.startDate, s.endDate).length
+    ? seasonWeeks(s.startDate, s.endDate).length
     : 0;
 
 interface AddSeasonDataProps {
@@ -315,7 +262,7 @@ const AddSeasonData: React.FC<AddSeasonDataProps> = ({ resortId }) => {
       season: seasonName,
       startDate,
       endDate,
-      weeks: generateWeeks(startDate, endDate),
+      weeks: seasonWeeks(startDate, endDate),
     };
 
     try {
