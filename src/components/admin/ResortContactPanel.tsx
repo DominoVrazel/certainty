@@ -93,22 +93,43 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
     }
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  /**
+   * Saved on leaving the field, like everything else on this screen.
+   *
+   * There used to be an "Uložiť kontakt" button, which made this the one
+   * panel in the admin that had to be submitted — the switches and the
+   * deadlines all save on the change. On leaving rather than on every
+   * keystroke because these are addresses: typing one would otherwise write
+   * `skola@bachl` on the way to `skola@bachledka.sk`, and each of those is a
+   * real save that a club could be shown.
+   *
+   * Nothing is written while a field is invalid or unchanged; the hint under
+   * it already says which.
+   */
+  const save = async () => {
     if (badEmail || badNotify || !changed) return;
     setSaving(true);
     setMsg(null);
     try {
+      /*
+       * Only what "changed" is measured against is updated, never the fields
+       * themselves.
+       *
+       * Saving on leaving a field means a save can be in flight while the
+       * next field is being typed into. Writing the saved value back into
+       * the inputs then lands on top of those keystrokes — and disabling the
+       * inputs for the moment of the write was worse: clicking into Telefón
+       * saved the address, disabled the form, and the phone number being
+       * typed went with it.
+       */
       if (contactChanged) {
         const next = { email, phone: form.phone.trim() };
         await setContact(resortId, next);
         setSaved(next);
-        setForm(next);
       }
       if (notifyChanged) {
         await setNotificationEmail(resortId, notifyEmail);
         setSavedNotify(notifyEmail);
-        setNotify(notifyEmail);
       }
       setMsg({ ok: true, text: "Kontakt je uložený." });
     } catch (error) {
@@ -123,10 +144,12 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
       <div className="ad-panel-head">
         <div>
           <h2 className="ad-panel-title">Kontakt strediska</h2>
-          <p className="ad-panel-sub">Pre kluby v hlavičke, a pre vás do schránky</p>
+          <p className="ad-panel-sub">
+            Pre kluby v hlavičke, a pre vás do schránky · ukladá sa hneď po zmene
+          </p>
         </div>
       </div>
-      <form className="ad-panel-body" onSubmit={save} noValidate>
+      <div className="ad-panel-body">
         {/* The hint is a description, not part of the field's name, so each
             label is explicit and the hint hangs off aria-describedby. Inside
             a wrapping <label> the hint's words join the accessible name —
@@ -139,10 +162,11 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
             type="email"
             value={form.email}
             placeholder="napr. skola@stredisko.sk"
-            disabled={loading || saving}
+            disabled={loading}
             aria-invalid={badEmail}
             aria-describedby="rc-club-email-hint"
             onChange={(e) => setForm({ ...form, email: e.target.value })}
+            onBlur={() => void save()}
           />
           <p id="rc-club-email-hint" className={badEmail ? "ad-msg-err" : "ad-hint"}>
             {badEmail
@@ -158,9 +182,10 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
             type="tel"
             value={form.phone}
             placeholder="napr. +421 900 123 456"
-            disabled={loading || saving}
+            disabled={loading}
             aria-describedby="rc-phone-hint"
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            onBlur={() => void save()}
           />
           <p id="rc-phone-hint" className="ad-hint">
             Nevyplnené pole sa v hlavičke nezobrazí.
@@ -174,10 +199,11 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
             type="email"
             value={notify}
             placeholder="napr. rezervacie@stredisko.sk"
-            disabled={loading || saving}
+            disabled={loading}
             aria-invalid={badNotify}
             aria-describedby="rc-booking-email-hint"
             onChange={(e) => setNotify(e.target.value)}
+            onBlur={() => void save()}
           />
           <p
             id="rc-booking-email-hint"
@@ -214,16 +240,7 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
             {msg.text}
           </p>
         )}
-        <div>
-          <button
-            type="submit"
-            className="ad-btn"
-            disabled={loading || saving || badEmail || badNotify || !changed}
-          >
-            {saving ? "Ukladám…" : "Uložiť kontakt"}
-          </button>
-        </div>
-      </form>
+      </div>
     </section>
   );
 };

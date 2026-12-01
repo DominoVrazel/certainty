@@ -51,14 +51,18 @@ test("the resort sets the contact its banner shows", async ({ page }) => {
   // Never set, so it offers the address booking mail goes to.
   await expect(email).not.toHaveValue("", { timeout: 30_000 });
 
-  // An address that is not one is refused before it is saved.
+  // An address that is not one is said to be wrong, and leaving the field
+  // writes nothing: the panel saves on the change like the rest of the
+  // screen, so "not saved" has to be visible rather than a disabled button.
   await email.fill("nie-je-adresa");
   await expect(panel.getByText("Toto nie je platná e-mailová adresa.")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Uložiť kontakt" })).toBeDisabled();
+  await panel.getByLabel("Telefón").click();
+  await expect(panel.getByText("Kontakt je uložený.")).toHaveCount(0);
 
   await email.fill("e2e-kontakt@bachledka.sk");
   await panel.getByLabel("Telefón").fill(PHONE);
-  await panel.getByRole("button", { name: "Uložiť kontakt" }).click();
+  // Off the last field, which is what saves it.
+  await panel.getByLabel("E-mail pre kluby", { exact: true }).click();
   await expect(panel.getByText("Kontakt je uložený.")).toBeVisible({ timeout: 20_000 });
 
   await page.goto("/resort/Bachledka");
@@ -84,14 +88,19 @@ test("the booking address is its own, and moving it leaves the banner alone", as
   const notify = panel.getByLabel("E-mail administrátora", { exact: true });
   await expect(notify).toHaveValue(BOOKING_EMAIL, { timeout: 30_000 });
 
-  // Nobody would be told about a booking, so it cannot be saved empty.
+  // Nobody would be told about a booking, so leaving it empty saves nothing.
   await notify.fill("");
   await expect(panel.getByText("Bez adresy sa o novej rezervácii nedozviete.")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Uložiť kontakt" })).toBeDisabled();
+  await panel.getByLabel("Telefón").click();
+  await expect(panel.getByText("Kontakt je uložený.")).toHaveCount(0);
+  expect((await (await fetch(RESORT)).json()).fields.email.stringValue).toBe(
+    BOOKING_EMAIL
+  );
 
   await notify.fill("e2e-rezervacie@bachledka.sk");
   await panel.getByLabel("E-mail pre kluby", { exact: true }).fill("e2e-kluby@bachledka.sk");
-  await panel.getByRole("button", { name: "Uložiť kontakt" }).click();
+  // Leaving the field is what saves it now.
+  await panel.getByLabel("Telefón").click();
   await expect(panel.getByText("Kontakt je uložený.")).toBeVisible({ timeout: 20_000 });
 
   // Both landed, and on different fields.
