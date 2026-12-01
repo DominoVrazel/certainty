@@ -721,3 +721,124 @@ export async function openAdminSection(page: Page, label: string) {
   await expect(item).toBeVisible({ timeout: 30_000 });
   await item.click();
 }
+
+/**
+ * Makes sure the slope the calendar opens on covers today.
+ *
+ * Needed by anything that acts on *today's* training. The resort page shows
+ * the season running today, or the soonest one if none is, and a season now
+ * carries exactly the days inside its own range — so a dev database whose
+ * season starts tomorrow has no "dnes" tab at all, and a spec that wants one
+ * fails for a reason that has nothing to do with what it tests.
+ *
+ * It moves the nearest season's start back to today and puts the range back
+ * afterwards. Extending rather than adding, because two seasons covering one
+ * day both render, one under the other.
+ */
+export async function ensureSeasonCoversToday(
+  resortId: string,
+  courseId: string
+): Promise<() => Promise<void>> {
+  const base =
+    `${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents` +
+    `/resorts/${resortId}/courses/${courseId}/seasons`;
+  const today = new Date().toLocaleDateString("sv-SE");
+
+  const listed = await (await fetch(base, { headers: ADMIN_HEADERS })).json();
+  const seasons = (listed.documents ?? []).map((d: any) => ({
+    name: d.name as string,
+    startDate: d.fields?.startDate?.stringValue ?? "",
+    endDate: d.fields?.endDate?.stringValue ?? "",
+  }));
+
+  const covering = seasons.find(
+    (s: any) => s.startDate && s.startDate <= today && today <= s.endDate
+  );
+  if (covering) return async () => {};
+
+  // The one that ends furthest in the future, so pulling its start back to
+  // today cannot put the start after the end.
+  const target = seasons
+    .filter((s: any) => s.endDate >= today)
+    .sort((a: any, b: any) => (a.endDate < b.endDate ? 1 : -1))[0];
+  if (!target) {
+    throw new Error(
+      `${resortId}/${courseId} has no season reaching today — seed the database`
+    );
+  }
+
+  const write = async (startDate: string) => {
+    await fetch(
+      `${FIRESTORE_EMULATOR}/v1/${target.name}` +
+        "?updateMask.fieldPaths=startDate&updateMask.fieldPaths=weeks",
+      {
+        method: "PATCH",
+        headers: { ...ADMIN_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fields: {
+            startDate: { stringValue: startDate },
+            weeks: weeksValue(startDate, target.endDate),
+          },
+        }),
+      }
+    );
+  };
+
+  await write(today);
+  return () => write(target.startDate);
+}
+
+/**
+ * A season's `weeks`, in the REST API's own shape.
+ *
+ * The same days `seasonWeeks` would write — Monday to Sunday, clipped to the
+ * range at both ends — because the calendar renders exactly what is stored.
+ */
+function weeksValue(startDate: string, endDate: string) {
+  const day = 86_400_000;
+  const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const names = {
+    en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    sk: ["Nedeľa", "Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"],
+  };
+
+  const start = at(startDate);
+  const end = at(endDate);
+  const monday = new Date(start.getTime() - ((start.getUTCDay() + 6) % 7) * day);
+  const weeks: unknown[] = [];
+
+  for (let w = monday; w <= end; w = new Date(w.getTime() + 7 * day)) {
+    const from = w < start ? start : w;
+    const weekEnd = new Date(w.getTime() + 6 * day);
+    const to = weekEnd > end ? end : weekEnd;
+    const days: unknown[] = [];
+    for (let d = from; d <= to; d = new Date(d.getTime() + day)) {
+      days.push({
+        mapValue: {
+          fields: {
+            date: { stringValue: iso(d) },
+            dayOfWeek: {
+              mapValue: {
+                fields: {
+                  en: { stringValue: names.en[d.getUTCDay()] },
+                  sk: { stringValue: names.sk[d.getUTCDay()] },
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+    weeks.push({
+      mapValue: {
+        fields: {
+          startOfWeek: { stringValue: iso(w) },
+          endOfWeek: { stringValue: iso(to) },
+          days: { arrayValue: { values: days } },
+        },
+      },
+    });
+  }
+  return { arrayValue: { values: weeks } };
+}

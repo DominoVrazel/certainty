@@ -32,9 +32,9 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 76 — pure logic, no Firebase (Node strip-types)
+npm run test:unit     # 134 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 135 — firestore.rules against the emulator
-npm run test:e2e      # 51 — Playwright, drives the real UI
+npm run test:e2e      # 64 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
@@ -167,6 +167,35 @@ someone who has a choice to make.
   GDPR page's card with the windows' fields, all under `.acc-`. The ZSL number
   is really optional now; it used to be refused when empty.
 
+### Promo codes
+
+A club that orders tickets with its booking is mailed one code. Which code
+depends on the club: `trening_ZSL` for an account with a ZSL number,
+`trening_WW` for one without (`fetchPromoCodes`, off `userZSL_code` in
+localStorage — written at sign-in, and defaulted to `""` there, because an
+account missing the field would otherwise store the string "undefined" and
+read as having a number). Nothing downstream notices a mismatch, so both
+directions have an E2E in `21-promo-code-sent.spec.ts`.
+
+- `src/services/promoCodes.ts` — the switch (`promoSendingOn`, a missing
+  field means on), what is left (`promoStock`), the warnings, the redeem
+  address, **and reading codes out of a file**.
+- The file is the ticketing system's export, `.xlsx` or `.csv`. It has
+  fifteen columns and exactly one is kept: `Code`. The code is stored whole,
+  `ZSL_trening_HHZG6D`, because that is the string the club types into the
+  shop. The kind is read off the **front** of the code, never from anywhere
+  in it — the tail is six random characters, and across a thousand codes one
+  spelling "ZSL" or "WW" by chance is expected rather than unlikely.
+  Headers are matched on letters and digits alone, so the CSV's
+  `Promo_name` and the workbook's `Promo name` are one column. An `.xlsx` is
+  a zip: `fflate` unpacks it and `sheetRows` reads the sheet, by each cell's
+  own column letter rather than by counting, since the export leaves empty
+  cells out entirely.
+- `admin/PromoCodeStock.tsx` — the panel. With the pile empty the detail
+  stays open, because the uploader lives in it and "Zmazať všetky" used to
+  take the only way back off the screen. Only once the document has loaded:
+  an unread resort also counts as empty, and the panel opened every time.
+
 ## Roles
 
 Two kinds of administrator, on the user document:
@@ -224,8 +253,14 @@ the global `button:hover`, `.block` and `.btn-primary` rules the `ad-`/`rc-`
 prefixes exist to dodge. `tsc --noUnusedLocals` comes back clean; keep it that
 way when removing a screen.
 
-Smaller, still open: no email when the owner leaves a shared training, and none
-when the resort un-confirms one.
+Smaller, still open: no email when the resort un-confirms a reservation.
+
+A club leaving a shared training no longer sends one either, and that is
+settled rather than open: the clubs on a training are equal, so nobody is
+losing a training somebody else arranged for them. What is left of
+`role: "owner"` is the edit window — the owner, like an admin, edits the
+whole reservation, while another club edits only its own part
+(`slotState.ts`, `EditReservationModal.tsx`).
 
 ## Fixed
 

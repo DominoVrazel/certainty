@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { strToU8, zipSync } from "fflate";
 import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu, openAdminSection } from "./helpers";
 
 /**
@@ -36,6 +37,32 @@ const writeCodes = (value: unknown) =>
     headers: HEADERS,
     body: JSON.stringify({ fields: value ? { promocodes: value } : {} }),
   });
+
+/**
+ * An .xlsx the way the ticketing system writes one: inline strings, the
+ * Code column third, and columns beside it that the app does not read.
+ */
+function workbook(rows: Array<[string, string]>): Buffer {
+  const cell = (ref: string, value: string) =>
+    `<c t="inlineStr" r="${ref}"><is><t>${value}</t></is></c>`;
+  const head =
+    `<row r="1">${cell("A1", "Skp ID")}${cell("B1", "Promo name")}` +
+    `${cell("C1", "Code")}${cell("J1", "Active")}</row>`;
+  const body = rows
+    .map(([code, group], i) => {
+      const r = i + 2;
+      return (
+        `<row r="${r}">${cell(`A${r}`, String(5244228 + i))}` +
+        `${cell(`B${r}`, group)}${cell(`C${r}`, code)}` +
+        `${cell(`J${r}`, "Yes")}</row>`
+      );
+    })
+    .join("");
+  const sheet =
+    `<?xml version="1.0" encoding="UTF-8"?><worksheet><sheetData>` +
+    `${head}${body}</sheetData></worksheet>`;
+  return Buffer.from(zipSync({ "xl/worksheets/sheet1.xml": strToU8(sheet) }));
+}
 
 test.beforeEach(restore);
 test.afterEach(restore);
@@ -83,7 +110,7 @@ test("the resort says whether it hands out codes, and sees what is left", async 
 
   // Adding and removing live in the list's toolbar: a resort that hands
   // out no codes has no reason to be offered either.
-  await expect(panel.getByRole("button", { name: "Pridať z CSV" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Pridať zo súboru" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Zmazať všetky" })).toBeVisible();
 
   // Turned off, there is nothing to count, nothing to show and nothing to add.
@@ -93,7 +120,7 @@ test("the resort says whether it hands out codes, and sees what is left", async 
   });
   await expect(panel.getByTestId("promo-counts")).toHaveCount(0);
   await expect(panel.getByTestId("promo-list")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Pridať z CSV" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Pridať zo súboru" })).toHaveCount(0);
 
   // It is the resort's document that changed, which is what the booking
   // flow reads when it decides whether to pull a code. Polled, because the
@@ -175,20 +202,30 @@ test("with the pile emptied, codes can still be uploaded", async ({ page }) => {
     await expect(panel.getByTestId("promo-warning")).toContainText("Žiadne kódy");
 
     // The regression: with nothing left, this was gone.
-    const upload = panel.getByRole("button", { name: "Pridať z CSV" });
+    const upload = panel.getByRole("button", { name: "Pridať zo súboru" });
     await expect(upload).toBeVisible();
     // Nothing to remove, and no list to show.
     await expect(panel.getByRole("button", { name: "Zmazať všetky" })).toHaveCount(0);
     await expect(panel.getByTestId("promo-list")).toHaveCount(0);
 
-    // And it really takes a file, not just a button that is there.
-    await panel.locator('input[type="file"][accept=".csv"]').setInputFiles({
-      name: "kody.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "Code,Promo_name\nE2E-ZSL-1,trening_ZSL\nE2E-WW-1,trening_WW\n"
-      ),
+    // The admin is told what the file has to carry before choosing one.
+    await expect(panel.getByText("Musí mať stĺpec")).toBeVisible();
+
+    // And it really takes a file — the export as the ticketing system hands
+    // it over, which is an .xlsx of fifteen columns.
+    await panel.locator('input[type="file"][accept=".xlsx,.csv"]').setInputFiles({
+      name: "ZSL_trening_2627.xlsx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: workbook([
+        ["ZSL_trening_E2EAA1", "ZSL_trening_2627"],
+        ["WW_trening_E2EBB2", "WW_trening_2627"],
+      ]),
     });
+    // Only the Code column is kept, and the kind comes off the code itself.
+    await expect(panel.getByTestId("promo-file-summary")).toContainText(
+      "1 so ZSL číslom"
+    );
     await panel.getByRole("button", { name: "Pridať 2" }).click();
 
     // The pile is back, the list with it, and the panel stayed open on it.

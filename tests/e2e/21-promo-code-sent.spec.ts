@@ -247,3 +247,104 @@ test("with sending off, the same booking carries no code and no link", async ({
   expect(left).toBe(2);
 
 });
+
+/**
+ * The code has to match the club.
+ *
+ * There are two kinds in the pile and the club gets the one its account
+ * calls for: `trening_ZSL` for a club with a ZSL number, `trening_WW` for
+ * one without. Nothing downstream notices a mismatch — the mail goes out
+ * looking right either way, and the club finds out at the shop counter.
+ *
+ * Which kind is chosen comes off `userZSL_code` in localStorage, written at
+ * sign-in, so each case signs in again rather than only changing the
+ * document.
+ */
+const USERS =
+  "http://127.0.0.1:8080/v1/projects/certaintyapp/databases/(default)/documents/users";
+
+/** The account's document name, found by its address rather than pinned. */
+async function adminUserDoc(): Promise<string> {
+  const res = await fetch(
+    "http://127.0.0.1:8080/v1/projects/certaintyapp/databases/(default)/documents:runQuery",
+    {
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "users" }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "email" },
+              op: "EQUAL",
+              value: { stringValue: ADMIN_EMAIL },
+            },
+          },
+          limit: 1,
+        },
+      }),
+    }
+  );
+  const rows = await res.json();
+  const name = rows.find((r: { document?: { name?: string } }) => r.document)?.document?.name;
+  if (!name) throw new Error("the admin account was not found");
+  return name;
+}
+
+async function setZsl(docName: string, value: string) {
+  await fetch(`${DOC_BASE}${docName}?updateMask.fieldPaths=ZSL_code`, {
+    method: "PATCH",
+    headers: HEADERS,
+    body: JSON.stringify({ fields: { ZSL_code: { stringValue: value } } }),
+  });
+}
+
+/** Books the first free block with one ticket on it. */
+async function bookWithTicket(page: Page) {
+  await expect(page.getByText(/Rezervácie od/)).toBeVisible({ timeout: 30_000 });
+  const book = page.getByRole("button", { name: "REZERVOVAŤ" }).first();
+  await expect(book).toBeVisible({ timeout: 30_000 });
+  await book.click();
+  await page.locator('input[type="number"]').first().fill("2");
+  await page.locator("#tickets").fill("1");
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
+    .last()
+    .click();
+  await expect(page.getByText(/VOĽNÝCH:/).first()).toBeVisible({ timeout: 20_000 });
+}
+
+test("a club with a ZSL number gets the ZSL code, not the other one", async ({
+  page,
+}) => {
+  const doc = await adminUserDoc();
+  await setZsl(doc, "600000");
+  await emptyInbox();
+
+  await signIn(page);
+  await bookWithTicket(page);
+
+  await expect
+    .poll(bookingMail, { timeout: 30_000, message: "no booking mail arrived" })
+    .toContain(ZSL_CODE);
+  expect(await bookingMail()).not.toContain(WW_CODE);
+});
+
+test("a club without one gets the WW code, not the ZSL code", async ({ page }) => {
+  const doc = await adminUserDoc();
+  try {
+    await setZsl(doc, "");
+    await emptyInbox();
+
+    await signIn(page);
+    await bookWithTicket(page);
+
+    await expect
+      .poll(bookingMail, { timeout: 30_000, message: "no booking mail arrived" })
+      .toContain(WW_CODE);
+    expect(await bookingMail()).not.toContain(ZSL_CODE);
+  } finally {
+    await setZsl(doc, "600000");
+  }
+});

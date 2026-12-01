@@ -1045,6 +1045,13 @@ dl.ad-kv dd {
   color: var(--muted);
 }
 
+/* What the chosen file holds, under the row rather than in it: the toolbar
+   is one line, and this sentence is longer than the buttons beside it. */
+.promo-upload-note {
+  flex-basis: 100%;
+  font-size: 12.5px;
+}
+
 .promo-url-row {
   display: flex;
   gap: 8px;

@@ -1,51 +1,75 @@
 import React, { useRef, useState } from "react";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { strFromU8, unzipSync } from "fflate";
 import { db } from "../services/FirebaseService";
+import {
+  csvRows,
+  importCodes,
+  sharedStrings,
+  sheetRows,
+  type ImportReport,
+  type ImportRow,
+  type StoredPromoCode,
+} from "../services/promoCodes";
 
-interface AddPromoCodesProps {
+const NO_FILE = "Žiadny súbor";
+
+interface AddPromocodesProps {
   selectedResort: string | null;
   onUpdate: () => void;
 }
 
-const NO_FILE = "Žiadny súbor";
-
-function csvToJson(csvString: string): any[] {
-  try {
-    const rows = csvString.trim().split("\n");
-    const headers = rows[0].split(",").map((header) => header.trim());
-
-    const jsonData = rows.slice(1).map((row) => {
-      const values = row.split(",").map((value) => value.trim());
-      let obj: { [key: string]: string | null } = {};
-      headers.forEach((header, index) => {
-        obj[header] = values[index] || null;
-      });
-      return obj;
-    });
-
-    return jsonData;
-  } catch (error) {
-    console.error("Error converting CSV to JSON:", error);
-    return [];
-  }
-}
-
 /**
- * Ticket promo codes from a CSV, as one field of the "Logo a promokódy"
- * panel: the parent owns the panel, this renders the label, the upload box
- * and its button. The codes are appended to the resort's `promocodes` array.
+ * Loading a resort's promo codes from a file.
+ *
+ * Takes the ticketing system's export as it comes — an `.xlsx` of fifteen
+ * columns — as well as the `.csv` this screen used to insist on. The
+ * administrator was converting every export by hand, and a conversion is a
+ * step at which a column can quietly move.
+ *
+ * Only the Code column is kept, with the kind read off the code. What goes
+ * into the resort document is the code exactly as the file spells it,
+ * `ZSL_trening_HHZG6D`, because that is the string the club is e-mailed and
+ * types into the shop. See `promoImport.ts`.
  */
-const AddPromocodes: React.FC<AddPromoCodesProps> = ({
+const AddPromocodes: React.FC<AddPromocodesProps> = ({
   selectedResort,
   onUpdate,
 }) => {
-  const [csvData, setCsvData] = useState<any[]>([]);
-  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [report, setReport] = useState<ImportReport | null>(null);
   const [fileName, setFileName] = useState<string>(NO_FILE);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const clear = () => {
+    setRows([]);
+    setReport(null);
+    setFileName(NO_FILE);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  /**
+   * One sheet out of a workbook.
+   *
+   * By name where the workbook says which one it is, else the first that
+   * exists: an export is one sheet, but "Sheet1" is not a name anything
+   * guarantees.
+   */
+  const workbookRows = (buffer: ArrayBuffer): ImportRow[] => {
+    const files = unzipSync(new Uint8Array(buffer));
+    const names = Object.keys(files);
+    const shared = files["xl/sharedStrings.xml"]
+      ? sharedStrings(strFromU8(files["xl/sharedStrings.xml"]))
+      : [];
+    const sheet =
+      names.find((n) => n === "xl/worksheets/sheet1.xml") ??
+      names.find((n) => /^xl\/worksheets\/[^/]+\.xml$/.test(n));
+    if (!sheet) return [];
+    return sheetRows(strFromU8(files[sheet]), shared);
+  };
 
   const handleFileUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -53,22 +77,32 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
     setError(null);
     setDone(null);
     const file = event.target.files?.[0];
-    if (file) {
-      if (file.type !== "text/csv") {
-        setError("Neplatný formát súboru. Vyberte CSV súbor.");
-        event.target.value = "";
-        return;
-      }
-      setCsvFile(file);
-      setFileName(file.name);
+    if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const csvString = e.target?.result as string;
-        const jsonData = csvToJson(csvString);
-        setCsvData(jsonData);
-      };
-      reader.readAsText(file);
+    // By extension, not by `file.type`: Windows hands over an empty type for
+    // a .csv often enough, and the old check on `text/csv` refused the very
+    // files it was written for.
+    const name = file.name.toLowerCase();
+    const isCsv = name.endsWith(".csv");
+    const isXlsx = name.endsWith(".xlsx");
+    if (!isCsv && !isXlsx) {
+      setError("Vyberte súbor .xlsx alebo .csv.");
+      event.target.value = "";
+      return;
+    }
+
+    setFileName(file.name);
+    try {
+      const parsed = isXlsx
+        ? workbookRows(await file.arrayBuffer())
+        : csvRows(await file.text());
+      setRows(parsed);
+      setReport(importCodes(parsed));
+    } catch (err) {
+      console.error("Súbor s promokódmi sa nepodarilo prečítať: ", err);
+      setRows([]);
+      setReport(null);
+      setError("Súbor sa nepodarilo prečítať. Je to export zo systému?");
     }
   };
 
@@ -79,8 +113,8 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
       setError("Najprv vyberte stredisko.");
       return;
     }
-    if (!csvFile) {
-      setError("Najprv vyberte CSV súbor.");
+    if (!report || report.codes.length === 0) {
+      setError("Najprv vyberte súbor s kódmi.");
       return;
     }
 
@@ -88,26 +122,55 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
     try {
       const resortDocRef = doc(db, "resorts", selectedResort);
       const resortDoc = await getDoc(resortDocRef);
-      if (resortDoc.exists()) {
-        const data = resortDoc.data();
-        const existingPromoCodes = data.promocodes || [];
-        const updatedPromoCodes = [...existingPromoCodes, ...csvData];
-        await updateDoc(resortDocRef, { promocodes: updatedPromoCodes });
-        setDone(`Pridané promokódy: ${csvData.length}.`);
-        setCsvFile(null);
-        setCsvData([]);
-        setFileName(NO_FILE);
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        onUpdate();
-      } else {
+      if (!resortDoc.exists()) {
         setError("Stredisko neexistuje.");
+        return;
       }
+
+      // Read against the pile as it is now, not as it was when the file was
+      // chosen: the same export uploaded twice would otherwise hand one code
+      // to two clubs.
+      const existing = (resortDoc.data().promocodes ?? []) as StoredPromoCode[];
+      const fresh = importCodes(
+        rows,
+        existing.map((c) => String(c?.Code ?? ""))
+      );
+      if (fresh.codes.length === 0) {
+        setDone("Nič nepribudlo — tieto kódy už stredisko má.");
+        clear();
+        return;
+      }
+
+      await updateDoc(resortDocRef, {
+        promocodes: [...existing, ...fresh.codes],
+      });
+      setDone(
+        `Pridané promokódy: ${fresh.codes.length}.` +
+          (fresh.known > 0 ? ` Už uložených: ${fresh.known}.` : "")
+      );
+      clear();
+      onUpdate();
     } catch (err) {
       console.error("Chyba pri pridávaní promo kódov: ", err);
       setError("Promokódy sa nepodarilo pridať.");
     } finally {
       setLoading(false);
     }
+  };
+
+  /** What the file turned out to hold, in one line. */
+  const summary = (r: ImportReport): string => {
+    const left: string[] = [];
+    if (r.blank) left.push(`${r.blank} bez kódu`);
+    if (r.unknownKind) left.push(`${r.unknownKind} s nerozpoznaným druhom`);
+    if (r.duplicate) left.push(`${r.duplicate} duplicitných`);
+    const kinds: string[] = [];
+    if (r.zsl) kinds.push(`${r.zsl} so ZSL číslom`);
+    if (r.ww) kinds.push(`${r.ww} bez`);
+    return (
+      (kinds.length ? kinds.join(", ") : "nič na pridanie") +
+      (left.length ? ` · vynechané: ${left.join(", ")}` : "")
+    );
   };
 
   return (
@@ -117,17 +180,28 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
           to read. The chosen file and the confirm only appear once there
           is something to add. */}
       <label className="ad-btn sm ghost">
-        {csvFile ? "Iný súbor" : "Pridať z CSV"}
+        {report ? "Iný súbor" : "Pridať zo súboru"}
         <input
           type="file"
           className="ad-file-input"
-          accept=".csv"
+          accept=".xlsx,.csv"
           onChange={handleFileUpload}
           ref={fileInputRef}
         />
       </label>
 
-      {csvFile && (
+      {/* Said before the file is chosen, not after it is refused: the export
+          has fifteen columns and only one of them is read, so an admin who
+          has trimmed or renamed it needs to know which one that is. */}
+      {!report && !error && (
+        <span className="ad-hint promo-upload-note">
+          Export zo systému (.xlsx) alebo .csv. Musí mať stĺpec{" "}
+          <b>Code</b> — kódy v tvare <code>ZSL_trening_HHZG6D</code>. Ostatné
+          stĺpce sa neukladajú.
+        </span>
+      )}
+
+      {report && (
         <>
           <span className="promo-upload-file" title={fileName}>
             {fileName}
@@ -136,10 +210,13 @@ const AddPromocodes: React.FC<AddPromoCodesProps> = ({
             type="button"
             className="ad-btn sm"
             onClick={handleAddPromoCodes}
-            disabled={loading}
+            disabled={loading || report.codes.length === 0}
           >
-            {loading ? "Pridávam…" : `Pridať ${csvData.length}`}
+            {loading ? "Pridávam…" : `Pridať ${report.codes.length}`}
           </button>
+          <span className="ad-hint promo-upload-note" data-testid="promo-file-summary">
+            {report.problem ?? summary(report)}
+          </span>
         </>
       )}
 

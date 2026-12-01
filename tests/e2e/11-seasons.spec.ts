@@ -113,7 +113,9 @@ test("the season form lists what exists and refuses an overlap", async ({
 }) => {
   const KRAJNAKA = "Tr_ningov__centrum_O_a_V_Kraj_aka";
   const created = "e2e_nova_sezona";
+  const neighbour = "e2e_sused";
   await deleteSeason("Bachledka", KRAJNAKA, created);
+  await deleteSeason("Bachledka", KRAJNAKA, neighbour);
 
   page.on("dialog", (d) => d.accept());
   await page.goto("/resort/Bachledka");
@@ -137,12 +139,7 @@ test("the season form lists what exists and refuses an overlap", async ({
   await expect(slope).toBeVisible({ timeout: 30_000 });
   await slope.selectOption(KRAJNAKA);
 
-  // What is already there, with the dates — which is the point: a clash should
-  // be apparent before anything is typed.
   const list = page.getByTestId("existing-seasons");
-  await expect(list).toContainText("dg 2026/2027", { timeout: 20_000 });
-  await expect(list).toContainText("21.07.2026");
-  await expect(list).toContainText("21.01.2027");
 
   // By its label, not its placeholder: the placeholder is the current season
   // worked out from today, so pinning it here would make this spec expire.
@@ -150,16 +147,35 @@ test("the season form lists what exists and refuses an overlap", async ({
   const dates = form.locator('input[type="date"]');
   const save = form.getByRole("button", { name: /Pridať kalendár/ });
 
-  // Overlaps dg 2026/2027, which runs to 2027-01-21.
+  /*
+   * The season to clash with is this test's own.
+   *
+   * It used to be the seeded "dg 2026/2027", by name and by both its dates
+   * — and the screens this spec covers are the ones that can rename a
+   * calendar and move its dates. The first administrator to use them on
+   * that season turned this test red, which says nothing about the app.
+   */
+  await name.fill("e2e sused");
+  await dates.nth(0).fill("2028-01-01");
+  await dates.nth(1).fill("2028-03-31");
+  await save.click();
+
+  // What is there, with the dates — which is the point: a clash should be
+  // apparent before anything is typed.
+  await expect(list).toContainText("e2e sused", { timeout: 20_000 });
+  await expect(list).toContainText("01.01.2028");
+  await expect(list).toContainText("31.03.2028");
+
+  // Overlaps e2e sused, which runs to 2028-03-31.
   await name.fill("e2e nova sezona");
-  await dates.nth(0).fill("2026-12-01");
-  await dates.nth(1).fill("2027-02-28");
+  await dates.nth(0).fill("2028-02-01");
+  await dates.nth(1).fill("2028-05-31");
   await save.click();
 
   const error = page.getByTestId("season-error");
   await expect(error).toBeVisible({ timeout: 20_000 });
   await expect(error).toContainText(/Prekrýva sa/i);
-  await expect(error).toContainText("dg 2026/2027");
+  await expect(error).toContainText("e2e sused");
   expect(await seasonIds("Bachledka", KRAJNAKA)).not.toContain(created);
 
   // The end before the start is refused on its own terms.
@@ -169,9 +185,9 @@ test("the season form lists what exists and refuses an overlap", async ({
   await expect(error).toContainText(/pred jej začiatkom/i, { timeout: 20_000 });
   expect(await seasonIds("Bachledka", KRAJNAKA)).not.toContain(created);
 
-  // Clear of the existing season, so it saves and shows up in the list.
-  await dates.nth(0).fill("2027-02-01");
-  await dates.nth(1).fill("2027-04-30");
+  // Clear of every other season, so it saves and shows up in the list.
+  await dates.nth(0).fill("2028-06-01");
+  await dates.nth(1).fill("2028-08-31");
   await save.click();
 
   await expect
@@ -181,14 +197,15 @@ test("the season form lists what exists and refuses an overlap", async ({
 
   // And the same name is now refused as well, whatever the dates.
   await name.fill("e2e nova sezona");
-  await dates.nth(0).fill("2027-06-01");
-  await dates.nth(1).fill("2027-07-01");
+  await dates.nth(0).fill("2028-09-01");
+  await dates.nth(1).fill("2028-10-01");
   await save.click();
   await expect(error).toContainText(/u\u017e na tejto zjazdovke existuje/i, {
     timeout: 20_000,
   });
 
   await deleteSeason("Bachledka", KRAJNAKA, created);
+  await deleteSeason("Bachledka", KRAJNAKA, neighbour);
 });
 
 /**
@@ -205,7 +222,9 @@ test("a calendar can be renamed, and not onto another one's name", async ({
 }) => {
   const KRAJNAKA = "Tr_ningov__centrum_O_a_V_Kraj_aka";
   const created = "e2e_premenovanie";
+  const neighbour = "e2e_sused";
   await deleteSeason("Bachledka", KRAJNAKA, created);
+  await deleteSeason("Bachledka", KRAJNAKA, neighbour);
 
   page.on("dialog", (d) => d.accept());
   await page.goto("/resort/Bachledka");
@@ -224,12 +243,23 @@ test("a calendar can be renamed, and not onto another one's name", async ({
   await expect(slope).toBeVisible({ timeout: 30_000 });
   await slope.selectOption(KRAJNAKA);
 
-  // Something of our own to rename, well clear of the seeded season.
+  // Two of our own, well clear of the seeded seasons: one to rename, and one
+  // whose name it may not be renamed onto. Both are this test's, because the
+  // seeded season it used to collide with is exactly the kind of season an
+  // administrator can now rename and move — and the first one who did turned
+  // this test red.
   const form = page.locator(".add-season-form");
-  await form.getByLabel("Názov sezóny").fill("e2e premenovanie");
-  await form.locator('input[type="date"]').nth(0).fill("2027-08-02");
-  await form.locator('input[type="date"]').nth(1).fill("2027-09-30");
-  await form.getByRole("button", { name: "Pridať kalendár" }).click();
+  const addSeason = async (name: string, from: string, to: string) => {
+    await form.getByLabel("Názov sezóny").fill(name);
+    await form.locator('input[type="date"]').nth(0).fill(from);
+    await form.locator('input[type="date"]').nth(1).fill(to);
+    await form.getByRole("button", { name: "Pridať kalendár" }).click();
+    await expect(page.getByTestId("existing-seasons")).toContainText(name, {
+      timeout: 20_000,
+    });
+  };
+  await addSeason("e2e sused", "2028-01-01", "2028-03-31");
+  await addSeason("e2e premenovanie", "2027-08-02", "2027-09-30");
 
   const list = page.getByTestId("existing-seasons");
   await expect(list).toContainText("e2e premenovanie", { timeout: 20_000 });
@@ -243,7 +273,7 @@ test("a calendar can be renamed, and not onto another one's name", async ({
   const error = page.getByTestId("season-edit-error");
 
   // Not onto a name another calendar on this slope already carries.
-  await nameField.fill("dg 2026/2027");
+  await nameField.fill("e2e sused");
   await save.click();
   await expect(error).toContainText(/u\u017e na tejto zjazdovke existuje/i, {
     timeout: 20_000,
@@ -263,6 +293,7 @@ test("a calendar can be renamed, and not onto another one's name", async ({
   expect(await seasonIds("Bachledka", KRAJNAKA)).toContain(created);
 
   await deleteSeason("Bachledka", KRAJNAKA, created);
+  await deleteSeason("Bachledka", KRAJNAKA, neighbour);
 });
 
 /**

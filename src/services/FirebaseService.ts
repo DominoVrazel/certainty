@@ -268,7 +268,11 @@ export const loginUser = async (
       localStorage.removeItem("userResortId");
     }
     localStorage.setItem("userVerified", userData.isVerified);
-    localStorage.setItem("userZSL_code", userData.ZSL_code);
+    // `?? ""`, because an account without the field at all would otherwise
+    // store the string "undefined" — which is truthy, and that string is
+    // what decides which of the two promo codes a club is sent. A club with
+    // no ZSL number would have been given a ZSL code.
+    localStorage.setItem("userZSL_code", userData.ZSL_code ?? "");
     localStorage.setItem("userTel_number", userData.tel_number);
 
     return {

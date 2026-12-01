@@ -5,6 +5,7 @@ import {
   clearFutureTrainings,
   createVerifiedAccount,
   dayTabs,
+  ensureSeasonCoversToday,
   openAccountMenu,
   slotDetail,
   seedFinishedTrainingToday,
@@ -25,9 +26,22 @@ import {
  * case: "it did not happen" gets noticed in the evening, not at nine.
  */
 
+/**
+ * The slope the calendar opens on, and the season on it that has to cover
+ * today — see `ensureSeasonCoversToday`. Without it these specs depend on
+ * whatever range the dev database's season happens to have.
+ */
+const KRAJNAKA = "Tr_ningov__centrum_O_a_V_Kraj_aka";
+let restoreSeason: () => Promise<void> = async () => {};
+
 test.beforeEach(async () => {
   await clearFutureTrainings();
   await setResortAutoConfirm("Bachledka", true);
+  restoreSeason = await ensureSeasonCoversToday("Bachledka", KRAJNAKA);
+});
+
+test.afterEach(async () => {
+  await restoreSeason();
 });
 
 async function signIn(page: Page, email: string) {
