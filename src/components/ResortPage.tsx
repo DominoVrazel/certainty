@@ -435,7 +435,9 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       const adminemailIdentifier = "ADMIN_SUCCESS_RES";
       const userTelNumber = localStorage.getItem("userTel_number") || "";
 
-      if (userEmail && userFirstName && userSecondName) {
+      // No address means the resort has switched these announcements off, or
+      // never had one — either way there is nobody to tell.
+      if (adminEmailRecipient && userEmail && userFirstName && userSecondName) {
         sendEmail(
           trainingId,
           adminEmailSubject,

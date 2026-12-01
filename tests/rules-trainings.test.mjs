@@ -53,6 +53,28 @@ function todayAt(hour) {
 // 09:00–11:00 today. Long over by the evening, but still today.
 const EARLIER_TODAY_START = todayAt(9);
 const EARLIER_TODAY_END = todayAt(11);
+/**
+ * Whether a training three hours out is still *today* by the rules' clock.
+ *
+ * The rules compare against `request.time.date()`, which is midnight UTC, and
+ * the app against midnight in Bratislava. Either way, late in the evening a
+ * training three hours out falls on the next day — and booking the next day
+ * is precisely what these limits allow, so the two tests below would fail for
+ * the hour they were run at rather than for anything in the rules. The
+ * fixture cannot be fixed: late at night there is no "later today" left to
+ * point at.
+ */
+function todayHasThreeHoursLeft() {
+  const midnight = new Date();
+  midnight.setUTCHours(24, 0, 0, 0);
+  return IN_THREE_HOURS.getTime() < midnight.getTime();
+}
+const NOT_TODAY_ANY_MORE = todayHasThreeHoursLeft()
+  ? false
+  : "needs three hours left of the UTC day; a training that soon is tomorrow";
+
+// 09:00 tomorrow, the day the "deň vopred" limit is about.
+const TOMORROW_START = new Date(todayAt(9).getTime() + 24 * 60 * 60 * 1000);
 // 09:00–11:00 yesterday, which is the first day that must stay frozen.
 const YESTERDAY_START = new Date(todayAt(9).getTime() - 24 * 60 * 60 * 1000);
 const YESTERDAY_END = new Date(todayAt(11).getTime() - 24 * 60 * 60 * 1000);
@@ -513,7 +535,7 @@ describe("the deadlines are the resort's to set", () => {
     );
   });
 
-  test("the day mode closes the whole day of the training", async () => {
+  test("the day mode closes the whole day of the training", { skip: NOT_TODAY_ANY_MORE }, async () => {
     await seed();
     await withCutoffs({ changeCutoffMode: "day" });
     await assertFails(
@@ -529,7 +551,7 @@ describe("the deadlines are the resort's to set", () => {
     );
   });
 
-  test("booking closes on the day by default", async () => {
+  test("booking closes on the day by default", { skip: NOT_TODAY_ANY_MORE }, async () => {
     // What the app did before any of this was configurable.
     await seed();
     await assertFails(
@@ -550,6 +572,45 @@ describe("the deadlines are the resort's to set", () => {
       setDoc(doc(club, "trainings", "today-new"), {
         ...trainingDoc({
           startAt: IN_THREE_HOURS,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("the day mode can close tomorrow earlier than midnight", async () => {
+    /*
+     * "Deň vopred" on its own lets a club book tomorrow's block at 23:50,
+     * which is no notice for a resort that has to groom the slope. The
+     * closing time is minutes before the training day begins — 1439 of them
+     * is one minute past midnight, so by the time any test runs, tomorrow is
+     * shut.
+     *
+     * The screen applies the same limit (`mayBook` in policy.ts). This is
+     * the half that a club with the SDK cannot talk its way around.
+     */
+    await seed();
+    await withCutoffs({ bookingCutoffMode: "day", bookingCutoffDayMinutes: 1439 });
+    await assertFails(
+      setDoc(doc(club, "trainings", "tomorrow-new"), {
+        ...trainingDoc({
+          startAt: TOMORROW_START,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("and it closes tomorrow only, not the whole calendar", async () => {
+    // The limit is "the day before". A day further off is nobody's hurry.
+    await seed();
+    await withCutoffs({ bookingCutoffMode: "day", bookingCutoffDayMinutes: 1439 });
+    await assertSucceeds(
+      setDoc(doc(club, "trainings", "far-new"), {
+        ...trainingDoc({
+          startAt: FUTURE,
           participantUids: [CLUB],
           participants: { [CLUB]: participant("Alpha") },
         }),

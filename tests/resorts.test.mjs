@@ -10,7 +10,11 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { contactFrom, whyResortNotDeletable } from "../src/services/policy.ts";
+import {
+  contactFrom,
+  notifyOnBooking,
+  whyResortNotDeletable,
+} from "../src/services/policy.ts";
 
 describe("deleting a resort", () => {
   test("an empty one goes", () => {
@@ -71,5 +75,22 @@ describe("the contact a resort's banner shows", () => {
       email: "",
       phone: "",
     });
+  });
+});
+
+describe("telling the resort about a new booking", () => {
+  test("a resort that never said otherwise is told", () => {
+    // Every resort predates the switch, and silence is not something to
+    // inherit by accident.
+    assert.equal(notifyOnBooking({}), true);
+    assert.equal(notifyOnBooking(null), true);
+    assert.equal(notifyOnBooking({ notifyOnBooking: true }), true);
+  });
+
+  test("only an explicit no turns it off", () => {
+    assert.equal(notifyOnBooking({ notifyOnBooking: false }), false);
+    // Not a string, not a zero: the switch writes a boolean, and anything
+    // else is a document somebody else wrote.
+    assert.equal(notifyOnBooking({ notifyOnBooking: "nie" }), true);
   });
 });

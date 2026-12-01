@@ -3,8 +3,10 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../services/FirebaseService";
 import {
   contactFrom,
+  notifyOnBooking,
   setContact,
   setNotificationEmail,
+  setNotifyOnBooking,
   type ResortContact,
 } from "../../services/resorts";
 import { explainFirebaseError, readWithRetry } from "../../services/resilience";
@@ -34,6 +36,12 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
   const [notify, setNotify] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  /**
+   * Whether new bookings are announced at all, held here so the switch moves
+   * under the finger rather than waiting for the write — the same as the
+   * resort's other switches. A failed write puts it back.
+   */
+  const [notifyOn, setNotifyOn] = useState(true);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -50,6 +58,7 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
         const n = typeof data?.email === "string" ? data.email : "";
         setSavedNotify(n);
         setNotify(n);
+        setNotifyOn(notifyOnBooking(data));
       })
       .catch((e) => !cancelled && setMsg({ ok: false, text: explainFirebaseError(e) }))
       .finally(() => !cancelled && setLoading(false));
@@ -69,6 +78,20 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
     email !== saved.email || form.phone.trim() !== saved.phone;
   const notifyChanged = notifyEmail !== savedNotify;
   const changed = contactChanged || notifyChanged;
+
+  const toggleNotify = async (on: boolean) => {
+    setMsg(null);
+    setNotifyOn(on);
+    setSaving(true);
+    try {
+      await setNotifyOnBooking(resortId, on);
+    } catch (error) {
+      setNotifyOn(!on);
+      setMsg({ ok: false, text: explainFirebaseError(error) });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,6 +190,25 @@ const ResortContactPanel: React.FC<{ resortId: string }> = ({ resortId }) => {
               : "Sem budú chodiť upozornenia na nové rezervácie. Klubom sa nezobrazuje."}
           </p>
         </div>
+        {/* Under the address it governs, and saved on the click rather than
+            with the form: it is a setting, not a field being edited. */}
+        <label className="ad-switch" htmlFor="rc-notify-on">
+          <input
+            id="rc-notify-on"
+            type="checkbox"
+            checked={notifyOn}
+            disabled={loading || saving}
+            onChange={(e) => void toggleNotify(e.target.checked)}
+          />
+          <span>
+            <b>Posielať upozornenia na nové rezervácie</b>
+            <span className="ad-hint" style={{ display: "block", marginTop: 4 }}>
+              {notifyOn
+                ? "O každej novej rezervácii príde e-mail na adresu vyššie."
+                : "Upozornenia sa neposielajú. Rezervácie uvidíte v kalendári a v prehľade."}
+            </span>
+          </span>
+        </label>
         {msg && (
           <p className={msg.ok ? "ad-msg-ok" : "ad-msg-err"} role={msg.ok ? "status" : "alert"}>
             {msg.text}

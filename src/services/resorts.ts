@@ -17,8 +17,9 @@ import {
   type ResortCutoffs,
 } from "./policy";
 
-export { contactFrom, type ResortContact } from "./policy";
+export { contactFrom, notifyOnBooking, type ResortContact } from "./policy";
 import { assertWritable } from "./maintenance";
+import { notifyOnBooking } from "./policy";
 
 /**
  * Settings the resort administrator controls, stored on the resort document.
@@ -129,12 +130,25 @@ export async function currentBookingEmail(
 ): Promise<string> {
   try {
     const snap = await getDoc(doc(db, "resorts", resortId));
-    const fresh = snap.exists() ? snap.data().email : null;
+    const data = snap.exists() ? snap.data() : null;
+    // Switched off means no address, so the one place that sends this has
+    // nothing to send to — rather than a second thing to remember to check.
+    if (!notifyOnBooking(data)) return "";
+    const fresh = data?.email;
     if (typeof fresh === "string" && fresh.trim() !== "") return fresh.trim();
   } catch (error) {
     console.error("Could not re-read the resort's booking address:", error);
   }
   return fallback ?? "";
+}
+
+/** Turns those notifications on or off. The resort's administrator may. */
+export async function setNotifyOnBooking(
+  resortId: string,
+  on: boolean
+): Promise<void> {
+  assertWritable();
+  await updateDoc(doc(db, "resorts", resortId), { notifyOnBooking: on });
 }
 
 /* -------------------------------------------------------------- removing --- */

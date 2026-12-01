@@ -272,10 +272,36 @@ service cloud.firestore {
       // the calendar starts at 09:00, so nothing can fall in the gap.
       function bookingWindowOpen(data) {
         return resortOf(data).get('bookingCutoffMode', 'day') == 'day'
-          ? data.startAt >= request.time.date() + duration.value(1, 'd')
+          ? dayWindowOpen(data)
           : data.startAt > request.time + duration.value(
               resortOf(data).get('bookingCutoffMinutes', 120) * 60, 's'
             );
+      }
+
+      // The day mode's own closing time, mirroring `mayBook` in policy.ts.
+      //
+      // "Deň vopred" on its own means midnight, so a club could book
+      // tomorrow's block at 23:50 and a resort that has to groom the slope
+      // would hear about it in the morning. With
+      // `bookingCutoffDayMinutes` set, tomorrow closes that many minutes
+      // before the training day begins; anything further off stays open.
+      //
+      // `dayStarts` is tomorrow's UTC midnight less an hour, which is
+      // midnight in Bratislava in winter — rules have no timezone at all.
+      // In summer it is an hour early, so the limit falls an hour later
+      // than the screen states, and the calendar is a winter one. The same
+      // hour is why this is stricter than the old form rather than looser:
+      // between 00:00 and 01:00 local in winter the plain day rule still
+      // counted the training day as tomorrow and let it be booked.
+      function dayWindowOpen(data) {
+        let dayStarts = request.time.date()
+                        + duration.value(1, 'd')
+                        - duration.value(1, 'h');
+        return data.startAt >= request.time.date() + duration.value(2, 'd')
+               || (data.startAt >= request.time.date() + duration.value(1, 'd')
+                   && request.time + duration.value(
+                        resortOf(data).get('bookingCutoffDayMinutes', 0) * 60, 's'
+                      ) <= dayStarts);
       }
 
       allow create: if signedIn()

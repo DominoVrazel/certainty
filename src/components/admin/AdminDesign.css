@@ -638,7 +638,8 @@ textarea.ad-input {
   margin: 0;
   font-weight: 400;
 }
-.ad-minutes .ad-input {
+.ad-minutes .ad-input,
+.ad-minutes .ad-select {
   width: 120px;
   font-family: var(--f-num);
 }

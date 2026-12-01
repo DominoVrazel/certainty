@@ -37,6 +37,9 @@ import "../Modal.css";
 import { autoConfirmFrom, setAutoConfirm, setCutoffs } from "../services/resorts";
 import {
   cutoffsFrom,
+  DAY_CUTOFF_TIMES,
+  dayCutoffMinutes,
+  dayCutoffTime,
   DEFAULT_CUTOFFS,
   type CutoffMode,
   type ResortCutoffs,
@@ -620,6 +623,49 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                             </button>
                           ))}
                         </div>
+                        {/*
+                          * The day mode's own closing time.
+                          *
+                          * "Deň vopred" alone means midnight, which is no
+                          * notice at all for a resort that has to groom the
+                          * slope: a club could book tomorrow's block at
+                          * 23:50. Only on the booking limit, which is the
+                          * one a resort has to act on.
+                          */}
+                        {which === "booking" && mode === "day" && (
+                          <label className="ad-minutes">
+                            do
+                            {/*
+                              * A list rather than a clock field, because the
+                              * value that means "no limit" is midnight at the
+                              * *end* of the day — 24:00. A time input cannot
+                              * hold that and would show 00:00, which reads as
+                              * the start of the day and says the opposite.
+                              */}
+                            <select
+                              id="booking-cutoff-day-time"
+                              className="ad-select"
+                              aria-label="Čas uzávierky deň vopred"
+                              value={dayCutoffTime(cutoffs) || "24:00"}
+                              disabled={disabled}
+                              onChange={(e) =>
+                                saveCutoffs({
+                                  ...cutoffs,
+                                  bookingCutoffDayMinutes: dayCutoffMinutes(
+                                    e.target.value
+                                  ),
+                                })
+                              }
+                            >
+                              {DAY_CUTOFF_TIMES.map((time) => (
+                                <option key={time} value={time}>
+                                  {time === "24:00" ? "24:00 (polnoc)" : time}
+                                </option>
+                              ))}
+                            </select>
+                            dňa predtým
+                          </label>
+                        )}
                         {mode === "minutes" && (
                           <label className="ad-minutes">
                             <input
@@ -642,7 +688,11 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                           {which === "change"
                             ? "Vás ako stredisko sa lehoty netýkajú, meniť a rušiť môžete aj potom."
                             : mode === "day"
-                            ? "V deň tréningu sa už voľný termín rezervovať nedá."
+                            ? dayCutoffTime(cutoffs)
+                              ? `Zajtrajší termín sa dá rezervovať do ${dayCutoffTime(
+                                  cutoffs
+                                )} dnes.`
+                              : "V deň tréningu sa už voľný termín rezervovať nedá. Zajtrajší sa dá rezervovať do polnoci."
                             : `Rezervovať sa dá najneskôr ${cutoffs[minKey]} minút pred začiatkom bloku.`}
                         </p>
                       </div>

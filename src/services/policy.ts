@@ -26,6 +26,16 @@ export interface ResortCutoffs {
   bookingCutoffMode: CutoffMode;
   bookingCutoffMinutes: number;
   /**
+   * In "day" mode, how long before the training day begins the booking
+   * closes — minutes, so 360 is 18:00 the day before and 0 is midnight,
+   * which is how the day mode behaved before this existed.
+   *
+   * Minutes rather than the "18:00" the admin types, because
+   * `firestore.rules` has to apply the same limit and cannot take a string
+   * apart. The screen converts, in `dayCutoffTime` below.
+   */
+  bookingCutoffDayMinutes: number;
+  /**
    * Changing or cancelling a booking you are on. Measured from the start of
    * the session rather than from midnight: a day boundary gave a 09:00
    * training nine hours of notice and a 13:30 one thirteen and a half, which
@@ -38,6 +48,7 @@ export interface ResortCutoffs {
 export const DEFAULT_CUTOFFS: ResortCutoffs = {
   bookingCutoffMode: "day",
   bookingCutoffMinutes: 120,
+  bookingCutoffDayMinutes: 0,
   changeCutoffMode: "minutes",
   changeCutoffMinutes: 120,
 };
@@ -53,6 +64,7 @@ export function cutoffsFrom(resortData: unknown): ResortCutoffs {
       d.bookingCutoffMinutes,
       DEFAULT_CUTOFFS.bookingCutoffMinutes
     ),
+    bookingCutoffDayMinutes: dayMinutes(d.bookingCutoffDayMinutes),
     changeCutoffMode: mode(d.changeCutoffMode, DEFAULT_CUTOFFS.changeCutoffMode),
     changeCutoffMinutes: minutes(
       d.changeCutoffMinutes,
@@ -71,16 +83,70 @@ const mode = (value: unknown, fallback: CutoffMode): CutoffMode =>
  * thing anybody should be able to do by accident — turning a limit off is
  * what the "day" mode and a deliberate value are for.
  */
+/**
+ * The resort's zone, named once.
+ *
+ * Every day comparison in the app is made in it rather than in the
+ * browser's: a club looking at the calendar from another country must see
+ * the same deadline as the resort enforcing it.
+ */
+const ZONE = "Europe/Bratislava";
+
+/**
+ * A closing time is only used when it lands inside the day before.
+ *
+ * Zero is midnight and the default; a whole day (1440) or more would close
+ * the day before entirely, which is a different rule, not this one.
+ */
+const dayMinutes = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.min(Math.round(value), 24 * 60 - 1)
+    : 0;
+
 const minutes = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) && value > 0
     ? Math.round(value)
     : fallback;
 
 /**
+ * How much of the day before the training is left, as minutes from midnight.
+ *
+ * Zero minutes before the day starts is midnight, which is 1440 — later than
+ * any clock time, so with nothing set the day mode stays exactly what it
+ * was: anything from tomorrow on is open all evening.
+ */
+const closesAtMinute = (cutoffs: ResortCutoffs) =>
+  24 * 60 - cutoffs.bookingCutoffDayMinutes;
+
+/** The resort's own wall clock, as minutes from midnight. */
+function clockMinute(nowMs: number, timeZone = ZONE): number {
+  const hm = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(nowMs));
+  const [h, m] = hm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/** `YYYY-MM-DD` plus a day, staying in that shape. */
+function dayAfter(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+/**
  * Whether a free slot may still be booked.
  *
  * `todayIso` and `dateIso` are plain `YYYY-MM-DD` in the resort's own zone, so
  * the day comparison does not depend on where the browser is.
+ *
+ * The day mode is "the day before", and the resort may say by when: with
+ * `bookingCutoffDayMinutes` set, tomorrow's training closes at that time
+ * today, while anything further off is still open. Which is the point — a
+ * resort that has to groom the slope cannot be told at 23:50 that a club is
+ * coming in the morning.
  */
 export function mayBook(
   cutoffs: ResortCutoffs,
@@ -88,7 +154,9 @@ export function mayBook(
   now: { todayIso: string; nowMs: number }
 ): boolean {
   if (cutoffs.bookingCutoffMode === "day") {
-    return slot.dateIso > now.todayIso;
+    if (slot.dateIso <= now.todayIso) return false;
+    if (slot.dateIso > dayAfter(now.todayIso)) return true;
+    return clockMinute(now.nowMs) < closesAtMinute(cutoffs);
   }
   return beyond(slot.startAtMs, now.nowMs, cutoffs.bookingCutoffMinutes);
 }
@@ -142,7 +210,10 @@ function beyond(
 export function describeCutoff(cutoffs: ResortCutoffs, which: "booking" | "change"): string {
   const mode = which === "booking" ? cutoffs.bookingCutoffMode : cutoffs.changeCutoffMode;
   const mins = which === "booking" ? cutoffs.bookingCutoffMinutes : cutoffs.changeCutoffMinutes;
-  if (mode === "day") return "deň vopred";
+  if (mode === "day") {
+    const time = dayCutoffTime(cutoffs);
+    return time ? `deň vopred do ${time}` : "deň vopred";
+  }
   if (mins % 60 === 0) {
     const h = mins / 60;
     return `${h} ${h === 1 ? "hodinu" : h < 5 ? "hodiny" : "hodín"} pred začiatkom`;
@@ -258,3 +329,60 @@ export function contactFrom(resortData: unknown): ResortContact {
   return { email: text(data.email), phone: "" };
 }
 
+/**
+ * The booking day-mode closing time as a clock reading, "" for midnight.
+ *
+ * The admin screen's field, and the end of the sentence a club reads. Stored
+ * as minutes before the day begins because the rules need a number; shown as
+ * a time because that is what a resort decides.
+ */
+export function dayCutoffTime(cutoffs: ResortCutoffs): string {
+  if (cutoffs.bookingCutoffDayMinutes <= 0) return "";
+  const minute = 24 * 60 - cutoffs.bookingCutoffDayMinutes;
+  const h = Math.floor(minute / 60);
+  const m = minute % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** The reverse, for saving what the admin typed. "" and "00:00" mean midnight. */
+export function dayCutoffMinutes(time: string): number {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!match) return 0;
+  const minute = Number(match[1]) * 60 + Number(match[2]);
+  if (!Number.isFinite(minute) || minute <= 0 || minute >= 24 * 60) return 0;
+  return 24 * 60 - minute;
+}
+
+/**
+ * The closing times a resort can pick from, every half hour from the morning
+ * to midnight.
+ *
+ * "24:00" is the midnight that *ends* the day before, and it is the one that
+ * means no limit at all — which is why this is a list and not a clock field:
+ * a time input cannot hold 24:00 and would offer 00:00 instead, the start of
+ * the day, saying the opposite of what is meant.
+ */
+export const DAY_CUTOFF_TIMES: string[] = Array.from(
+  { length: (24 - 6) * 2 + 1 },
+  (_, i) => {
+    const minute = 6 * 60 + i * 30;
+    return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(
+      minute % 60
+    ).padStart(2, "0")}`;
+  }
+);
+
+/**
+ * Whether the resort wants to hear about new bookings at all.
+ *
+ * A missing field means yes: every resort predates the switch, and silence
+ * is not something anybody should inherit by accident. Switched off, the
+ * resort has no booking address as far as the app is concerned — see
+ * `currentBookingEmail` — so the one place that sends this has nobody to
+ * send to, rather than a second condition to remember.
+ */
+export function notifyOnBooking(resortData: unknown): boolean {
+  const value = (resortData as { notifyOnBooking?: unknown } | null)
+    ?.notifyOnBooking;
+  return value !== false;
+}

@@ -178,3 +178,69 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
     await clubCtx.close();
   }
 });
+
+/**
+ * The hour the day-before limit closes at.
+ *
+ * "Deň vopred" on its own means midnight, so a club could book tomorrow's
+ * block at 23:50 and a resort that has to groom the slope would hear about
+ * it in the morning. The resort says by when, and the choice is stored as
+ * minutes before the training day begins — because `firestore.rules` applies
+ * the same limit and cannot take "17:00" apart. 17:00 is 420 of them.
+ */
+test("the resort sets the hour its day-before limit closes at", async ({
+  page,
+}) => {
+  const RESORT_DOC =
+    "http://127.0.0.1:8080/v1/projects/certaintyapp/databases/(default)/documents/resorts/Bachledka";
+
+  page.on("dialog", (d) => d.accept());
+  await signIn(page, ADMIN_EMAIL);
+  await page.goto("/AdminPage");
+  await openAdminSection(page, "Nastavenia strediska");
+  const picker = page.locator("#settings-resort");
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await picker.selectOption("Bachledka");
+
+  try {
+    // The booking limit, not the one about changes: this hour is only on the
+    // deadline a resort has to act on.
+    await page
+      .getByRole("group", { name: "Lehota na rezerváciu" })
+      .getByRole("button", { name: "Deň vopred" })
+      .click();
+
+    const time = page.locator("#booking-cutoff-day-time");
+    // Midnight is the default, and it is the midnight that *ends* the day
+    // before — 24:00, which a clock field cannot even hold.
+    await expect(time).toHaveValue("24:00", { timeout: 20_000 });
+    await time.selectOption("17:00");
+
+    await expect
+      .poll(
+        async () =>
+          (await (await fetch(RESORT_DOC)).json()).fields
+            ?.bookingCutoffDayMinutes?.integerValue,
+        { timeout: 20_000, message: "the hour did not reach the database" }
+      )
+      .toBe("420");
+
+    // What the resort reads back, and what a club is told.
+    await expect(page.getByText("do 17:00 dnes", { exact: false })).toBeVisible();
+    await page.reload();
+    await openAdminSection(page, "Nastavenia strediska");
+    await picker.selectOption("Bachledka");
+    await expect(page.locator("#booking-cutoff-day-time")).toHaveValue("17:00", {
+      timeout: 20_000,
+    });
+  } finally {
+    await fetch(`${RESORT_DOC}?updateMask.fieldPaths=bookingCutoffDayMinutes`, {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer owner",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ fields: {} }),
+    });
+  }
+});

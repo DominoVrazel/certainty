@@ -16,6 +16,8 @@ import {
   clubMayChange,
   mayBook,
   describeCutoff,
+  dayCutoffTime,
+  dayCutoffMinutes,
 } from "../src/services/policy.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -132,5 +134,70 @@ describe("telling a club what the limit is", () => {
       mayBook(DEFAULT_CUTOFFS, { dateIso: "2026-11-28", startAtMs: nowMs + 24 * HOUR }, now),
       true
     );
+  });
+});
+
+describe("the day mode's own closing time", () => {
+  /*
+   * "Deň vopred" used to mean midnight, which is no notice at all: a club
+   * could book tomorrow's block at 23:50 and a resort that has to groom the
+   * slope would find out in the morning. A resort can now say by when.
+   *
+   * The clock is the resort's own (Europe/Bratislava), so these times are
+   * written as UTC instants in winter, an hour behind.
+   */
+  const at18 = { ...DEFAULT_CUTOFFS, bookingCutoffDayMinutes: 360 };
+  const localMs = (h, m = 0) => Date.UTC(2026, 10, 27, h - 1, m, 0);
+  const whenever = (h, m) => ({ todayIso, nowMs: localMs(h, m) });
+  const tomorrow = { dateIso: "2026-11-28", startAtMs: null };
+  const later = { dateIso: "2026-11-29", startAtMs: null };
+
+  test("tomorrow can be booked up to the hour, and not after", () => {
+    assert.equal(mayBook(at18, tomorrow, whenever(17, 59)), true);
+    assert.equal(mayBook(at18, tomorrow, whenever(18, 0)), false);
+    assert.equal(mayBook(at18, tomorrow, whenever(23, 50)), false);
+  });
+
+  test("a day further off is not closed by it", () => {
+    // The limit is "the day before", so only tomorrow is near enough to be
+    // shut. Closing the whole calendar at 18:00 would be a different rule.
+    assert.equal(mayBook(at18, later, whenever(23, 50)), true);
+  });
+
+  test("today stays closed whatever the hour", () => {
+    assert.equal(mayBook(at18, { dateIso: todayIso, startAtMs: null }, whenever(6, 0)), false);
+  });
+
+  test("with nothing set it is midnight, exactly as before", () => {
+    assert.equal(mayBook(DEFAULT_CUTOFFS, tomorrow, whenever(23, 50)), true);
+    assert.equal(DEFAULT_CUTOFFS.bookingCutoffDayMinutes, 0);
+  });
+
+  test("the stored number and the time an admin types are the same thing", () => {
+    // Minutes before the training day begins, because `firestore.rules` has
+    // to apply the same limit and cannot take "18:00" apart.
+    assert.equal(dayCutoffMinutes("18:00"), 360);
+    assert.equal(dayCutoffTime({ ...DEFAULT_CUTOFFS, bookingCutoffDayMinutes: 360 }), "18:00");
+    assert.equal(dayCutoffMinutes("07:30"), 990);
+    assert.equal(dayCutoffTime({ ...DEFAULT_CUTOFFS, bookingCutoffDayMinutes: 990 }), "07:30");
+  });
+
+  test("midnight, in either direction, is no closing time at all", () => {
+    assert.equal(dayCutoffMinutes("00:00"), 0);
+    assert.equal(dayCutoffMinutes(""), 0);
+    assert.equal(dayCutoffMinutes("nonsense"), 0);
+    assert.equal(dayCutoffTime(DEFAULT_CUTOFFS), "");
+  });
+
+  test("a nonsense number does not become a limit", () => {
+    assert.equal(cutoffsFrom({ bookingCutoffDayMinutes: -60 }).bookingCutoffDayMinutes, 0);
+    assert.equal(cutoffsFrom({ bookingCutoffDayMinutes: "18:00" }).bookingCutoffDayMinutes, 0);
+    // A whole day or more would close the day before entirely.
+    assert.equal(cutoffsFrom({ bookingCutoffDayMinutes: 5000 }).bookingCutoffDayMinutes, 1439);
+  });
+
+  test("the club is told the hour, not just the day", () => {
+    assert.equal(describeCutoff(at18, "booking"), "deň vopred do 18:00");
+    assert.equal(describeCutoff(DEFAULT_CUTOFFS, "booking"), "deň vopred");
   });
 });
