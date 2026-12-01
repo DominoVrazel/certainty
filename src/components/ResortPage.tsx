@@ -8,7 +8,7 @@ import {
   setDoc,
   Timestamp,
 } from "firebase/firestore";
-import { format, addDays } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { db } from "../services/FirebaseService";
 import { cancelForEveryone, confirmAndNotify, sendEmail } from "../services/bookingActions";
 import { Link } from "react-router-dom";
@@ -26,7 +26,7 @@ import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
 import CalendarWeek from "./calendar/CalendarWeek";
 import MoveTrainingModal from "./MoveTrainingModal";
 import { slotKey, useTrainingWeek } from "../hooks/useTrainingWeek";
-import { calendarCourseOrder, currentSeasons, forwardLimit, todayIso } from "../services/seasons";
+import { calendarCourseOrder, currentSeasons, forwardLimit, todayIso, weekWindow, weekWindowStart } from "../services/seasons";
 import {
   contactFrom,
   currentBookingEmail,
@@ -76,7 +76,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([]);
   const [seasons, setSeasons] = useState<Record<string, Season[]>>({});
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
-  const [currentDates, setCurrentDates] = useState<Record<string, Date>>({});
   const [courseCapacities, setCourseCapacities] = useState<
     Record<string, number>
   >({});
@@ -134,9 +133,16 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   const isAdmin = mayAdminister(who, resortId);
   const viewerUid = localStorage.getItem("userId");
 
-  const weekStart = selectedCourse
-    ? currentDates[selectedCourse] || new Date()
-    : new Date();
+  /**
+   * Which page of the day strip the chosen slope is on, and the week it is.
+   *
+   * Derived, not stored: the week used to be kept as a `Date` beside the
+   * offset that produced it, and two pieces of state saying the same thing
+   * can disagree. `weekWindowStart` is the rule, and the strip's own days
+   * come from `weekWindow` below — both from this one number.
+   */
+  const weekPage = selectedCourse ? weekOffset[selectedCourse] || 0 : 0;
+  const weekStart = parseISO(weekWindowStart(todayIso(), weekPage));
 
   // One rule, read by both the arrow and the handler below. Keeping it in two
   // places is how the arrow stayed lit for ten months of empty weeks after the
@@ -268,30 +274,25 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
   const handleNextWeek = (course: string) => {
     const nextOffset = (weekOffset[course] || 0) + 1;
-    const nextDate = addDays(new Date(), nextOffset * 7);
 
     // The same comparison the arrow is disabled by, so a click that slipped
     // through anyway cannot land somewhere the arrow would have refused.
-    if (format(nextDate, "yyyy-MM-dd") <= forwardLimitIso) {
+    if (weekWindowStart(todayIso(), nextOffset) <= forwardLimitIso) {
       setWeekOffset((prev) => ({ ...prev, [course]: nextOffset }));
-      setCurrentDates((prev) => ({
-        ...prev,
-        [course]: nextDate,
-      }));
     }
   };
 
   const handlePreviousWeek = (course: string) => {
     const previousOffset = (weekOffset[course] || 0) - 1;
-    const previousDate = addDays(new Date(), previousOffset * 7);
 
-    if (previousDate >= new Date()) {
-      setWeekOffset((prev) => ({ ...prev, [course]: previousOffset }));
-      setCurrentDates((prev) => ({
-        ...prev,
-        [course]: previousDate,
-      }));
-    }
+    // This week is as far back as it goes. The guard used to compare the
+    // page's first day with today, which worked only while a page started on
+    // today; a Monday-aligned one starts in the past on most days of the
+    // week, and comparing dates would have locked the calendar on whichever
+    // week it opened on.
+    if (previousOffset < 0) return;
+
+    setWeekOffset((prev) => ({ ...prev, [course]: previousOffset }));
   };
 
 
@@ -855,15 +856,11 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
   const visibleDaysForSelectedCourse = useMemo(() => {
     if (!selectedCourse) return [];
-    const dates = new Set(
-      Array.from({ length: 7 }, (_, i) =>
-        format(addDays(weekStart, i), "yyyy-MM-dd")
-      )
-    );
+    const dates = new Set(weekWindow(todayIso(), weekPage));
     return (seasons[selectedCourse] ?? [])
       .flatMap((s) => s.weeks.flatMap((w) => w.days))
       .filter((d) => dates.has(d.date));
-  }, [seasons, selectedCourse, weekStart]);
+  }, [seasons, selectedCourse, weekPage]);
 
   const sessionsForSelectedCourse = useMemo(() => {
     if (!selectedCourse) return [];
@@ -1013,7 +1010,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           {selectedCourse && courseSeasons.length > 0 && (
             <CalendarWeek
               weeks={courseWeeks}
-              weekStart={currentDates[selectedCourse] || new Date()}
+              weekStart={weekStart}
               capacity={courseCapacities[selectedCourse] || 0}
               individualLineCapacity={individualLineCapacities[selectedCourse] || 0}
               closedTrackFor={closedTrackFor}

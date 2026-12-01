@@ -222,6 +222,11 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
           type="button"
           className="rc-icon-btn"
           onClick={onPreviousWeek}
+          /*
+           * Back is dead on the week containing today, lit on any later one.
+           * The window starts on a Monday, so this week's own start is on or
+           * before today and every later one is after it.
+           */
           disabled={weekIso <= today}
           aria-label="Predchádzajúci týždeň"
         >

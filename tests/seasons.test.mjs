@@ -28,6 +28,8 @@ import {
   rangesOverlap,
   seasonLabel,
   seasonWeeks,
+  weekWindow,
+  weekWindowStart,
 } from "../src/services/seasons.ts";
 
 const season = (name, startDate, endDate) => ({
@@ -253,5 +255,78 @@ describe("the days a season covers", () => {
       (Date.UTC(2027, 3, 4) - Date.UTC(2026, 10, 23)) / 86_400_000 + 1;
     assert.equal(days.length, expected);
     assert.equal(new Set(days).size, expected);
+  });
+});
+
+describe("paging the day strip", () => {
+  // Reported from production on TC Jasná – Vlhová: the strip said
+  // "Rezervácie od 15.12. do 21.12." and offered one day, Monday 21. 12.,
+  // the season's first. The rest of that week came only after another click.
+  // Counting pages from today is right — nobody wants to look at days that
+  // have passed — but a page after the first has to be a whole week.
+  test("the page the calendar opens on starts today", () => {
+    // 2026-12-01 is a Tuesday.
+    assert.deepEqual(weekWindow("2026-12-01", 0), [
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+    ]);
+  });
+
+  test("every page after it is a whole week, Monday to Sunday", () => {
+    const next = weekWindow("2026-12-01", 1);
+    assert.equal(next.length, 7);
+    assert.equal(next[0], "2026-12-07");
+    assert.equal(next[6], "2026-12-13");
+  });
+
+  test("a season's first week arrives whole, not split across two pages", () => {
+    // The season opens on Monday 2026-12-21, three pages ahead.
+    const season = seasonWeeks("2026-12-21", "2027-03-31").flatMap((w) =>
+      w.days.map((d) => d.date)
+    );
+    const onPage = (offset) =>
+      weekWindow("2026-12-01", offset).filter((d) => season.includes(d));
+
+    assert.deepEqual(onPage(2), []); // 7.–13. 12., before the season
+    assert.deepEqual(onPage(3), [
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-25",
+      "2026-12-26",
+      "2026-12-27",
+    ]);
+  });
+
+  test("the pages follow one another, nothing twice and nothing skipped", () => {
+    const seen = [0, 1, 2, 3].flatMap((o) => weekWindow("2026-12-01", o));
+    assert.equal(new Set(seen).size, seen.length);
+    assert.deepEqual(
+      seen,
+      Array.from({ length: seen.length }, (_, i) =>
+        new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)
+      )
+    );
+  });
+
+  test("Sunday belongs to the week ending on it, not the one starting", () => {
+    // `getUTCDay()` calls Sunday 0, which is how the old generator lost six
+    // days; the arrows would have lost a whole page the same way.
+    assert.deepEqual(weekWindow("2026-12-06", 0), ["2026-12-06"]);
+    assert.equal(weekWindowStart("2026-12-06", 1), "2026-12-07");
+  });
+
+  test("on a Monday the first page is that Monday, and is whole", () => {
+    assert.equal(weekWindowStart("2026-12-07", 0), "2026-12-07");
+    assert.equal(weekWindow("2026-12-07", 0).length, 7);
+  });
+
+  test("no page at all without a day to count from", () => {
+    assert.deepEqual(weekWindow("", 0), []);
   });
 });

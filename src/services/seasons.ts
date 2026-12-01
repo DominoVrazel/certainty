@@ -165,6 +165,43 @@ const isoOf = (d: Date) => d.toISOString().slice(0, 10);
 const plusDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 /**
+ * The Monday one page of the calendar's day strip begins on.
+ *
+ * Pages are whole Monday-to-Sunday weeks, counted from the week containing
+ * today. They used to be seven-day windows counted from today itself, which
+ * put every later page on today's weekday, and a season week then arrived in
+ * two pieces: a season opening on Monday 21. 12. showed that Monday alone at
+ * the end of the page 15.–21. 12., with the rest of its week only after
+ * another click.
+ *
+ * The page the calendar opens on still begins today — see `weekWindow`. This
+ * is the week it belongs to, which is what the arrows and the forward limit
+ * compare, so that one click moves exactly one week.
+ */
+export function weekWindowStart(today: string, offset: number): string {
+  const t = atUtc(today);
+  return isoOf(plusDays(t, -((t.getUTCDay() + 6) % 7) + offset * 7));
+}
+
+/**
+ * The dates one page of the day strip offers.
+ *
+ * A whole week, except on the page containing today, where the days already
+ * past are left out: a club cannot book them, and showing them would put an
+ * unreachable Monday at the head of the strip.
+ */
+export function weekWindow(today: string, offset: number): string[] {
+  if (!today) return [];
+  const monday = atUtc(weekWindowStart(today, offset));
+  const days: string[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const date = isoOf(plusDays(monday, i));
+    if (date >= today) days.push(date);
+  }
+  return days;
+}
+
+/**
  * The days a season covers, grouped into weeks that begin on Monday.
  *
  * Weeks start on Monday because the calendar shows a Monday-to-Sunday strip,

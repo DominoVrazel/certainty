@@ -87,6 +87,12 @@ a phone. The header carries the account menu, with Administrácia in it.
 - The calendar opens on today if anything can be booked on it, otherwise on the
   first day that can. That is also what keeps the E2E suite's "first
   Rezervovať" meaning a bookable block.
+- The day strip pages by whole Monday-to-Sunday weeks (`weekWindowStart` and
+  `weekWindow` in `seasons.ts`), with the first page starting today and the
+  days already past left out. It used to page in seven-day windows from
+  today, so every later page began on today's weekday and a season's first
+  week came in two pieces — its Monday alone at the end of one page. The page
+  number is the only state; the week is derived from it.
 - The banner photo is one bundled picture (`src/assets/images/resort-hero.jpg`)
   for every resort. A resort has a logo in Storage but no photo; its own photo
   needs an upload in the admin screen and a `storage.rules` entry beside the
