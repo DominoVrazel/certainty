@@ -197,10 +197,26 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
 
   return (
     <section className="rc-panel" aria-label="Kalendár">
-      <div className="rc-week-label">
-        Rezervácie od <span className="rc-num">{format(weekStart, "d.M.")}</span> do{" "}
-        <span className="rc-num">{format(addDays(weekStart, 6), "d.M.")}</span>
-      </div>
+      {/*
+       * The days actually below, not the window they were picked from.
+       *
+       * The window is seven days rolling from today, so it rarely lines up
+       * with a season: with a season opening on 2027-01-01 the label read
+       * "od 29.12. do 4.1." while the strip offered 1.1. to 4.1. It was
+       * promising four days that do not exist.
+       */}
+      {visibleDays.length > 0 && (
+        <div className="rc-week-label">
+          Rezervácie od{" "}
+          <span className="rc-num">
+            {format(new Date(visibleDays[0].date), "d.M.")}
+          </span>{" "}
+          do{" "}
+          <span className="rc-num">
+            {format(new Date(visibleDays[visibleDays.length - 1].date), "d.M.")}
+          </span>
+        </div>
+      )}
       <div className="rc-week">
         <button
           type="button"
