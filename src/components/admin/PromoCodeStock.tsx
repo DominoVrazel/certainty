@@ -101,6 +101,27 @@ const PromoCodeStock: React.FC<PromoCodeStockProps> = ({
   const urlChanged = typedUrl !== savedUrl;
   const redeemWarning = promoRedeemWarning(savedUrl, sendingOn);
   const warning = promoStockWarning(stock, sendingOn);
+  /**
+   * With nothing left, the detail stays open.
+   *
+   * The uploader lives in it, and the row above only expands while there is
+   * a list to expand — so zeroing the pile took the one control that could
+   * refill it off the screen, and the resort was stuck with no codes and no
+   * way to add any.
+   */
+  const empty = stock.total === 0;
+  const expanded = open || empty;
+
+  /*
+   * And it stays open once codes arrive, rather than snapping shut the
+   * moment an upload lands: what the admin wants to see then is the pile
+   * they have just filled.
+   */
+  useEffect(() => {
+    // `!loading`, or it opens every time: until the resort document arrives
+    // there is no pile to count, and a pile of nothing reads as empty.
+    if (!loading && empty) setOpen(true);
+  }, [loading, empty]);
   const all = Array.isArray((data as { promocodes?: unknown })?.promocodes)
     ? ((data as { promocodes: StoredPromoCode[] }).promocodes ?? [])
     : [];
@@ -218,8 +239,8 @@ const PromoCodeStock: React.FC<PromoCodeStockProps> = ({
             <button
               type="button"
               className="promo-summary"
-              aria-expanded={open}
-              disabled={stock.total === 0}
+              aria-expanded={expanded}
+              disabled={empty}
               onClick={() => setOpen((v) => !v)}
             >
               <span>
@@ -229,7 +250,7 @@ const PromoCodeStock: React.FC<PromoCodeStockProps> = ({
                   <span className="ad-num">{stock.ww}</span> bez
                 </span>
               </span>
-              {stock.total > 0 && (
+              {!empty && (
                 <svg
                   className={open ? "promo-chev open" : "promo-chev"}
                   width="14"
@@ -245,11 +266,12 @@ const PromoCodeStock: React.FC<PromoCodeStockProps> = ({
               )}
             </button>
 
-            {open && stock.total > 0 && (
+            {expanded && (
               <div className="promo-detail">
                 <div className="promo-toolbar">
                   {children}
-                  {confirmWipe ? (
+                  {!empty &&
+                    (confirmWipe ? (
                     <span className="promo-wipe" data-testid="promo-wipe-confirm">
                       <span>Zmazať všetkých {stock.total}? Vrátiť sa to nedá.</span>
                       <button
@@ -282,29 +304,33 @@ const PromoCodeStock: React.FC<PromoCodeStockProps> = ({
                         × pri kóde zmaže jeden
                       </span>
                     </>
-                  )}
+                    ))}
                 </div>
 
-                <ul className="promo-list" data-testid="promo-list">
-                  {all.map((entry, i) => (
-                    <li key={i}>
-                      <code className="ad-num">{String(entry?.Code ?? "")}</code>
-                      <span>
-                        {KIND_LABEL[String(entry?.Promo_name ?? "")] ??
-                          String(entry?.Promo_name ?? "")}
-                      </span>
-                      <button
-                        type="button"
-                        className="promo-del"
-                        aria-label={`Zmazať kód ${String(entry?.Code ?? "")}`}
-                        disabled={removing !== null}
-                        onClick={() => void removeAt(i)}
-                      >
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {!empty && (
+                  <ul className="promo-list" data-testid="promo-list">
+                    {all.map((entry, i) => (
+                      <li key={i}>
+                        <code className="ad-num">
+                          {String(entry?.Code ?? "")}
+                        </code>
+                        <span>
+                          {KIND_LABEL[String(entry?.Promo_name ?? "")] ??
+                            String(entry?.Promo_name ?? "")}
+                        </span>
+                        <button
+                          type="button"
+                          className="promo-del"
+                          aria-label={`Zmazať kód ${String(entry?.Code ?? "")}`}
+                          disabled={removing !== null}
+                          onClick={() => void removeAt(i)}
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>

@@ -23,6 +23,20 @@ const restore = () =>
     body: JSON.stringify({ fields: { promoCodesEnabled: { booleanValue: true } } }),
   });
 
+const code = (value: string, kind: string) => ({
+  mapValue: {
+    fields: { Code: { stringValue: value }, Promo_name: { stringValue: kind } },
+  },
+});
+
+/** Writes the pile this spec expects, whatever the database was left with. */
+const writeCodes = (value: unknown) =>
+  fetch(`${RESORT}?updateMask.fieldPaths=promocodes`, {
+    method: "PATCH",
+    headers: HEADERS,
+    body: JSON.stringify({ fields: value ? { promocodes: value } : {} }),
+  });
+
 test.beforeEach(restore);
 test.afterEach(restore);
 
@@ -45,6 +59,10 @@ async function openSettings(page: Page) {
 test("the resort says whether it hands out codes, and sees what is left", async ({
   page,
 }) => {
+  const had = (await (await fetch(RESORT)).json()).fields?.promocodes ?? null;
+  await writeCodes({
+    arrayValue: { values: [code("E2E-A", "trening_ZSL"), code("E2E-B", "trening_WW")] },
+  });
   await openSettings(page);
 
   const panel = page.getByTestId("promo-stock");
@@ -89,6 +107,8 @@ test("the resort says whether it hands out codes, and sees what is left", async 
       { timeout: 20_000, message: "the switch did not reach the database" }
     )
     .toBe(false);
+
+  await writeCodes(had);
 });
 
 /**
@@ -127,5 +147,60 @@ test("uploading a logo puts its address on the resort", async ({ page }) => {
       headers: HEADERS,
       body: JSON.stringify({ fields: {} }),
     });
+  }
+});
+
+/**
+ * An emptied pile can be refilled.
+ *
+ * The uploader sits in the list's toolbar, and the row above only opened
+ * while there was a list to open — so "Zmazať všetky" took the one control
+ * that could put codes back off the screen with it. The resort was left with
+ * no codes, no way to add any, and a red warning telling it that clubs were
+ * getting nothing.
+ */
+test("with the pile emptied, codes can still be uploaded", async ({ page }) => {
+  const before = await (await fetch(RESORT)).json();
+  const saved = before.fields?.promocodes ?? null;
+
+  // Emptied the way "Zmazať všetky" empties it.
+  await writeCodes({ arrayValue: { values: [] } });
+
+  try {
+    await openSettings(page);
+    const panel = page.getByTestId("promo-stock");
+    await expect(panel.getByTestId("promo-counts")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(panel.getByTestId("promo-warning")).toContainText("Žiadne kódy");
+
+    // The regression: with nothing left, this was gone.
+    const upload = panel.getByRole("button", { name: "Pridať z CSV" });
+    await expect(upload).toBeVisible();
+    // Nothing to remove, and no list to show.
+    await expect(panel.getByRole("button", { name: "Zmazať všetky" })).toHaveCount(0);
+    await expect(panel.getByTestId("promo-list")).toHaveCount(0);
+
+    // And it really takes a file, not just a button that is there.
+    await panel.locator('input[type="file"][accept=".csv"]').setInputFiles({
+      name: "kody.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Code,Promo_name\nE2E-ZSL-1,trening_ZSL\nE2E-WW-1,trening_WW\n"
+      ),
+    });
+    await panel.getByRole("button", { name: "Pridať 2" }).click();
+
+    // The pile is back, the list with it, and the panel stayed open on it.
+    //
+    // Not the uploader's own "Pridané promokódy: 2." — `AdminPage` remounts
+    // this whole block when the write lands, so that message is gone before
+    // it can be read. Worth fixing, but it is the screen's doing, and the
+    // codes arriving is what this test is about.
+    await expect(panel.getByTestId("promo-list")).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByTestId("promo-counts")).toContainText("1 so ZSL číslom");
+    await expect(panel.getByRole("button", { name: /2 kódy/ })).toBeVisible();
+  } finally {
+    await writeCodes(saved);
   }
 });
