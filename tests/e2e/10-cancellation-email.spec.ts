@@ -115,6 +115,11 @@ test("an admin cancelling a booking tells the club, not themselves", async ({
     expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(body).toContain(date);
     expect(body).toContain(startTime);
+
+    // The resort did this one, and the club is told so — the other half of
+    // the same sentence.
+    expect(body).toContain("strediskom");
+    expect(body).not.toContain("na vašu žiadosť");
   } finally {
     await clubCtx.close();
     await adminCtx.close();
@@ -268,6 +273,13 @@ test("a club cancelling its own booking gets the confirmation", async ({
     expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(body).toContain(date);
     expect(body).toContain(startTime);
+
+    // And it says who cancelled. The template was written for the resort
+    // calling a training off and said "ZRUŠENÁ strediskom" whoever had done
+    // it, so the first club to cancel its own booking was told the resort
+    // had taken its training away — and sent to ask the resort why.
+    expect(body).toContain("na vašu žiadosť");
+    expect(body).not.toContain("strediskom");
   } finally {
     await ctx.close();
   }

@@ -171,11 +171,22 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
                 alert("Musíte sa najprv prihlásiť.");
                 return;
               }
+              /*
+               * Every club already on the training, not just the one that
+               * booked it. The mail says who you are joining, and with two
+               * clubs on a training it named the owner alone.
+               */
               actions.onJoinTraining(
                 slot.date,
                 slot.session,
                 slot.lineNumber,
-                slot.owner?.sportClub || ""
+                [
+                  ...new Set(
+                    slot.participants
+                      .map(([, p]) => (p.sportClub ?? "").trim())
+                      .filter(Boolean)
+                  ),
+                ].join(",")
               );
             }}
           >

@@ -129,10 +129,25 @@ export function ReservationNotification({
                 and a link for spending them. */}
             {promoCodesString && (
               <>
+                {/* One per line: they arrive comma-joined, and a club
+                    ordering three tickets had them run together on one
+                    line, with a label in the singular. */}
                 <p>
-                  <b>Promo kódy:</b>
-                  <br />
-                  {promoCodesString}
+                  <b>
+                    {promoCodesString.split(",").filter(Boolean).length > 1
+                      ? "Promo kódy:"
+                      : "Promo kód:"}
+                  </b>
+                  {promoCodesString
+                    .split(",")
+                    .map((code) => code.trim())
+                    .filter(Boolean)
+                    .map((code) => (
+                      <React.Fragment key={code}>
+                        <br />
+                        {code}
+                      </React.Fragment>
+                    ))}
                 </p>
                 {promoRedeemUrl && (
                   <p>

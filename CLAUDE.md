@@ -169,13 +169,22 @@ someone who has a choice to make.
 
 ### Promo codes
 
-A club that orders tickets with its booking is mailed one code. Which code
-depends on the club: `trening_ZSL` for an account with a ZSL number,
-`trening_WW` for one without (`fetchPromoCodes`, off `userZSL_code` in
-localStorage — written at sign-in, and defaulted to `""` there, because an
-account missing the field would otherwise store the string "undefined" and
-read as having a number). Nothing downstream notices a mismatch, so both
-directions have an E2E in `21-promo-code-sent.spec.ts`.
+A club is mailed **one code per training ticket it orders**, when booking a
+free block and when joining somebody else's training — both forms ask for
+tickets. Which kind depends on the club: `trening_ZSL` for an account with a
+ZSL number, `trening_WW` for one without. Nothing downstream notices a
+mismatch, so both directions have an E2E in `21-promo-code-sent.spec.ts`.
+
+**The pile is read and written in a Cloud Function** (`claimPromoCodes`),
+under one transaction, and the kind comes from the caller's own user
+document. The page used to do all of it: pick codes out of the resort
+document and write the remainder back. Writing that document is the resort
+administrator's, so a club got PERMISSION_DENIED, which the page logged and
+swallowed — the codes went out by mail and stayed in the pile for the next
+club. It worked until the least-privilege rules shipped (2026-11-28) and was
+invisible to anybody testing from an admin account, which is every test
+here but the one that joins as a club. The kind coming from the client was
+the other half: `localStorage` could be edited.
 
 - `src/services/promoCodes.ts` — the switch (`promoSendingOn`, a missing
   field means on), what is left (`promoStock`), the warnings, the redeem
@@ -191,6 +200,10 @@ directions have an E2E in `21-promo-code-sent.spec.ts`.
   a zip: `fflate` unpacks it and `sheetRows` reads the sheet, by each cell's
   own column letter rather than by counting, since the export leaves empty
   cells out entirely.
+- The mails list the codes one per line, with "Promo kód"/"Promo kódy" by
+  the count (`UserEmailRES`, `EmailAddedToTraining`). The joining mail also
+  names every club already on the training — it said "Pridali ste sa ku v
+  deň …" with the club missing, then named only the owner.
 - `admin/PromoCodeStock.tsx` — the panel. With the pile empty the detail
   stays open, because the uploader lives in it and "Zmazať všetky" used to
   take the only way back off the screen. Only once the document has loaded:
@@ -252,6 +265,13 @@ renders any more, about 1 500 lines. What is left still matters — including
 the global `button:hover`, `.block` and `.btn-primary` rules the `ad-`/`rc-`
 prefixes exist to dodge. `tsc --noUnusedLocals` comes back clean; keep it that
 way when removing a screen.
+
+A cancellation mail says who did it: the resort calling a training off
+("ZRUŠENÁ strediskom") or the club cancelling its own booking ("na vašu
+žiadosť", `cancelledByClub` through to `UserEmailRESDeleted`). The club's
+own cancellation sent no mail at all until it was reported from production —
+`leaveTraining` only wrote to the database, and the mail hung off the
+resort's "cancel for everyone" alone.
 
 Smaller, still open: no email when the resort un-confirms a reservation.
 

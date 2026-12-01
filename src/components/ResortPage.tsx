@@ -12,6 +12,7 @@ import { parseISO } from "date-fns";
 import { db } from "../services/FirebaseService";
 import {
   cancelForEveryone,
+  claimPromoCodes,
   confirmAndNotify,
   leaveAndNotify,
   sendEmail,
@@ -24,7 +25,6 @@ import ReservationDetailsModal from "./ReservationDetailsModal";
 import AddToTrainingModal from "./AddToTrainigModal";
 import CloseTrackModal from "./CloseTrackModal";
 import ShowInfoModal from "./ShowInfoModal";
-import { fetchPromoCodes, deletePromoCodes } from "./getPromoCodes";
 import { fetchPromoRedeemUrl } from "../services/promoCodes";
 
 import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
@@ -339,19 +339,15 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         ? courseDoc.data().name
         : selectedSession.course;
 
-      const ZSL_code = localStorage.getItem("userZSL_code") || "";
       let promoCodesString = "";
 
       let promoRedeemLink = "";
       if (formData.tickets > 0) {
-        // One code per ticket ordered.
-        const promoCodes = await fetchPromoCodes(
-          resortId,
-          ZSL_code,
-          formData.tickets
-        );
-        promoCodesString = promoCodes.map((promo) => promo.code).join(",");
-        await deletePromoCodes(resortId, promoCodes);
+        // One code per ticket ordered, claimed and spent in one server-side
+        // transaction — the browser may not write the resort's pile.
+        promoCodesString = (
+          await claimPromoCodes(resortId, formData.tickets)
+        ).join(",");
         // Only when a code actually came out: no codes, no link, no read.
         if (promoCodesString) {
           promoRedeemLink = await fetchPromoRedeemUrl(resortId);
@@ -674,12 +670,12 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   }) => {
     if (!addToTrainingSession) return;
 
-    const { date, session, course, lineNumber } = addToTrainingSession;
+    const { date, session, course, lineNumber, sportClub } =
+      addToTrainingSession;
     const uid = localStorage.getItem("userId");
     const userEmail = localStorage.getItem("userEmail");
     const userFirstName = localStorage.getItem("userFirstName");
     const userSecondName = localStorage.getItem("userSecondName");
-    const ZSL_code = localStorage.getItem("userZSL_code") || "";
 
     if (!uid || !userEmail || !userFirstName || !userSecondName) {
       console.error("User information is missing. Cannot add to training.");
@@ -727,17 +723,14 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
        * ordered nothing was mailed a training ticket, and a club that needed
        * three had no way to say so. The field is in the form now.
        */
-      const promoCodes = await fetchPromoCodes(
-        resortId,
-        ZSL_code,
-        formData.tickets ?? 0
-      );
-      const promoCodesString = promoCodes.map((promo) => promo.code).join(",");
-      await deletePromoCodes(resortId, promoCodes);
+      const promoCodesString = (
+        await claimPromoCodes(resortId, formData.tickets ?? 0)
+      ).join(",");
 
       sendEmail(
         trainingId,
-        `Uspesna rezervacia treningu na ${date}`,
+        // With diacritics, like every other subject this app sends.
+        `Pridanie na tréning ${date} je potvrdené`,
         userEmail,
         undefined,
         course,
@@ -746,9 +739,12 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         session.endTime,
         lineNumber,
         formData.racers,
+        // The `discipline` slot carries the club whose training this is —
+        // the template says so, and it was being sent nothing: the mail read
+        // "Pridali ste sa ku v deň 2026-12-02", with the club missing.
+        sportClub,
         undefined,
-        undefined,
-        undefined,
+        formData.tickets ?? 0,
         promoCodesString,
         userFirstName,
         userSecondName,

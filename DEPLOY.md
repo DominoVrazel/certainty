@@ -42,6 +42,12 @@ Cloud Functions:
 npm run deploy:functions
 ```
 
+**Before the frontend, not after.** The booking flow calls `claimPromoCodes`
+to take a club's promo codes out of the resort's pile, and a frontend deployed
+ahead of it finds nothing to call: the booking still goes through, but the
+club's mail arrives with no codes in it. The same ordering as the rules, and
+for the same reason.
+
 Security rules:
 
 ```bash

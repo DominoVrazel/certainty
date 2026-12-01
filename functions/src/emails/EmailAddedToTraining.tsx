@@ -33,6 +33,16 @@ export function ReservationNotification({
   promoRedeemUrl,
   discipline,
 }: ReservationNotificationProps) {
+  /*
+   * The clubs already on the training, as the page sends them: comma-joined
+   * in the `discipline` slot, which this mail has always used for that (the
+   * template said so long before it was given anything).
+   */
+  const clubs = (discipline ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+
   return (
     <Html>
       <Head>
@@ -86,9 +96,19 @@ export function ReservationNotification({
             </p>
             <p>
               {" "}
-              Pridali ste sa ku <b>{discipline}</b> v deň <b>{date}</b> na
-              tréning od <b>{startTime}</b> do <b>{endTime}</b> v trati{" "}
-              <b>{lineNumber}</b> .
+              Pridali ste sa{" "}
+              {clubs.length > 0 ? (
+                <>
+                  {clubs.length > 1 ? "ku klubom " : "ku klubu "}
+                  <b>
+                    {clubs.length > 1
+                      ? `${clubs.slice(0, -1).join(", ")} a ${clubs[clubs.length - 1]}`
+                      : clubs[0]}
+                  </b>{" "}
+                </>
+              ) : null}
+              v deň <b>{date}</b> na tréning od <b>{startTime}</b> do{" "}
+              <b>{endTime}</b> v trati <b>{lineNumber}</b> .
             </p>
 
             {/* variable discipline used as origin sport club which created reservation*/}
@@ -97,15 +117,38 @@ export function ReservationNotification({
                 nothing to use and nowhere to use it. */}
             {promoCodesString && (
               <>
+                {/* One per line: they arrive comma-joined, and a club
+                    ordering three tickets had them run together on one
+                    line, with a label in the singular. */}
                 <p>
-                  <b>Promo kód:</b>
-                  <br />
-                  {promoCodesString}
+                  <b>
+                    {promoCodesString.split(",").filter(Boolean).length > 1
+                      ? "Promo kódy:"
+                      : "Promo kód:"}
+                  </b>
+                  {promoCodesString
+                    .split(",")
+                    .map((code) => code.trim())
+                    .filter(Boolean)
+                    .map((code) => (
+                      <React.Fragment key={code}>
+                        <br />
+                        {code}
+                      </React.Fragment>
+                    ))}
                 </p>
-                <p>Promokód použite na zakúpenie Vašich tréningových lístkov.</p>
+                <p>
+                  {promoCodesString.split(",").filter(Boolean).length > 1
+                    ? "Promokódy použite na zakúpenie Vašich tréningových lístkov."
+                    : "Promokód použite na zakúpenie Vašich tréningových lístkov."}
+                </p>
                 {promoRedeemUrl && (
                   <p>
-                    <b>Kód môžete uplatniť na: </b>
+                    <b>
+                      {promoCodesString.split(",").filter(Boolean).length > 1
+                        ? "Kódy môžete uplatniť na: "
+                        : "Kód môžete uplatniť na: "}
+                    </b>
                     <a href={promoRedeemUrl}>Link na stránku.</a>
                   </p>
                 )}

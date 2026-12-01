@@ -23,6 +23,15 @@ interface ReservationDeletedNotificationProps {
   startTime?: string;
   endTime?: string;
   lineNumber?: number;
+  /**
+   * Set when the club cancelled its own booking.
+   *
+   * This mail was written for the resort calling a training off, and said
+   * "ZRUŠENÁ strediskom" whoever had done it — so the first club to cancel
+   * its own booking was told the resort had taken its training away, and
+   * sent to ask the resort why.
+   */
+  cancelledByClub?: boolean;
 }
 
 export function ReservationDeletedNotification({
@@ -32,6 +41,7 @@ export function ReservationDeletedNotification({
   startTime,
   endTime,
   lineNumber,
+  cancelledByClub,
 }: ReservationDeletedNotificationProps) {
   return (
     <Html>
@@ -83,8 +93,18 @@ export function ReservationDeletedNotification({
           <Heading className="heading">Dobrý deň {userFirstName},</Heading>
           <Text>
             <p>
-              Vaša rezervácia bola{" "}
-              <span className="ResDeletedText">ZRUŠENÁ</span> strediskom.
+              {cancelledByClub ? (
+                <>
+                  Vaša rezervácia bola{" "}
+                  <span className="ResDeletedText">ZRUŠENÁ</span> na vašu
+                  žiadosť.
+                </>
+              ) : (
+                <>
+                  Vaša rezervácia bola{" "}
+                  <span className="ResDeletedText">ZRUŠENÁ</span> strediskom.
+                </>
+              )}
             </p>
 
             {date && (
@@ -105,11 +125,18 @@ export function ReservationDeletedNotification({
               </p>
             )}
 
-            <p>
-              Pre viac informácii napíšte na e-mail strediska. Nájdete ho na
-              stránke kliknutím na tlačidlo "Návod ako postupovať" v kalendári
-              daného strediska.
-            </p>
+            {cancelledByClub ? (
+              <p>
+                Termín je opäť voľný. Ak ste ho zrušili omylom, môžete ho
+                rezervovať znova v kalendári strediska.
+              </p>
+            ) : (
+              <p>
+                Pre viac informácii napíšte na e-mail strediska. Nájdete ho na
+                stránke kliknutím na tlačidlo "Návod ako postupovať" v
+                kalendári daného strediska.
+              </p>
+            )}
           </Text>
 
           <Img

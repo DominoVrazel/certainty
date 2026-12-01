@@ -45,7 +45,14 @@ export const sendEmail = async (
    * Trailing and optional: the mails with no codes in them never had a
    * link and still do not.
    */
-  promoRedeemUrl?: string
+  promoRedeemUrl?: string,
+  /**
+   * Who cancelled, for the cancellation mail alone. Trailing and optional:
+   * the template has always said "ZRUŠENÁ strediskom", which is right when
+   * the resort calls a training off and wrong when a club cancels its own
+   * booking — and that mail did not exist until now.
+   */
+  cancelledByClub?: boolean
 ) => {
   const sendEmailFunction = httpsCallable<{
     reservationId: string | undefined;
@@ -70,6 +77,7 @@ export const sendEmail = async (
       emailIdentifier: string;
       autoConfirmed?: boolean;
       promoRedeemUrl?: string;
+      cancelledByClub?: boolean;
     };
   }>(functions, "sendEmail");
   try {
@@ -90,6 +98,7 @@ export const sendEmail = async (
         tickets,
         promoCodesString,
         promoRedeemUrl,
+        cancelledByClub,
         userFirstName,
         userSecondName,
         userTelNumber,
@@ -121,7 +130,8 @@ function notifyThese(
   training: Training,
   subject: string,
   identifier: string,
-  withId: boolean
+  withId: boolean,
+  cancelledByClub = false
 ) {
   return Promise.all(
     people.map((p) =>
@@ -145,7 +155,10 @@ function notifyThese(
             p.secondName ?? "",
             undefined,
             p.email,
-            identifier
+            identifier,
+            undefined,
+            undefined,
+            cancelledByClub
           )
         : Promise.resolve()
     )
@@ -198,7 +211,9 @@ export async function leaveAndNotify(training: Training, uid: string) {
       ? `Zrušený tréning ${when}`
       : `Zrušená účasť na tréningu ${when}`,
     "USER_DELETE_RES",
-    false
+    false,
+    // Not the resort: the club is reading about its own click.
+    true
   );
   return outcome;
 }
@@ -212,4 +227,36 @@ export async function confirmAndNotify(training: Training) {
     "USER_ACCEPTED_RES",
     true
   );
+}
+
+/**
+ * The promo codes a booking has earned, taken out of the resort's pile.
+ *
+ * One call, server-side: see `claimPromoCodes` in `functions/src/index.ts`.
+ * The page used to read the pile, pick from it and write the rest back,
+ * which only an administrator is allowed to do — so for a club the codes
+ * went out by mail and stayed in the pile for the next club. The kind of
+ * code is decided there too, from the caller's own account rather than from
+ * `localStorage`.
+ *
+ * An error here is not allowed to lose a booking that has already been
+ * written: the club gets its training and a mail without codes, and the
+ * resort can send them by hand.
+ */
+export async function claimPromoCodes(
+  resortId: string,
+  count: number
+): Promise<string[]> {
+  if (!count || count <= 0) return [];
+  try {
+    const claim = httpsCallable<
+      { resortId: string; count: number },
+      { codes?: string[] }
+    >(functions, "claimPromoCodes");
+    const result = await claim({ resortId, count });
+    return (result.data?.codes ?? []).filter((c) => typeof c === "string");
+  } catch (error) {
+    console.error("Promokódy sa nepodarilo prideliť:", error);
+    return [];
+  }
 }

@@ -473,20 +473,24 @@ test("a club joining gets a code per ticket it orders", async ({ browser }) => {
     expect(mail).not.toContain(codes[2]);
 
     /*
-     * What this test deliberately does not assert: that the two codes left
-     * the pile.
+     * And they really left the pile — which is the half that was broken.
      *
-     * They do not. `deletePromoCodes` writes to the resort document, and
-     * `firestore.rules` lets only the resort's administrator write it — a
-     * club booking or joining gets PERMISSION_DENIED, which the page logs
-     * and swallows. So a club is mailed codes that are still in the pile for
-     * the next club. The other tests here do not show it because they book
-     * as an administrator, who may write.
-     *
-     * Taking a code out of the pile belongs server-side, where the mail is
-     * already sent from, and that is its own change. The assertion lands
-     * with it.
+     * The page used to pick the codes and write the remainder back itself,
+     * and only the resort's administrator may write that document: a club
+     * got PERMISSION_DENIED, the page logged it and carried on, and the
+     * same codes went out again to the next club. The other tests here
+     * book as an administrator, so none of them could show it. This one
+     * joins as an ordinary club, which is why the count below is the point
+     * of it.
      */
+    await expect
+      .poll(
+        async () =>
+          ((await readResort()).fields?.promocodes?.arrayValue?.values ?? [])
+            .length,
+        { timeout: 20_000, message: "the codes were not taken out of the pile" }
+      )
+      .toBe(1);
   } finally {
     await ownerCtx.close();
     await joinerCtx.close();

@@ -1,4 +1,5 @@
-import { onRequest } from "firebase-functions/v2/https";
+import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
+import * as logger from "firebase-functions/logger";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createTransport } from "nodemailer";
@@ -110,6 +111,8 @@ interface EmailData {
     promoCodesString: string;
     /** The resort's own redeem address; empty means no link in the mail. */
     promoRedeemUrl?: string;
+    /** Set when a club cancelled its own booking, not the resort. */
+    cancelledByClub?: boolean;
     discipline: string;
     category: string;
     uuid: string;
@@ -472,3 +475,76 @@ export const verifyUserAccount = onRequest(
   { cors: corsOrigins },
   verifyUserAccountApp
 );
+
+/**
+ * Hands a club the promo codes its booking has earned, and spends them.
+ *
+ * This used to happen in the browser: the page read the resort's whole pile,
+ * picked codes out of it and wrote the remainder back. Two things were wrong
+ * with that, and the second was live in production.
+ *
+ *   - The write is to the resort document, and `firestore.rules` lets only
+ *     the resort's administrator write it. A club booking got
+ *     PERMISSION_DENIED, which the page logged and swallowed — so the codes
+ *     went out by mail and stayed in the pile, and the next club was sent
+ *     the same ones. Every test missed it because they all book as an
+ *     administrator, who may write.
+ *   - Which kind of code a club qualifies for came from `localStorage`.
+ *     Anybody could have claimed a ZSL number they do not have.
+ *
+ * So the pile is read and written here, under one transaction, and the kind
+ * is read from the caller's own user document. The client is told the codes
+ * and nothing else.
+ */
+export const claimPromoCodes = onCall({ cors: corsOrigins }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError("unauthenticated", "Najprv sa prihláste.");
+  }
+
+  const resortId = String(request.data?.resortId ?? "").trim();
+  const asked = Number(request.data?.count ?? 0);
+  // Capped: the count comes from a form, and a request asking for the whole
+  // pile should not empty it. No booking orders fifty tickets.
+  const count = Number.isFinite(asked)
+    ? Math.min(Math.max(Math.floor(asked), 0), 50)
+    : 0;
+  if (!resortId || count === 0) return { codes: [] as string[] };
+
+  const user = await db.collection("users").doc(uid).get();
+  const zsl = String(user.data()?.ZSL_code ?? "").trim();
+  const kind = zsl ? "trening_ZSL" : "trening_WW";
+
+  const ref = db.collection("resorts").doc(resortId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      throw new HttpsError("not-found", "Stredisko neexistuje.");
+    }
+    const data = snap.data() ?? {};
+    // The resort's own switch. A missing field means codes go out, which is
+    // how every resort that predates the switch behaves.
+    if (data.promoCodesEnabled === false) return { codes: [] as string[] };
+
+    const pile: Array<Record<string, unknown>> = Array.isArray(data.promocodes)
+      ? data.promocodes
+      : [];
+    const taken: Array<Record<string, unknown>> = [];
+    const left: Array<Record<string, unknown>> = [];
+    for (const entry of pile) {
+      if (taken.length < count && entry?.Promo_name === kind) taken.push(entry);
+      else left.push(entry);
+    }
+
+    if (taken.length > 0) tx.update(ref, { promocodes: left });
+    if (taken.length < count) {
+      logger.warn(
+        `Promokódov je menej, než si klub objednal lístkov: ` +
+          `${taken.length} z ${count} (${resortId}, ${kind}).`
+      );
+    }
+    return {
+      codes: taken.map((e) => String(e?.Code ?? "")).filter(Boolean),
+    };
+  });
+});
