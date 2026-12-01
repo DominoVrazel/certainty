@@ -8,9 +8,14 @@ import {
   setDoc,
   Timestamp,
 } from "firebase/firestore";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
 import { db } from "../services/FirebaseService";
-import { cancelForEveryone, confirmAndNotify, sendEmail } from "../services/bookingActions";
+import {
+  cancelForEveryone,
+  confirmAndNotify,
+  leaveAndNotify,
+  sendEmail,
+} from "../services/bookingActions";
 import { Link } from "react-router-dom";
 
 import ReservationModal from "./ReservationModal";
@@ -42,7 +47,6 @@ import {
   createTraining,
   closureId,
   joinTraining,
-  leaveTraining,
   // Aliased: the page already has state called moveTraining.
   moveTraining as moveTrainingTo,
   slotId,
@@ -340,7 +344,12 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
       let promoRedeemLink = "";
       if (formData.tickets > 0) {
-        const promoCodes = await fetchPromoCodes(resortId, ZSL_code);
+        // One code per ticket ordered.
+        const promoCodes = await fetchPromoCodes(
+          resortId,
+          ZSL_code,
+          formData.tickets
+        );
         promoCodesString = promoCodes.map((promo) => promo.code).join(",");
         await deletePromoCodes(resortId, promoCodes);
         // Only when a code actually came out: no codes, no link, no read.
@@ -529,7 +538,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       if (cancellingForEveryone) {
         await cancelForEveryone(training);
       } else {
-        await leaveTraining(training.id, uid);
+        await leaveAndNotify(training, uid);
       }
     } catch (error) {
       console.error("Error leaving training: ", error);
@@ -661,6 +670,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   const handleAddToTrainingSubmit = async (formData: {
     racers: number;
     coaches?: number;
+    tickets?: number;
   }) => {
     if (!addToTrainingSession) return;
 
@@ -701,11 +711,27 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           tel_number: localStorage.getItem("userTel_number"),
           racers: formData.racers,
           coaches: formData.coaches ?? 0,
+          // On the participant too, the same as a booking: the monthly
+          // report counts tickets per club, and a joining club's were
+          // nowhere.
+          tickets: formData.tickets ?? 0,
         },
         individualLineCapacities[course]
       );
 
-      const promoCodes = await fetchPromoCodes(resortId, ZSL_code);
+      /*
+       * One code per ticket ordered, here as well.
+       *
+       * This asked for codes unconditionally and handed exactly one out on
+       * every join, while the form had no ticket field at all: a club that
+       * ordered nothing was mailed a training ticket, and a club that needed
+       * three had no way to say so. The field is in the form now.
+       */
+      const promoCodes = await fetchPromoCodes(
+        resortId,
+        ZSL_code,
+        formData.tickets ?? 0
+      );
       const promoCodesString = promoCodes.map((promo) => promo.code).join(",");
       await deletePromoCodes(resortId, promoCodes);
 

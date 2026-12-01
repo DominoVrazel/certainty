@@ -101,14 +101,22 @@ test("the booking address is its own, and moving it leaves the banner alone", as
   await panel.getByLabel("E-mail pre kluby", { exact: true }).fill("e2e-kluby@bachledka.sk");
   // Leaving the field is what saves it now.
   await panel.getByLabel("Telefón").click();
-  await expect(panel.getByText("Kontakt je uložený.")).toBeVisible({ timeout: 20_000 });
 
-  // Both landed, and on different fields.
-  const doc = await (await fetch(RESORT)).json();
-  expect(doc.fields.email.stringValue).toBe("e2e-rezervacie@bachledka.sk");
-  expect(doc.fields.contact.mapValue.fields.email.stringValue).toBe(
-    "e2e-kluby@bachledka.sk"
-  );
+  // Both landed, and on different fields. Waited for in the database rather
+  // than on the "uložené" line: each field saves as it is left, so that line
+  // belongs to whichever save finished last and can be the earlier one.
+  await expect
+    .poll(
+      async () => {
+        const doc = await (await fetch(RESORT)).json();
+        return [
+          doc.fields?.email?.stringValue,
+          doc.fields?.contact?.mapValue?.fields?.email?.stringValue,
+        ];
+      },
+      { timeout: 20_000, message: "both addresses did not reach the resort" }
+    )
+    .toEqual(["e2e-rezervacie@bachledka.sk", "e2e-kluby@bachledka.sk"]);
 
   // The banner shows the one meant for clubs, never the booking address.
   await page.goto("/resort/Bachledka");

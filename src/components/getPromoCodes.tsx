@@ -8,9 +8,23 @@ interface PromoCode {
   Promo_name: string;
 }
 
+/**
+ * The codes a booking is owed: one per training ticket ordered.
+ *
+ * `tickets` used to be missing entirely. The function took the filtered pile
+ * and returned `[filteredPromoCodes[0]]` — one code, always — under a comment
+ * that said "ensure the array size matches the tickets variable". A club
+ * ordering three tickets was mailed one code and had to ask the resort for
+ * the rest.
+ *
+ * Fewer codes than tickets means the resort has run out: what is left is
+ * handed over rather than nothing, and the admin screen warns about a pile
+ * running low before it gets there.
+ */
 export const fetchPromoCodes = async (
   selectedResort: string | null,
-  ZSL_code: string
+  ZSL_code: string,
+  tickets: number
 ): Promise<PromoCode[]> => {
   if (!selectedResort) {
     console.error("Selected resort is null.");
@@ -44,15 +58,14 @@ export const fetchPromoCodes = async (
           : promo.Promo_name === "trening_WW"
       );
 
-      console.log("Filtered promo codes:", filteredPromoCodes); // Debugging log
-
-      // Ensure the array size matches the tickets variable
-      if (filteredPromoCodes.length > 0) {
-        return [filteredPromoCodes[0]];
-      } else {
-        console.error("Not enough promo codes available.");
-        return filteredPromoCodes;
+      const wanted = Math.max(0, Math.floor(tickets));
+      if (filteredPromoCodes.length < wanted) {
+        console.error(
+          `Promokódov je menej, než si klub objednal lístkov: ` +
+            `${filteredPromoCodes.length} z ${wanted}.`
+        );
       }
+      return filteredPromoCodes.slice(0, wanted);
     } else {
       console.log("No such document!");
       return [];

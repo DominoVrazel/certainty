@@ -21,7 +21,16 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
   existingDetails = {},
 }) => {
   const [racers, setRacers] = useState<number>(1);
-  const [coaches, setCoaches] = useState<number>(0); // Default to 1 racer
+  const [coaches, setCoaches] = useState<number>(0);
+  /**
+   * Tickets, the same as when booking a free block.
+   *
+   * A club joining somebody else's training needs lift tickets for its own
+   * racers just as much, and the promo code it is mailed is one per ticket.
+   * This form did not ask — and the page asked for a code anyway, so a club
+   * that ordered nothing was sent one.
+   */
+  const [tickets, setTickets] = useState<number>(0);
   const [discipline, setDiscipline] = useState<string>("Slalom"); // Default discipline
   const [category, setCategory] = useState<string>("Žiaci");
   useEffect(() => {
@@ -35,7 +44,9 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({ racers, discipline, course, category });
+    // `coaches` too: it was collected by the field below and then dropped
+    // here, so the training's coach count never moved when a club joined.
+    onSubmit({ racers, coaches, tickets, discipline, course, category });
     onClose(); // Close the modal after submission
   };
 
@@ -85,6 +96,24 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
                 value={coaches}
                 min={0}
                 onChange={(e) => setCoaches(parseInt(e.target.value) || 0)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="tickets">Množstvo tréningových lístkov:</label>
+              <span
+                className="info-icon"
+                data-tooltip="Ak máte sezónne lístky zadajte množstvo 0."
+              >
+                <i className="fas fa-info-circle"></i>
+              </span>
+              <input
+                className="form-control"
+                id="tickets"
+                type="number"
+                value={tickets}
+                min={0}
+                onChange={(e) => setTickets(parseInt(e.target.value) || 0)}
+                required
               />
             </div>
             <button className="RegButton" type="submit">

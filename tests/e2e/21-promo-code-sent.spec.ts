@@ -2,9 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import {
   ADMIN_EMAIL,
   DEV_PASSWORD,
+  createVerifiedAccount,
   emptyInbox,
   inboxMessages,
   openAccountMenu,
+  selectBookedCard,
+  slotDetail,
+  uniqueEmail,
 } from "./helpers";
 
 /**
@@ -299,14 +303,14 @@ async function setZsl(docName: string, value: string) {
   });
 }
 
-/** Books the first free block with one ticket on it. */
-async function bookWithTicket(page: Page) {
+/** Books the first free block with that many tickets on it. */
+async function bookWithTicket(page: Page, tickets = 1) {
   await expect(page.getByText(/Rezervácie od/)).toBeVisible({ timeout: 30_000 });
   const book = page.getByRole("button", { name: "REZERVOVAŤ" }).first();
   await expect(book).toBeVisible({ timeout: 30_000 });
   await book.click();
   await page.locator('input[type="number"]').first().fill("2");
-  await page.locator("#tickets").fill("1");
+  await page.locator("#tickets").fill(String(tickets));
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
@@ -346,5 +350,145 @@ test("a club without one gets the WW code, not the ZSL code", async ({ page }) =
     expect(await bookingMail()).not.toContain(ZSL_CODE);
   } finally {
     await setZsl(doc, "600000");
+  }
+});
+
+/**
+ * A code per ticket, not a code per booking.
+ *
+ * `fetchPromoCodes` returned `[filteredPromoCodes[0]]` — always exactly one —
+ * under a comment claiming the array matched the ticket count. A club
+ * ordering three tickets was mailed one code and had to write to the resort
+ * for the other two. Reported from production.
+ */
+test("three tickets bring three codes, not one", async ({ page }) => {
+  const codes = ["E2E-ZSL-P1", "E2E-ZSL-P2", "E2E-ZSL-P3", "E2E-ZSL-P4"];
+  await writeFields({
+    promocodes: {
+      arrayValue: {
+        values: [
+          ...codes.map((c) => codeEntry(c, "trening_ZSL")),
+          codeEntry(WW_CODE, "trening_WW"),
+        ],
+      },
+    },
+  });
+
+  await signIn(page);
+  await bookWithTicket(page, 3);
+
+  await expect
+    .poll(bookingMail, { timeout: 30_000, message: "no booking mail arrived" })
+    .toContain(codes[0]);
+
+  const mail = await bookingMail();
+  // Three of them, and the fourth stays in the pile: the club ordered three.
+  expect(mail).toContain(codes[1]);
+  expect(mail).toContain(codes[2]);
+  expect(mail).not.toContain(codes[3]);
+  // Nor the kind this club does not qualify for.
+  expect(mail).not.toContain(WW_CODE);
+
+  // And three were spent, leaving the unused ZSL code and the WW one.
+  await expect
+    .poll(
+      async () =>
+        ((await readResort()).fields?.promocodes?.arrayValue?.values ?? []).length,
+      { timeout: 20_000, message: "the codes were not taken out of the pile" }
+    )
+    .toBe(2);
+});
+
+/**
+ * Joining a training earns codes the same way booking one does.
+ *
+ * The form a club joins through asked for racers and coaches and nothing
+ * else, while the page asked for a promo code regardless — so a club that
+ * ordered no tickets was mailed one anyway, and a club that needed three had
+ * no way to say so. The ticket field is in that form now.
+ */
+test("a club joining gets a code per ticket it orders", async ({ browser }) => {
+  // The joining account is made for this test and has no ZSL number, so the
+  // codes it qualifies for are the WW ones.
+  const codes = ["E2E-WW-J1", "E2E-WW-J2", "E2E-WW-J3"];
+  await writeFields({
+    promocodes: {
+      arrayValue: { values: codes.map((c) => codeEntry(c, "trening_WW")) },
+    },
+  });
+
+  const joinerEmail = uniqueEmail("promo-joiner");
+  await createVerifiedAccount(joinerEmail, DEV_PASSWORD);
+
+  const ownerCtx = await browser.newContext();
+  const joinerCtx = await browser.newContext();
+  const owner = await ownerCtx.newPage();
+  const joiner = await joinerCtx.newPage();
+  // Not the owner: `bookWithTicket` takes its dialog itself, and two
+  // handlers on one dialog is an error, not a belt and braces.
+  joiner.on("dialog", (d) => d.accept());
+
+  try {
+    // The owner books with no tickets, so every code in the mail below is
+    // the joiner's.
+    await signIn(owner);
+    await bookWithTicket(owner, 0);
+
+    await joiner.goto("/resort/Bachledka");
+    await openAccountMenu(joiner);
+    await joiner.getByRole("button", { name: "Prihlásiť" }).first().click();
+    await joiner.getByPlaceholder("Váš email").first().fill(joinerEmail);
+    await joiner.getByPlaceholder("Vaše heslo").first().fill(DEV_PASSWORD);
+    await joiner
+      .getByRole("button", { name: "Prihlásiť", exact: true })
+      .last()
+      .click();
+    await expect(joiner.getByRole("button", { name: "Môj účet" })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await selectBookedCard(joiner);
+    await slotDetail(joiner)
+      .getByRole("button", { name: /Pridať sa na tréning/i })
+      .click();
+    await joiner.locator("#racers").fill("2");
+    await joiner.locator("#tickets").fill("2");
+    await joiner.locator(".RegButton").last().click();
+    await expect(joiner.locator(".rc-cell.mine").first()).toBeVisible({
+      timeout: 20_000,
+    });
+
+    const joinerMail = async () =>
+      (await inboxMessages())
+        .filter((m) => (m.to ?? []).some((t) => t.address === joinerEmail))
+        .map((m) => (m.html ?? m.text ?? "").replace(/<[^>]+>/g, " "))
+        .join(" ");
+
+    await expect
+      .poll(joinerMail, { timeout: 30_000, message: "no joining mail arrived" })
+      .toContain(codes[0]);
+    const mail = await joinerMail();
+    expect(mail).toContain(codes[1]);
+    // Two ordered, two sent — the third stays in the pile.
+    expect(mail).not.toContain(codes[2]);
+
+    /*
+     * What this test deliberately does not assert: that the two codes left
+     * the pile.
+     *
+     * They do not. `deletePromoCodes` writes to the resort document, and
+     * `firestore.rules` lets only the resort's administrator write it — a
+     * club booking or joining gets PERMISSION_DENIED, which the page logs
+     * and swallows. So a club is mailed codes that are still in the pile for
+     * the next club. The other tests here do not show it because they book
+     * as an administrator, who may write.
+     *
+     * Taking a code out of the pile belongs server-side, where the mail is
+     * already sent from, and that is its own change. The assertion lands
+     * with it.
+     */
+  } finally {
+    await ownerCtx.close();
+    await joinerCtx.close();
   }
 });

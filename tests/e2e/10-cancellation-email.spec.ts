@@ -11,6 +11,7 @@ import {
   subjectsFor,
   uniqueEmail,
   selectBookedCard,
+  selectMyCard,
   slotDetail,
 } from "./helpers";
 
@@ -200,3 +201,74 @@ async function bookingMailText(recipient: string): Promise<string> {
   );
   return (sent?.html ?? sent?.text ?? "").replace(/<[^>]+>/g, " ");
 }
+
+/**
+ * A club cancelling its own booking is told so too.
+ *
+ * This was the one cancellation that sent nothing at all. The button on your
+ * own booking runs `leaveTraining`, which only writes to the database — the
+ * mail was wired to the resort's "cancel for everyone" alone. So a club made
+ * a booking, got a confirmation of it, cancelled it, watched it vanish from
+ * the calendar, and heard nothing. Reported from production by an
+ * administrator who books as a club: two mails on the way in, none on the
+ * way out.
+ */
+test("a club cancelling its own booking gets the confirmation", async ({
+  browser,
+}) => {
+  const clubEmail = uniqueEmail("zrusenie-vlastne");
+  await createVerifiedAccount(clubEmail, DEV_PASSWORD);
+
+  const ctx = await browser.newContext();
+  const club = await ctx.newPage();
+  club.on("dialog", (d) => d.accept());
+
+  try {
+    await signIn(club, clubEmail);
+    await club.getByRole("button", { name: "REZERVOVAŤ" }).first().click();
+    await club.locator("#racers").fill("4");
+    await club.locator(".RegButton").last().click();
+    await expect(club.locator(".rc-cell.mine").first()).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // After the booking, so its own mails cannot be read as the cancellation.
+    await emptyInbox();
+
+    // The club's own booking, cancelled from its own panel — the path the
+    // resort's bin never touches.
+    await selectMyCard(club);
+    await expect(slotDetail(club).locator(".handler-delete")).toBeVisible({
+      timeout: 30_000,
+    });
+    await slotDetail(club).locator(".handler-delete").click();
+    await expect(club.locator(".rc-cell.mine")).toHaveCount(0, {
+      timeout: 20_000,
+    });
+
+    // Nobody else was on it, so the training is gone, not carried on.
+    await expect
+      .poll(() => subjectsFor(clubEmail), {
+        timeout: 45_000,
+        message: "the club was never told its own cancellation went through",
+      })
+      .toEqual(
+        expect.arrayContaining([expect.stringMatching(/^Zrušený tréning/)])
+      );
+
+    // And it says which training, the same as the resort's cancellation does.
+    const sent = (await inboxMessages()).find(
+      (m) =>
+        /^Zrušený tréning/.test(m.subject ?? "") &&
+        (m.to ?? []).some((t) => t.address === clubEmail)
+    );
+    const slot = (sent?.subject ?? "").replace(/^Zrušený tréning\s*/, "");
+    const [date, startTime] = slot.split(" ");
+    const body = (sent?.html ?? sent?.text ?? "").replace(/<[^>]+>/g, " ");
+    expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(body).toContain(date);
+    expect(body).toContain(startTime);
+  } finally {
+    await ctx.close();
+  }
+});

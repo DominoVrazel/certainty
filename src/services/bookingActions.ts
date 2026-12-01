@@ -1,6 +1,11 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "./FirebaseService";
-import { cancelTraining, confirmTraining, type Training } from "./trainings";
+import {
+  cancelTraining,
+  confirmTraining,
+  leaveTraining,
+  type Training,
+} from "./trainings";
 
 /**
  * Booking mail and the two admin actions that send it.
@@ -101,8 +106,25 @@ export const sendEmail = async (
 
 /** Tells every club on a training, through the given mail template. */
 function notifyClubs(training: Training, subject: string, identifier: string, withId: boolean) {
+  return notifyThese(
+    Object.values(training.participants ?? {}),
+    training,
+    subject,
+    identifier,
+    withId
+  );
+}
+
+/** The same, to a chosen few — one club leaving speaks only for itself. */
+function notifyThese(
+  people: Array<Training["participants"][string]>,
+  training: Training,
+  subject: string,
+  identifier: string,
+  withId: boolean
+) {
   return Promise.all(
-    Object.values(training.participants ?? {}).map((p) =>
+    people.map((p) =>
       p.email
         ? sendEmail(
             withId ? training.id : undefined,
@@ -142,6 +164,43 @@ export async function cancelForEveryone(training: Training) {
     "USER_DELETE_RES",
     false
   );
+}
+
+/**
+ * A club takes itself off a training, and is told so.
+ *
+ * This is the button a club sees on its own booking, and until now it was
+ * the one cancellation that sent nothing at all: `leaveTraining` only writes
+ * to the database, and only the resort's "cancel for everyone" was wired to
+ * the mail. A club cancelled its training, watched it disappear from the
+ * calendar, and got no confirmation of it — while the same club had just
+ * received one for making the booking. Reported from production.
+ *
+ * What the club is told depends on what happened to the training, which is
+ * what `leaveTraining` returns: with nobody else on it the training is gone,
+ * otherwise it carries on without this club. No link either way — a deleted
+ * training has no page, and a club that has left may not read the one it
+ * left.
+ *
+ * The remaining clubs are not written to. They keep the training they
+ * booked; who else is on it is in the calendar.
+ */
+export async function leaveAndNotify(training: Training, uid: string) {
+  const mine = training.participants?.[uid];
+  const outcome = await leaveTraining(training.id, uid);
+  if (!mine) return outcome;
+
+  const when = `${training.date} ${training.session.startTime}`;
+  await notifyThese(
+    [mine],
+    training,
+    outcome === "deleted"
+      ? `Zrušený tréning ${when}`
+      : `Zrušená účasť na tréningu ${when}`,
+    "USER_DELETE_RES",
+    false
+  );
+  return outcome;
 }
 
 /** The resort confirms a booking by hand, and the clubs on it are told. */
