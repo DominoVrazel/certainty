@@ -288,6 +288,17 @@ own cancellation sent no mail at all until it was reported from production —
 `leaveTraining` only wrote to the database, and the mail hung off the
 resort's "cancel for everyone" alone.
 
+**A club's cancellation is announced to the resort too**
+(`AdminEmailRESDeleted`, `ADMIN_DELETE_RES`), the way a new booking is, and
+to the same address — so the resort's "Posielať upozornenia" switch governs
+both: with it off `currentBookingEmail` answers with an empty string and
+there is nobody to write to. It says whether the training is gone or carries
+on without that club (`trainingRemains`), and only the second carries a link,
+a deleted training having no page. Not sent when the resort cancels: nobody
+needs a mail about their own click. Note the slot the template prints: this
+one reads `course` where the club's reads `courseName`, and fed the id it
+said "Zjazdovka: Tr_ningov__centrum_O_a_V_Kraj_aka".
+
 Smaller, still open: no email when the resort un-confirms a reservation.
 
 A club leaving a shared training no longer sends one either, and that is

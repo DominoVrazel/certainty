@@ -1,5 +1,6 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "./FirebaseService";
+import { currentBookingEmail } from "./resorts";
 import {
   cancelTraining,
   confirmTraining,
@@ -52,7 +53,12 @@ export const sendEmail = async (
    * the resort calls a training off and wrong when a club cancels its own
    * booking — and that mail did not exist until now.
    */
-  cancelledByClub?: boolean
+  cancelledByClub?: boolean,
+  /**
+   * For the resort's cancellation mail: whether the training is still there.
+   * Trailing and optional, like the rest.
+   */
+  trainingRemains?: boolean
 ) => {
   const sendEmailFunction = httpsCallable<{
     reservationId: string | undefined;
@@ -78,6 +84,7 @@ export const sendEmail = async (
       autoConfirmed?: boolean;
       promoRedeemUrl?: string;
       cancelledByClub?: boolean;
+      trainingRemains?: boolean;
     };
   }>(functions, "sendEmail");
   try {
@@ -99,6 +106,7 @@ export const sendEmail = async (
         promoCodesString,
         promoRedeemUrl,
         cancelledByClub,
+        trainingRemains,
         userFirstName,
         userSecondName,
         userTelNumber,
@@ -204,6 +212,54 @@ export async function leaveAndNotify(training: Training, uid: string) {
   if (!mine) return outcome;
 
   const when = `${training.date} ${training.session.startTime}`;
+
+  /*
+   * The resort hears about it as well.
+   *
+   * It hears about a new booking and heard nothing about a cancellation —
+   * it found out by looking at the calendar. The address is the one
+   * bookings are announced to, so the resort's "Posielať upozornenia"
+   * switch governs both: with it off, `currentBookingEmail` answers with an
+   * empty string and there is nobody to write to.
+   *
+   * Only for a club's own cancellation. When the resort calls a training
+   * off it does not need a mail about its own click.
+   */
+  const resortAddress = await currentBookingEmail(training.resortId, null);
+  if (resortAddress) {
+    await sendEmail(
+      outcome === "deleted" ? undefined : training.id,
+      outcome === "deleted"
+        ? `Zrušená rezervácia ${when}`
+        : `Klub sa odhlásil z tréningu ${when}`,
+      resortAddress,
+      // The readable name in the `course` slot, which is the one this
+      // template prints — the club's cancellation mail reads `courseName`
+      // instead, and fed the id here the mail said
+      // "Zjazdovka: Tr_ningov__centrum_O_a_V_Kraj_aka".
+      training.courseName ?? training.courseId,
+      training.courseId,
+      training.date,
+      training.session.startTime,
+      training.session.endTime,
+      training.lineNumber,
+      undefined,
+      training.discipline ?? undefined,
+      training.category ?? undefined,
+      undefined,
+      undefined,
+      mine.firstName ?? "",
+      mine.secondName ?? "",
+      mine.tel_number ?? undefined,
+      mine.email ?? undefined,
+      "ADMIN_DELETE_RES",
+      undefined,
+      undefined,
+      undefined,
+      outcome !== "deleted"
+    );
+  }
+
   await notifyThese(
     [mine],
     training,

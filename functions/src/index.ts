@@ -8,6 +8,7 @@ import { defineSecret, defineString } from "firebase-functions/params";
 import { render } from "@react-email/components";
 import UserEmailRES from "./emails/UserEmailRES";
 import AdminEmailRES from "./emails/AdminEmailRES";
+import AdminEmailRESDeleted from "./emails/AdminEmailRESDeleted";
 import UserEmailRESAccepted from "./emails/UserEmailRESAccepted";
 import UserEmailRESDeleted from "./emails/UserEmailRESDeleted";
 import UserEmailForgottenPass from "./emails/UserEmailForgottenPass";
@@ -113,6 +114,12 @@ interface EmailData {
     promoRedeemUrl?: string;
     /** Set when a club cancelled its own booking, not the resort. */
     cancelledByClub?: boolean;
+    /**
+     * For the resort's cancellation mail: whether the training is still
+     * there. False when the club that left was the last one on it, so the
+     * slot is free again.
+     */
+    trainingRemains?: boolean;
     discipline: string;
     category: string;
     uuid: string;
@@ -143,6 +150,7 @@ enum EmailType {
   EmailAdminRes = "ADMIN_SUCCESS_RES",
   EmailUserResAccepted = "USER_ACCEPTED_RES",
   EmailUserResDeleted = "USER_DELETE_RES",
+  EmailAdminResDeleted = "ADMIN_DELETE_RES",
   EmailForgottenPassword = "USER_FORGOTTEN_PASSWORD",
   EmailVerifyUser = "USER_VERIFY_EMAIL",
   EmailAddedToTraining = "USER_ADDED_TO_TRAINING",
@@ -265,6 +273,11 @@ async function renderEmailHtml(data: EmailData): Promise<string> {
   }
   if (data.emailData.emailIdentifier === EmailType.EmailUserResDeleted) {
     html = await render(UserEmailRESDeleted({ ...data.emailData }));
+  }
+  if (data.emailData.emailIdentifier === EmailType.EmailAdminResDeleted) {
+    html = await render(
+      AdminEmailRESDeleted({ ...data.emailData, baseUrl: reservationUrl })
+    );
   }
   if (data.emailData.emailIdentifier === EmailType.EmailAddedToTraining) {
     html = await render(EmailAddedToTraining({ ...data.emailData }));

@@ -27,6 +27,9 @@ import {
 // Stated rather than assumed: a test that leaves the resort on manual
 // confirmation would otherwise make the next one fail, and the failure would
 // point at booking rather than at the leftover setting.
+/** Where Bachledka's booking announcements go, as the seed leaves it. */
+const RESORT_NOTIFY_EMAIL = "skola@bachledka.sk";
+
 test.beforeEach(async () => {
   await clearFutureTrainings();
   await setResortAutoConfirm("Bachledka", true);
@@ -280,6 +283,42 @@ test("a club cancelling its own booking gets the confirmation", async ({
     // had taken its training away — and sent to ask the resort why.
     expect(body).toContain("na vašu žiadosť");
     expect(body).not.toContain("strediskom");
+
+    /*
+     * And the resort is told as well.
+     *
+     * It hears about every new booking and heard nothing about a
+     * cancellation — it found out by looking at the calendar. The address
+     * is the one bookings are announced to (`skola@bachledka.sk` in the
+     * seed), so the resort's own notifications switch governs both.
+     */
+    await expect
+      .poll(() => subjectsFor(RESORT_NOTIFY_EMAIL), {
+        timeout: 45_000,
+        message: "the resort was never told the club had cancelled",
+      })
+      .toEqual(
+        expect.arrayContaining([expect.stringMatching(/^Zrušená rezervácia/)])
+      );
+
+    const toResort = (await inboxMessages()).find(
+      (m) =>
+        /^Zrušená rezervácia/.test(m.subject ?? "") &&
+        (m.to ?? []).some((t) => t.address === RESORT_NOTIFY_EMAIL)
+    );
+    const resortBody = (toResort?.html ?? toResort?.text ?? "").replace(
+      /<[^>]+>/g,
+      " "
+    );
+    // Who, when, and that the slot is free again — the club was the only one
+    // on it.
+    expect(resortBody).toContain("ZRUŠENÁ REZERVÁCIA");
+    expect(resortBody).toContain("Termín je opäť voľný");
+    expect(resortBody).toContain(date);
+    // The slope by its name, not its document id: this template prints the
+    // `course` slot, where the club's mail prints `courseName`.
+    expect(resortBody).toContain("Krajňáka");
+    expect(resortBody).not.toContain("Tr_ningov__centrum");
   } finally {
     await ctx.close();
   }
