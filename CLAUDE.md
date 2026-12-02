@@ -34,7 +34,7 @@ Key points:
 ```bash
 npm run test:unit     # 144 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 135 — firestore.rules against the emulator
-npm run test:e2e      # 69 — Playwright, drives the real UI
+npm run test:e2e      # 70 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 

@@ -555,3 +555,71 @@ test("the booking mail is sent before the club dismisses the alert", async ({
     await standing!.accept();
   }
 });
+
+/**
+ * The resort's notification switch, from the other end.
+ *
+ * "Posielať upozornenia na nové rezervácie" is tested where it lives — the
+ * switch flips, the resort document says `false`, it survives a reload
+ * (18-resort-contact). What nothing checked is the thing it exists for: that
+ * the mail then does not go out. Off, `currentBookingEmail` answers with an
+ * empty string and the one place that sends this has nobody to write to; a
+ * second condition added anywhere upstream would break that silently.
+ *
+ * Both halves in one test, deliberately. "No mail reached the resort" passes
+ * just as well when the resort is never written to at all, so the same
+ * booking is made with the switch on first.
+ */
+test("with notifications off, the resort is not told about a booking", async ({
+  page,
+}) => {
+  const resortAddress =
+    (await readResort()).fields?.email?.stringValue ?? "";
+  // The seed's address, and not the club's — the club books as ADMIN_EMAIL.
+  expect(resortAddress).not.toBe("");
+  expect(resortAddress).not.toBe(ADMIN_EMAIL);
+
+  const toResort = async () =>
+    (await inboxMessages())
+      .filter((m) => (m.to ?? []).some((t) => t.address === resortAddress))
+      .map((m) => m.subject ?? "");
+
+  try {
+    // On, as every resort has it until someone turns it off.
+    await emptyInbox();
+    await signIn(page);
+    await bookWithTicket(page, 0);
+    await expect
+      .poll(toResort, {
+        timeout: 45_000,
+        message: "the resort was not told about a booking at all",
+      })
+      .toEqual(
+        expect.arrayContaining([expect.stringMatching(/Nová rezervácia/i)])
+      );
+
+    // Off, and the same booking again.
+    await writeFields({ notifyOnBooking: { booleanValue: false } });
+    await emptyInbox();
+    await page.reload();
+    await bookWithTicket(page, 0);
+
+    // The club still gets its own confirmation — the switch is the resort's,
+    // not a way to stop every mail.
+    await expect
+      .poll(bookingMail, {
+        timeout: 45_000,
+        message: "the club's own confirmation went missing too",
+      })
+      .toContain("Rezervácia");
+
+    // And nothing at all reached the resort.
+    expect(await toResort()).toEqual([]);
+  } finally {
+    await fetch(`${RESORT}?updateMask.fieldPaths=notifyOnBooking`, {
+      method: "PATCH",
+      headers: HEADERS,
+      body: JSON.stringify({ fields: {} }),
+    });
+  }
+});
