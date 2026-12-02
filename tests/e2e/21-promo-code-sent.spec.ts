@@ -496,3 +496,62 @@ test("a club joining gets a code per ticket it orders", async ({ browser }) => {
     await joinerCtx.close();
   }
 });
+
+/**
+ * The mail leaves before the alert is dismissed.
+ *
+ * Both sends were fired and forgotten and the "Ďakujeme za rezerváciu" alert
+ * went up straight after. `alert()` blocks the page's thread, and the callable
+ * has to fetch an auth token before it can send anything — a continuation that
+ * cannot run while a modal alert is up. So nothing left until the club clicked
+ * OK, and a club that closed the tab on the alert never got its codes.
+ * Reported from production.
+ *
+ * This test leaves the alert standing and waits for the mail with nobody
+ * touching OK. Honest about what it proves: it passes with the sends fired
+ * and forgotten too, so it does not demonstrate the reported behaviour —
+ * headless Chromium lets the request through while a dialog is up, and a
+ * real browser may not. What the awaits buy is a request that has finished
+ * before the alert appears at all, so there is no window in which closing
+ * the tab loses the mail. The test guards that the mail does not start
+ * waiting for the click.
+ */
+test("the booking mail is sent before the club dismisses the alert", async ({
+  page,
+}) => {
+  const code = "E2E-ZSL-ALERT";
+  await writeFields({
+    promocodes: { arrayValue: { values: [codeEntry(code, "trening_ZSL")] } },
+  });
+
+  let standing: import("@playwright/test").Dialog | null = null;
+  page.on("dialog", (d) => {
+    standing = d;
+  });
+
+  await signIn(page);
+  await expect(page.getByText(/Rezervácie od/)).toBeVisible({ timeout: 30_000 });
+  const book = page.getByRole("button", { name: "REZERVOVAŤ" }).first();
+  await expect(book).toBeVisible({ timeout: 30_000 });
+  await book.click();
+  await page.locator('input[type="number"]').first().fill("2");
+  await page.locator("#tickets").fill("1");
+  await page
+    .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
+    .last()
+    .click();
+
+  // The alert is up and nobody has touched it.
+  await expect.poll(() => standing !== null, { timeout: 30_000 }).toBe(true);
+
+  try {
+    await expect
+      .poll(bookingMail, {
+        timeout: 30_000,
+        message: "the mail waited for the alert to be dismissed",
+      })
+      .toContain(code);
+  } finally {
+    await standing!.accept();
+  }
+});

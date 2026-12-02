@@ -364,7 +364,10 @@ function App() {
           path="/reset-password"
           element={<ForgottenPassword resorts={resorts} />}
         />
-        <Route path="/verify-user" element={<VerifyUser />} />
+        <Route
+          path="/verify-user"
+          element={<VerifyUser setShowLoginModal={setShowLoginModal} />}
+        />
         <Route
           path="/account-settings"
           element={<AccountSettings user={user} setUser={setUser} />}

@@ -402,9 +402,18 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       const useremailSubject = `Rezervácia tréningu na ${selectedSession.date} je vytvorená`;
       const useremailIdentifier = "USER_SUCCESS_RES";
 
-      // send email to user
+      /*
+       * Awaited, not fired and forgotten.
+       *
+       * `alert()` blocks the page's thread, and the callable has to fetch an
+       * auth token before it can send anything — a continuation that cannot
+       * run while a modal alert is up. So the mail left only once the club
+       * clicked OK, and a club that closed the tab on the alert never got
+       * one. Reported from production: "the mail arrives only when I dismiss
+       * the alert".
+       */
       if (userEmail && userFirstName && userSecondName) {
-        sendEmail(
+        await sendEmail(
           trainingId,
           useremailSubject,
           userEmail,
@@ -443,7 +452,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       // No address means the resort has switched these announcements off, or
       // never had one — either way there is nobody to tell.
       if (adminEmailRecipient && userEmail && userFirstName && userSecondName) {
-        sendEmail(
+        await sendEmail(
           trainingId,
           adminEmailSubject,
           adminEmailRecipient,
@@ -727,7 +736,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         await claimPromoCodes(resortId, formData.tickets ?? 0)
       ).join(",");
 
-      sendEmail(
+      await sendEmail(
         trainingId,
         // With diacritics, like every other subject this app sends.
         `Pridanie na tréning ${date} je potvrdené`,

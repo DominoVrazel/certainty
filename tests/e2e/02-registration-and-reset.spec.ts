@@ -103,6 +103,14 @@ test.describe("registration and e-mail verification", () => {
         { timeout: 20_000 }
       )
       .toBe(true);
+
+    // And then it takes the club to the sign-in window, which is the only
+    // thing left to do with a freshly confirmed account. The link used to
+    // end on a line of text with nowhere to go.
+    await expect(
+      page.getByRole("heading", { name: "Prihlásenie" })
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByPlaceholder("Váš email")).toBeVisible();
   });
 
   test("an unverified account cannot sign in", async ({ page }) => {

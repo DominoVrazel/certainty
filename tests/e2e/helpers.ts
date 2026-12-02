@@ -120,17 +120,28 @@ export async function latestEmailLink(
     }
     if (!to.includes(recipient)) continue;
 
-    const href = await page
-      .locator("iframe")
-      .first()
-      .evaluate((iframe: HTMLIFrameElement, pattern: string) => {
-        const doc = iframe.contentDocument;
-        if (!doc) return null;
-        const re = new RegExp(pattern);
-        const anchors = Array.from(doc.querySelectorAll("a"));
-        const match = anchors.find((a) => re.test(a.href));
-        return match ? match.href : null;
-      }, linkPattern.source);
+    /*
+     * Polled, because the iframe is attached before its document is in it.
+     * Read once, an e-mail whose body had not arrived yet looked like an
+     * e-mail with no link in it — and this threw instead of waiting, which
+     * is what made the verification spec fail about one run in three.
+     */
+    let href: string | null = null;
+    for (let wait = 0; wait < 20 && !href; wait += 1) {
+      href = await page
+        .locator("iframe")
+        .first()
+        .evaluate((iframe: HTMLIFrameElement, pattern: string) => {
+          const doc = iframe.contentDocument;
+          if (!doc) return null;
+          const re = new RegExp(pattern);
+          const anchors = Array.from(doc.querySelectorAll("a"));
+          const match = anchors.find((a) => re.test(a.href));
+          return match ? match.href : null;
+        }, linkPattern.source)
+        .catch(() => null);
+      if (!href) await page.waitForTimeout(300);
+    }
 
     if (href) return href;
     throw new Error(

@@ -32,9 +32,9 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 134 — pure logic, no Firebase (Node strip-types)
+npm run test:unit     # 144 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 135 — firestore.rules against the emulator
-npm run test:e2e      # 64 — Playwright, drives the real UI
+npm run test:e2e      # 69 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
@@ -249,6 +249,21 @@ While fixing it: the Auth session lives in IndexedDB and the header reads
 localStorage, so clearing site storage left a valid token behind a header that
 said "Prihlásiť" — and every rule still honoured that token. `App.tsx` now
 reconciles that direction too, by signing out.
+
+### Verifying an e-mail, and where it leads
+
+The link in the verification mail ends on `/verify-user`, which now opens the
+sign-in window (`setShowLoginModal`, the same one registration uses) after a
+couple of seconds, with a button for not waiting. It used to end on a line of
+text with nowhere to go.
+
+**Verification is spent once.** The function flips `isVerified` and deletes
+the session, so a second call for the same token answers `NOT_FOUND` — and
+the effect ran twice (StrictMode in development, any re-render in
+production), so the second answer overwrote the first and the screen said
+"Pouzivatel nebol najdeny" about an account it had just verified. That was
+the production report, and it is why the registration spec failed about one
+run in three. A `useRef` holds the token already spent.
 
 ## Known issues — need fixing
 
