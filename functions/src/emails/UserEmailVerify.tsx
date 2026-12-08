@@ -94,12 +94,6 @@ export function UserEmailVerify({
       </Head>
       <Body className="body">
         <Container className="container">
-          <Img
-            src="cid:zsl-logo"
-            alt="Ski Team Slovakia"
-            width="100"
-            style={{ marginLeft: "auto", marginRight: "auto" }}
-          />
           <Heading className="heading">Dobrý deň {userFirstName},</Heading>
           <Text>
             <p>Prosím overte svoj email kliknútím na tlačidlo nižšie.</p>

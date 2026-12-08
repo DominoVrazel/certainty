@@ -58,12 +58,6 @@ export function ReservationAcceptedNotification({
       </Head>
       <Body className="body">
         <Container className="container">
-          <Img
-            src="cid:zsl-logo"
-            alt="Ski Team Slovakia"
-            width="100"
-            style={{ paddingLeft: "1vw" }}
-          />
           <Heading className="heading">Dobrý deň {userFirstName},</Heading>
           <Text>
             <p>

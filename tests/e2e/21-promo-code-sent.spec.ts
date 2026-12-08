@@ -228,7 +228,7 @@ test("a booking with a ticket carries a code, and spends it", async ({ page }) =
 
 });
 
-test("with sending off, the same booking carries no code and no link", async ({
+test("with sending off, the form does not ask for tickets, and no code goes out", async ({
   page,
 }) => {
   await writeFields({ promoCodesEnabled: { booleanValue: false } });
@@ -240,7 +240,15 @@ test("with sending off, the same booking carries no code and no link", async ({
   await expect(book).toBeVisible({ timeout: 30_000 });
   await book.click();
   await page.locator('input[type="number"]').first().fill("2");
-  await page.locator("#tickets").fill("1");
+
+  /*
+   * No ticket field at all.
+   *
+   * The number only ever decided how many promo codes to mail, so a resort
+   * that hands out none has no business asking — it was asking, and then
+   * ignoring the answer. The field used to be filled right here.
+   */
+  await expect(page.locator("#tickets")).toHaveCount(0);
 
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })

@@ -25,7 +25,7 @@ import ReservationDetailsModal from "./ReservationDetailsModal";
 import AddToTrainingModal from "./AddToTrainigModal";
 import CloseTrackModal from "./CloseTrackModal";
 import ShowInfoModal from "./ShowInfoModal";
-import { fetchPromoRedeemUrl } from "../services/promoCodes";
+import { fetchPromoRedeemUrl, promoSendingOn } from "../services/promoCodes";
 
 import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
 import CalendarWeek from "./calendar/CalendarWeek";
@@ -173,6 +173,18 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   );
 
   const [resortEmail, setResortEmail] = useState<string | null>(null);
+  /**
+   * Whether this resort hands out promo codes at all.
+   *
+   * The booking and joining forms ask how many training tickets a club is
+   * ordering, and the only thing that number does is decide how many promo
+   * codes are mailed. A resort with sending switched off (Jasná, for one)
+   * was still asking the question and then ignoring the answer.
+   *
+   * On until the document says otherwise, like everywhere else the setting
+   * is read — an unread resort must not hide a field that belongs there.
+   */
+  const [promoOn, setPromoOn] = useState(true);
   // The banner's contact, set by the resort in Nastavenia strediska.
   const [contact, setContact] = useState<ResortContact>({ email: "", phone: "" });
   /** Shown in the banner; the id until the resort document arrives. */
@@ -267,6 +279,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
           setContact(contactFrom(resortData));
           if (resortData.name) setResortName(resortData.name);
           setCutoffs(cutoffsFrom(resortData));
+          setPromoOn(promoSendingOn(resortData));
         } else {
           console.error("Resort document does not exist.");
         }
@@ -1153,6 +1166,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
               }
               onClose={handleCloseModal}
               onSubmit={handleReservationSubmit}
+              askTickets={promoOn}
               course={selectedSession.course}
               isExistingReservation={Boolean(selectedSession.existingDetails)} // Indicate if it's an existing reservation
               existingDetails={selectedSession.existingDetails} // Pass existing reservation details // Pass delete function
@@ -1167,6 +1181,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
               session={addToTrainingSession.session}
               onClose={() => setIsAddToTrainingModalOpen(false)}
               onSubmit={handleAddToTrainingSubmit}
+              askTickets={promoOn}
               course={addToTrainingSession.course}
             />
           )}

@@ -9,6 +9,8 @@ interface ReservationModalProps {
   course: string;
   isExistingReservation?: boolean; // New prop to indicate if it's an existing reservation
   existingDetails?: any; // Add this prop to pass existing reservation details
+  /** Whether to ask for tickets — see ReservationModal. */
+  askTickets?: boolean;
 }
 
 const ReservationModal: React.FC<ReservationModalProps> = ({
@@ -19,6 +21,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
   course,
   isExistingReservation = false, // Default to false if not provided
   existingDetails = {},
+  askTickets = true,
 }) => {
   const [racers, setRacers] = useState<number>(1);
   const [coaches, setCoaches] = useState<number>(0);
@@ -98,24 +101,26 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
                 onChange={(e) => setCoaches(parseInt(e.target.value) || 0)}
               />
             </div>
-            <div className="form-group">
-              <label htmlFor="tickets">Množstvo tréningových lístkov:</label>
-              <span
-                className="info-icon"
-                data-tooltip="Ak máte sezónne lístky zadajte množstvo 0."
-              >
-                <i className="fas fa-info-circle"></i>
-              </span>
-              <input
-                className="form-control"
-                id="tickets"
-                type="number"
-                value={tickets}
-                min={0}
-                onChange={(e) => setTickets(parseInt(e.target.value) || 0)}
-                required
-              />
-            </div>
+            {askTickets && (
+              <div className="form-group">
+                <label htmlFor="tickets">Množstvo tréningových lístkov:</label>
+                <span
+                  className="info-icon"
+                  data-tooltip="Ak máte sezónne lístky zadajte množstvo 0."
+                >
+                  <i className="fas fa-info-circle"></i>
+                </span>
+                <input
+                  className="form-control"
+                  id="tickets"
+                  type="number"
+                  value={tickets}
+                  min={0}
+                  onChange={(e) => setTickets(parseInt(e.target.value) || 0)}
+                  required
+                />
+              </div>
+            )}
             <button className="RegButton" type="submit">
               Rezervovať
             </button>

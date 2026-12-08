@@ -11,6 +11,14 @@ interface ReservationModalProps {
   isExistingReservation?: boolean; // New prop to indicate if it's an existing reservation
   existingDetails?: any; // Add this prop to pass existing reservation details
   isLoggedIn: boolean;
+  /**
+   * Whether to ask how many training tickets the club is ordering.
+   *
+   * The number decides how many promo codes are mailed and nothing else, so
+   * a resort that does not hand out codes should not be asking. Defaults to
+   * asking: that is what every resort did before the setting existed.
+   */
+  askTickets?: boolean;
 }
 
 const ReservationModal: React.FC<ReservationModalProps> = ({
@@ -23,6 +31,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
   isExistingReservation = false, // Default to false if not provided
   existingDetails = {},
   isLoggedIn,
+  askTickets = true,
 }) => {
   const [racers, setRacers] = useState<number>(1);
   const [coaches, setCoaches] = useState<number>(0);
@@ -98,24 +107,26 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="tickets">Množstvo tréningových lístkov:</label>
-              <span
-                className="info-icon"
-                data-tooltip="Ak máte sezónne lístky zadajte množstvo 0."
-              >
-                <i className="fas fa-info-circle"></i>
-              </span>
-              <input
-                className="form-control"
-                id="tickets"
-                type="number"
-                value={tickets}
-                min={0}
-                onChange={(e) => setTickets(parseInt(e.target.value))}
-                required
-              />
-            </div>
+            {askTickets && (
+              <div className="form-group">
+                <label htmlFor="tickets">Množstvo tréningových lístkov:</label>
+                <span
+                  className="info-icon"
+                  data-tooltip="Ak máte sezónne lístky zadajte množstvo 0."
+                >
+                  <i className="fas fa-info-circle"></i>
+                </span>
+                <input
+                  className="form-control"
+                  id="tickets"
+                  type="number"
+                  value={tickets}
+                  min={0}
+                  onChange={(e) => setTickets(parseInt(e.target.value))}
+                  required
+                />
+              </div>
+            )}
 
             {/* Discipline type selection */}
             <div className="form-group">

@@ -227,6 +227,14 @@ the other half: `localStorage` could be edited.
   the count (`UserEmailRES`, `EmailAddedToTraining`). The joining mail also
   names every club already on the training — it said "Pridali ste sa ku v
   deň …" with the club missing, then named only the owner.
+- **With sending off, the forms do not ask for tickets.** The number only
+  ever decided how many codes to mail, so a resort that hands out none was
+  asking a question and then ignoring the answer. `promoSendingOn` is read
+  with the rest of the resort document in `ResortPage` and passed to both
+  forms as `askTickets`; it defaults to asking, so an unread resort does not
+  hide a field that belongs there.
+- The mails carry the logo once, at the foot. Every club-facing template had
+  it twice, top and bottom.
 - `admin/PromoCodeStock.tsx` — the panel. With the pile empty the detail
   stays open, because the uploader lives in it and "Zmazať všetky" used to
   take the only way back off the screen. Only once the document has loaded:
