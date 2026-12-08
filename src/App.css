@@ -25,11 +25,17 @@
 :root {
   --safe-top: 0px;
   --safe-bottom: 0px;
+  --safe-left: 0px;
+  --safe-right: 0px;
 }
 @supports (padding: env(safe-area-inset-bottom)) {
   :root {
     --safe-top: env(safe-area-inset-top);
     --safe-bottom: env(safe-area-inset-bottom);
+    /* An iPhone held sideways puts the notch over one long edge: 44px off
+       the left or the right, depending which way round it is held. */
+    --safe-left: env(safe-area-inset-left);
+    --safe-right: env(safe-area-inset-right);
   }
 }
 

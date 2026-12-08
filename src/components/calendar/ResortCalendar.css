@@ -42,8 +42,12 @@
   max-width: 1480px;
   margin: 0 auto;
   /* The page's own foot: scrolled to the bottom, the last row of cards
-     would otherwise end under the navigation bar. */
+     would otherwise end under the navigation bar. The sides are for a phone
+     held sideways, which is 812px wide and so never reaches the phone rules
+     below — the notch is on one of these edges. */
   padding: 22px 32px calc(40px + var(--safe-bottom));
+  padding-left: calc(32px + var(--safe-left));
+  padding-right: calc(32px + var(--safe-right));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -905,6 +909,8 @@
   }
   .rc {
     padding: 14px 12px calc(32px + var(--safe-bottom));
+    padding-left: calc(12px + var(--safe-left));
+    padding-right: calc(12px + var(--safe-right));
     gap: 14px;
   }
   .rc-hero {
@@ -1025,6 +1031,8 @@
        flush with the bottom of the screen — under the navigation bar without
        this. */
     padding: 26px 16px calc(20px + var(--safe-bottom));
+    padding-left: calc(16px + var(--safe-left));
+    padding-right: calc(16px + var(--safe-right));
     border: 0;
     border-radius: 16px 16px 0 0;
     background: #fff;

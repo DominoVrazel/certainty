@@ -329,17 +329,23 @@ other worse.
   furniture out of it. Android's navigation bar (buttons or the gesture pill)
   and iOS's home indicator then sit **over** the foot of the page, so
   `viewport-fit=cover` on its own would have made the overlap worse.
-- The paddings are the other half. `--safe-top` / `--safe-bottom` are declared
-  in `App.css` as `0px` and then overwritten inside
-  `@supports (padding: env(safe-area-inset-bottom))` — `env(…, 0px)` would not
-  do, because a browser that does not know `env()` drops the whole declaration
-  and leaves every `calc()` reading the variable invalid.
+- The paddings are the other half. `--safe-top`, `--safe-bottom`,
+  `--safe-left` and `--safe-right` are declared in `App.css` as `0px` and then
+  overwritten inside `@supports (padding: env(safe-area-inset-bottom))` —
+  `env(…, 0px)` would not do, because a browser that does not know `env()`
+  drops the whole declaration and leaves every `calc()` reading the variable
+  invalid.
 - Everything anchored to the bottom pads by `--safe-bottom`: the phone's
   detail sheet (`.rc-side`), the window that comes up from the bottom
   (`.app-modal .modal-container` at ≤ 640 px — `padding: 0 !important` there,
   so the inset has to shout too), the admin's sticky sidebar (the red Odhlásiť
   is its last item) and the foot of each scrolling page (`.rc`,
   `.ad-content`). The notices pad by `--safe-top`.
+- **The sides matter on an iPhone held sideways**, where the notch takes 44 px
+  off one long edge — and where the phone is **812 px wide**, so it never
+  reaches the `≤ 640 px` rules. The side insets therefore go on the *base*
+  padding of `.rc` and `.ad-content` as well as on the phone override, which
+  replaces padding wholesale.
 - `SeasonWeek`'s "⋯" bubble is placed from JS and had no bottom clamp; placed
   below a button near the foot it would now land under the navigation bar. It
   reads `--safe-bottom` off the root element and clamps.
@@ -349,9 +355,13 @@ other worse.
   foot is out of reach — which is what the admin sidebar's `height: 100vh`
   did to its own foot, the thing it is sticky in order to keep in view.
 
-Verified at 375 × 812 with `--safe-bottom` forced to 34 px (iOS's home
-indicator): the sign-in window's Prihlásiť ends 62 px above the foot rather
-than 28, the sheet pads 54 px and the page 66 px.
+Verified by forcing the variables to the values a real iPhone reports.
+Upright at 375 × 812 with a 34 px bottom inset: the sign-in window's Prihlásiť
+ends 62 px above the foot rather than 28, the sheet's last button 48 px rather
+than 14, the page's foot pads 66 px and the admin's content the same.
+Sideways at 812 × 375 with 44 px sides and a 21 px foot: the page pads 76 px
+left and right, and `.rc-page` is 315 px — the screen less the header, so the
+`dvh` resolved.
 
 ## Roles
 

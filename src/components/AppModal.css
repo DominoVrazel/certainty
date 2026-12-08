@@ -417,6 +417,8 @@
        so this has to shout as well. The container is the scroll box, which is
        what makes a padding at its foot the right place for the inset. */
     padding-bottom: var(--safe-bottom) !important;
+    padding-left: var(--safe-left) !important;
+    padding-right: var(--safe-right) !important;
   }
   .app-modal form:has(#acceptCheckbox) {
     grid-template-columns: minmax(0, 1fr);
