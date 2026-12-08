@@ -428,6 +428,86 @@ test("three tickets bring three codes, not one", async ({ page }) => {
  * ordered no tickets was mailed one anyway, and a club that needed three had
  * no way to say so. The ticket field is in that form now.
  */
+/*
+ * The other form has to obey the switch too.
+ *
+ * `askTickets` reaches both windows from the same `promoSendingOn`, but only
+ * the booking form was ever asserted, and the two are separate components
+ * with their own copy of the field. A resort that hands out no codes was
+ * asking a club joining somebody else's training how many tickets it wanted,
+ * and then ignoring the answer.
+ */
+test("with sending off, the joining form does not ask for tickets either", async ({
+  browser,
+}) => {
+  await writeFields({ promoCodesEnabled: { booleanValue: false } });
+
+  const joinerEmail = uniqueEmail("promo-nojoin");
+  await createVerifiedAccount(joinerEmail, DEV_PASSWORD);
+
+  const ownerCtx = await browser.newContext();
+  const joinerCtx = await browser.newContext();
+  const owner = await ownerCtx.newPage();
+  const joiner = await joinerCtx.newPage();
+  joiner.on("dialog", (d) => d.accept());
+
+  try {
+    await signIn(owner);
+    // Booked by hand rather than with `bookWithTicket`: that helper fills
+    // the ticket field, which is the very thing this test says is gone.
+    await expect(owner.getByText(/Rezervácie od/)).toBeVisible({
+      timeout: 30_000,
+    });
+    const book = owner.getByRole("button", { name: "REZERVOVAŤ" }).first();
+    await expect(book).toBeVisible({ timeout: 30_000 });
+    await book.click();
+    await expect(owner.locator("#tickets")).toHaveCount(0);
+    await owner.locator('input[type="number"]').first().fill("2");
+    await owner
+      .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
+      .last()
+      .click();
+    await expect(owner.getByText(/VOĽNÝCH:/).first()).toBeVisible({
+      timeout: 20_000,
+    });
+
+    await joiner.goto("/resort/Bachledka");
+    await openAccountMenu(joiner);
+    await joiner.getByRole("button", { name: "Prihlásiť" }).first().click();
+    await joiner.getByPlaceholder("Váš email").first().fill(joinerEmail);
+    await joiner.getByPlaceholder("Vaše heslo").first().fill(DEV_PASSWORD);
+    await joiner
+      .getByRole("button", { name: "Prihlásiť", exact: true })
+      .last()
+      .click();
+    await expect(joiner.getByRole("button", { name: "Môj účet" })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await selectBookedCard(joiner);
+    await slotDetail(joiner)
+      .getByRole("button", { name: /Pridať sa na tréning/i })
+      .click();
+
+    // The window is up — the racers field proves it — and has no ticket row.
+    await expect(joiner.locator("#racers")).toBeVisible({ timeout: 20_000 });
+    await expect(joiner.locator("#tickets")).toHaveCount(0);
+    await expect(
+      joiner.getByText(/Množstvo tréningových lístkov/)
+    ).toHaveCount(0);
+
+    // And it still joins, with the field gone.
+    await joiner.locator("#racers").fill("2");
+    await joiner.locator(".RegButton").last().click();
+    await expect(joiner.locator(".rc-cell.mine").first()).toBeVisible({
+      timeout: 20_000,
+    });
+  } finally {
+    await ownerCtx.close();
+    await joinerCtx.close();
+  }
+});
+
 test("a club joining gets a code per ticket it orders", async ({ browser }) => {
   // The joining account is made for this test and has no ZSL number, so the
   // codes it qualifies for are the WW ones.
