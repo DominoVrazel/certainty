@@ -262,11 +262,16 @@ mails before saying anything. Both are gone.
   a booking's notice has to outlive the form that made it and the loader
   that replaces the calendar while it is written.
 - **A notice takes no clicks** (`pointer-events: none`, no close button, it
-  goes by itself after 6–12 s), and it sits at the top centre. Not the usual
-  bottom right: that is the detail panel, with every action for the selected
-  block in it. One that could be clicked would be one that can cover the
-  button somebody is reaching for — and that is a Playwright "element
-  intercepts pointer events" away from a flaky suite.
+  goes by itself after 6 s, 8 for a warning or a refusal), and it sits at the
+  top centre. Not the usual bottom right: that is the detail panel, with every
+  action for the selected block in it. One that could be clicked would be one
+  that can cover the button somebody is reaching for — and that is a
+  Playwright "element intercepts pointer events" away from a flaky suite.
+- Top centre is also where the account menu opens, so that menu is
+  `z-index: 1300` and the notices 1200. Taking no clicks was not enough: a
+  refusal saying "sign in first" stood over Prihlásiť, which could be clicked
+  but not read. A refusal stayed twelve seconds, which is how long that
+  lasted; it is eight now.
 - **The write is awaited, the telling is not.** Click to confirmation was
   2 389 ms over 24 requests (measured with `PERF=1`, `zz-perf-action.spec.ts`):
   the codes out of the pile, the resort's settings, then two mails one after

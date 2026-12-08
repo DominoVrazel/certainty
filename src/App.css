@@ -275,6 +275,13 @@ button:hover {
   background: #f4f6f8 !important;
 }
 .app-account .dropdown-menu {
+  /*
+   * Above the notices (z-index 1200 in Toast.css). A refusal asking for a
+   * sign-in appears at the top centre, which is where this menu opens, and
+   * Bootstrap's own 1000 put the menu behind it: the notice takes no clicks,
+   * so Prihlásiť was reachable but unreadable until the notice went away.
+   */
+  z-index: 1300;
   min-width: 180px;
   padding: 6px;
   border: 1px solid #e2e6eb;

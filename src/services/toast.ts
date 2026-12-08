@@ -33,11 +33,16 @@ export interface Toast {
  * one somebody may want to copy out. None of them stay for ever — a notice
  * nobody dismissed must not sit over the calendar for the rest of the
  * session.
+ *
+ * A refusal used to stay twelve seconds, which is a long time to wait when
+ * the refusal is "sign in first" and the next thing you do is open the
+ * account menu over it. Eight is enough to read a sentence, and a failure
+ * worth more than that is in the console as well.
  */
 export const TOAST_MS: Record<ToastKind, number> = {
   ok: 6000,
-  warn: 12000,
-  error: 12000,
+  warn: 8000,
+  error: 8000,
 };
 
 type Listener = (toast: Toast) => void;
