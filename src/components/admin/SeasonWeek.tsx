@@ -199,7 +199,18 @@ const SeasonWeek: React.FC<SeasonWeekProps> = ({ resortId, courses: stored, auto
     const r = el.getBoundingClientRect();
     const height = 190;
     const width = 220;
-    const top = r.top - height - 6 >= 8 ? r.top - height - 6 : r.bottom + 6;
+    /*
+     * Placed below, the bubble used to run off the foot of the screen — and
+     * since `viewport-fit=cover` the foot of the screen is under the phone's
+     * navigation bar, so it would run under that. `--safe-bottom` is the
+     * inset the stylesheets pad by (App.css).
+     */
+    const safeB =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--safe-bottom")
+      ) || 0;
+    const below = Math.min(r.bottom + 6, window.innerHeight - safeB - height - 8);
+    const top = r.top - height - 6 >= 8 ? r.top - height - 6 : Math.max(8, below);
     const left = Math.min(Math.max(8, r.right - width), window.innerWidth - width - 8);
     setMenu({ training: t, top, left });
   };

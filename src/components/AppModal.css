@@ -28,6 +28,7 @@
   width: 100%;
   max-width: 460px !important;
   max-height: 90vh !important;
+  max-height: 90dvh !important;
   overflow: auto;
   margin: 0 !important;
   padding: 0 !important;
@@ -408,7 +409,14 @@
   .app-modal .modal-container {
     max-width: none !important;
     max-height: 92vh !important;
+    max-height: 92dvh !important;
     border-radius: 14px 14px 0 0 !important;
+    /* The window is flush with the bottom of the screen here, and the form's
+       own primary button (Prihlasit, Registrovat, Rezervovat) is the last
+       thing in it. `.app-modal .modal-container` is `padding: 0 !important`,
+       so this has to shout as well. The container is the scroll box, which is
+       what makes a padding at its foot the right place for the inset. */
+    padding-bottom: var(--safe-bottom) !important;
   }
   .app-modal form:has(#acceptCheckbox) {
     grid-template-columns: minmax(0, 1fr);

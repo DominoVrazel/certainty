@@ -1,5 +1,38 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Hedvig+Letters+Sans&family=Hedvig+Letters+Serif:opsz@12..24&family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Sacramento&family=Schoolbell&family=Slabo+27px&family=Tajawal:wght@200;300;400;500;700;800;900&display=swap");
 
+/* ------------------------------------------------------- the safe area ---
+ *
+ * `viewport-fit=cover` in index.html lets the page use the whole screen, and
+ * in exchange the browser stops holding the system's own furniture out of it:
+ * Android's navigation bar (home/back, or the gesture pill) and iOS's home
+ * indicator now sit *over* the foot of the page. So every block anchored
+ * there pads itself by `--safe-bottom` — the phone's detail sheet, the window
+ * that comes up from the bottom with Prihlasit or Rezervovat in it, the
+ * admin's sticky sidebar and the foot of each scrolling page. Adding
+ * `viewport-fit=cover` without those paddings makes the overlap worse rather
+ * than better, which is why they go in together.
+ *
+ * Declared 0 and then overwritten, rather than `env(safe-area-inset-*, 0px)`:
+ * a browser that does not know `env()` drops the whole declaration, leaving
+ * the variable unset and every `calc()` that reads it invalid.
+ *
+ * The other half is `dvh`. `100vh` is the viewport with the browser's bars
+ * *hidden*, so a box sized at `100vh` is taller than the screen it is on for
+ * as long as they are showing, and its foot is scrolled out of reach;
+ * `100dvh` is what is actually visible. Each site keeps the `vh` line below
+ * the `dvh` one as the fallback for a browser without it.
+ */
+:root {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}
+@supports (padding: env(safe-area-inset-bottom)) {
+  :root {
+    --safe-top: env(safe-area-inset-top);
+    --safe-bottom: env(safe-area-inset-bottom);
+  }
+}
+
 button:hover {
   background-color: #ebebeb00 !important;
 }

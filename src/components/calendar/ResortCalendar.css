@@ -3,6 +3,7 @@
 .rc-page {
   background: #f4f6f8;
   min-height: calc(100vh - 60px);
+  min-height: calc(100dvh - 60px);
 }
 
 /*
@@ -40,7 +41,9 @@
 
   max-width: 1480px;
   margin: 0 auto;
-  padding: 22px 32px 40px;
+  /* The page's own foot: scrolled to the bottom, the last row of cards
+     would otherwise end under the navigation bar. */
+  padding: 22px 32px calc(40px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -901,7 +904,7 @@
     scroll-snap-align: start;
   }
   .rc {
-    padding: 14px 12px 32px;
+    padding: 14px 12px calc(32px + var(--safe-bottom));
     gap: 14px;
   }
   .rc-hero {
@@ -1015,9 +1018,13 @@
     bottom: 0;
     z-index: 990;
     max-height: 78vh;
+    max-height: 78dvh;
     overflow: auto;
     margin: 0;
-    padding: 26px 16px 20px;
+    /* Rezervovat, Zrusit and the rest live at the foot of this sheet, which is
+       flush with the bottom of the screen — under the navigation bar without
+       this. */
+    padding: 26px 16px calc(20px + var(--safe-bottom));
     border: 0;
     border-radius: 16px 16px 0 0;
     background: #fff;

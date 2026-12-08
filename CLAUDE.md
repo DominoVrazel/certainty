@@ -318,6 +318,41 @@ mails before saying anything. Both are gone.
   what that looks like, and it is why four of spec 03's tests failed first
   time round.
 
+### The phone's safe area, and `vh`
+
+Reported from a phone: Prihlásiť, Rezervovať and Zrušiť sat under Android's
+navigation bar. Two causes, fixed together because fixing one alone makes the
+other worse.
+
+- `index.html` now asks for `viewport-fit=cover`, so the page may use the
+  whole screen — and in exchange the browser stops holding the system's
+  furniture out of it. Android's navigation bar (buttons or the gesture pill)
+  and iOS's home indicator then sit **over** the foot of the page, so
+  `viewport-fit=cover` on its own would have made the overlap worse.
+- The paddings are the other half. `--safe-top` / `--safe-bottom` are declared
+  in `App.css` as `0px` and then overwritten inside
+  `@supports (padding: env(safe-area-inset-bottom))` — `env(…, 0px)` would not
+  do, because a browser that does not know `env()` drops the whole declaration
+  and leaves every `calc()` reading the variable invalid.
+- Everything anchored to the bottom pads by `--safe-bottom`: the phone's
+  detail sheet (`.rc-side`), the window that comes up from the bottom
+  (`.app-modal .modal-container` at ≤ 640 px — `padding: 0 !important` there,
+  so the inset has to shout too), the admin's sticky sidebar (the red Odhlásiť
+  is its last item) and the foot of each scrolling page (`.rc`,
+  `.ad-content`). The notices pad by `--safe-top`.
+- `SeasonWeek`'s "⋯" bubble is placed from JS and had no bottom clamp; placed
+  below a button near the foot it would now land under the navigation bar. It
+  reads `--safe-bottom` off the root element and clamps.
+- **Every `100vh` is paired with `100dvh`**, the `vh` line first as the
+  fallback. `100vh` is the viewport with the browser's bars *hidden*, so a box
+  sized that way is taller than the screen for as long as they show and its
+  foot is out of reach — which is what the admin sidebar's `height: 100vh`
+  did to its own foot, the thing it is sticky in order to keep in view.
+
+Verified at 375 × 812 with `--safe-bottom` forced to 34 px (iOS's home
+indicator): the sign-in window's Prihlásiť ends 62 px above the foot rather
+than 28, the sheet pads 54 px and the page 66 px.
+
 ## Roles
 
 Two kinds of administrator, on the user document:
