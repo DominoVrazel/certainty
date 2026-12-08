@@ -34,9 +34,10 @@ import { slotKey, useTrainingWeek } from "../hooks/useTrainingWeek";
 import { calendarCourseOrder, currentSeasons, forwardLimit, todayIso, dayWindow, dayWindowStart } from "../services/seasons";
 import {
   contactFrom,
-  currentBookingEmail,
+  resortMailSettings,
   type ResortContact,
 } from "../services/resorts";
+import { notify, notifyError, notifyWarn } from "../services/toast";
 import { cutoffsFrom, DEFAULT_CUTOFFS, type ResortCutoffs } from "../services/policy";
 import { readWithRetry } from "../services/resilience";
 import { useAdminIdentity } from "../hooks/useAdminIdentity";
@@ -319,7 +320,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
     lineNumber: number
   ) => {
     if (!isLoggedIn) {
-      alert("Pre rezervovanie trate je potrebné prihlásenie.");
+      notifyError("Pre rezervovanie trate je potrebné prihlásenie.");
       return;
     }
     setSelectedSession({ date, session, course, lineNumber });
@@ -341,32 +342,13 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         ? courseDoc.data().name
         : selectedSession.course;
 
-      let promoCodesString = "";
-
-      let promoRedeemLink = "";
-      if (formData.tickets > 0) {
-        // One code per ticket ordered, claimed and spent in one server-side
-        // transaction — the browser may not write the resort's pile.
-        promoCodesString = (
-          await claimPromoCodes(resortId, formData.tickets)
-        ).join(",");
-        // Only when a code actually came out: no codes, no link, no read.
-        if (promoCodesString) {
-          promoRedeemLink = await fetchPromoRedeemUrl(resortId);
-        }
-      }
-      // const promoCodes = await fetchPromoCodes(resortId, ZSL_code);
-      // const promoCodesString = promoCodes.map((promo) => promo.code).join(",");
-
-      // await deletePromoCodes(resortId, promoCodes);
-
       const userEmail = localStorage.getItem("userEmail");
       const userFirstName = localStorage.getItem("userFirstName");
       const userSecondName = localStorage.getItem("userSecondName");
 
       const uid = localStorage.getItem("userId");
       if (!uid) {
-        alert("Musíte sa najprv prihlásiť.");
+        notifyError("Musíte sa najprv prihlásiť.");
         return;
       }
 
@@ -401,92 +383,143 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         }
       );
 
-      const useremailSubject = `Rezervácia tréningu na ${selectedSession.date} je vytvorená`;
-      const useremailIdentifier = "USER_SUCCESS_RES";
-
-      /*
-       * Awaited, not fired and forgotten.
-       *
-       * `alert()` blocks the page's thread, and the callable has to fetch an
-       * auth token before it can send anything — a continuation that cannot
-       * run while a modal alert is up. So the mail left only once the club
-       * clicked OK, and a club that closed the tab on the alert never got
-       * one. Reported from production: "the mail arrives only when I dismiss
-       * the alert".
-       */
-      if (userEmail && userFirstName && userSecondName) {
-        await sendEmail(
-          trainingId,
-          useremailSubject,
-          userEmail,
-          courseName,
-          selectedSession.course,
-          selectedSession.date,
-          selectedSession.session.startTime,
-          selectedSession.session.endTime,
-          selectedSession.lineNumber,
-          formData.racers,
-          formData.discipline,
-          formData.category,
-          formData.tickets,
-          promoCodesString,
-          userFirstName,
-          userSecondName,
-          undefined,
-          undefined,
-          useremailIdentifier,
-          autoConfirmed,
-          promoRedeemLink
-        );
-      } else {
-        console.error("User email is null. Cannot send email.");
-      }
-
-      const adminEmailSubject = `Nová rezervácia tréningu na ${selectedSession.date}`;
-      // Read now, not when the page opened. The resort can change this
-      // address in Nastavenia strediska, and a club with the calendar left
-      // open since before the change would otherwise keep announcing its
-      // bookings to the old one — for as long as that tab stays open.
-      const adminEmailRecipient = await currentBookingEmail(resortId, resortEmail);
-      const adminemailIdentifier = "ADMIN_SUCCESS_RES";
-      const userTelNumber = localStorage.getItem("userTel_number") || "";
-
-      // No address means the resort has switched these announcements off, or
-      // never had one — either way there is nobody to tell.
-      if (adminEmailRecipient && userEmail && userFirstName && userSecondName) {
-        await sendEmail(
-          trainingId,
-          adminEmailSubject,
-          adminEmailRecipient,
-          courseName,
-          selectedSession.course,
-          selectedSession.date,
-          selectedSession.session.startTime,
-          selectedSession.session.endTime,
-          selectedSession.lineNumber,
-          formData.racers,
-          formData.discipline,
-          formData.category,
-          formData.tickets,
-          undefined,
-          userFirstName,
-          userSecondName,
-          userTelNumber,
-          userEmail,
-          adminemailIdentifier
-        );
-      } else {
-        console.error("Admin email is null. Cannot send email.");
-      }
-
       console.log("Rezervácia úspešne uložená!");
 
+      /*
+       * The booking is written, so the club is told — now, not after the
+       * mails.
+       *
+       * It used to wait for all of this: the promo codes out of the pile,
+       * the resort's settings, then the club's mail and the resort's, one
+       * after another. Measured on the emulator, click to confirmation was
+       * 2 389 ms across 24 requests; in production the three Cloud Function
+       * calls are the slow part, each able to be a cold start. None of it
+       * decides whether the booking happened — `createTraining` did that,
+       * above, in one transaction.
+       *
+       * This is only safe because the confirmation is part of the page.
+       * With `alert()` it was not: a modal alert blocks the page's thread,
+       * so anything left over could not run until somebody pressed OK —
+       * which is exactly the production report ("the mail arrives only when
+       * I dismiss the alert") that the awaits were added for. Take the alert
+       * away and the handler keeps running while the notice is read.
+       */
+      const booked = selectedSession;
       setSelectedSession(null);
+      notify("Ďakujeme za rezerváciu, tešíme sa na vás.");
 
-      alert("Ďakujeme za rezerváciu, tešíme sa na vás.");
+      const announce = async () => {
+        /*
+         * One code per ticket ordered, claimed and spent in one server-side
+         * transaction — the browser may not write the resort's pile.
+         *
+         * After the booking, never before. Claimed first, as it used to be,
+         * a slot somebody else had taken a moment earlier left the codes
+         * gone from the pile with nobody holding them: the booking was
+         * refused and the codes were already spent.
+         */
+        const promoCodesString = (
+          await claimPromoCodes(resortId, formData.tickets)
+        ).join(",");
+
+        /*
+         * Both settings from one read — the address bookings are announced
+         * to and the redeem link — rather than the two reads of the same
+         * document this used to do. Read now rather than at page load: the
+         * resort can change either in Nastavenia strediska, and a club with
+         * the calendar open since yesterday would otherwise keep announcing
+         * its bookings to the old address.
+         */
+        const { bookingEmail, promoRedeemUrl } = await resortMailSettings(
+          resortId,
+          resortEmail
+        );
+
+        const sends: Array<Promise<boolean>> = [];
+        let clubMail: Promise<boolean> | null = null;
+
+        if (userEmail && userFirstName && userSecondName) {
+          clubMail = sendEmail(
+            trainingId,
+            `Rezervácia tréningu na ${booked.date} je vytvorená`,
+            userEmail,
+            courseName,
+            booked.course,
+            booked.date,
+            booked.session.startTime,
+            booked.session.endTime,
+            booked.lineNumber,
+            formData.racers,
+            formData.discipline,
+            formData.category,
+            formData.tickets,
+            promoCodesString,
+            userFirstName,
+            userSecondName,
+            undefined,
+            undefined,
+            "USER_SUCCESS_RES",
+            autoConfirmed,
+            // No codes, no link: the mails without codes never had one.
+            promoCodesString ? promoRedeemUrl : ""
+          );
+          sends.push(clubMail);
+        } else {
+          console.error("User email is null. Cannot send email.");
+        }
+
+        // No address means the resort has switched these announcements off,
+        // or never had one — either way there is nobody to tell.
+        if (bookingEmail && userEmail && userFirstName && userSecondName) {
+          sends.push(
+            sendEmail(
+              trainingId,
+              `Nová rezervácia tréningu na ${booked.date}`,
+              bookingEmail,
+              courseName,
+              booked.course,
+              booked.date,
+              booked.session.startTime,
+              booked.session.endTime,
+              booked.lineNumber,
+              formData.racers,
+              formData.discipline,
+              formData.category,
+              formData.tickets,
+              undefined,
+              userFirstName,
+              userSecondName,
+              localStorage.getItem("userTel_number") || "",
+              userEmail,
+              "ADMIN_SUCCESS_RES"
+            )
+          );
+        }
+
+        // Together, not one after the other: they are two unrelated mails.
+        await Promise.all(sends);
+
+        // The club's own mail is the one that carries its codes, so a
+        // failure is worth saying out loud. It used to be a line in the
+        // console, which nobody reads — and now that the page no longer
+        // waits for the mail, nothing else would hint at it.
+        if (clubMail && (await clubMail) === false) {
+          notifyWarn(
+            "Rezervácia je uložená, ale potvrdzovací e-mail sa nepodarilo odoslať. " +
+              "Ozvite sa prosím stredisku."
+          );
+        }
+      };
+
+      announce().catch((error) => {
+        console.error("Rezerváciu sa nepodarilo oznámiť:", error);
+        notifyWarn(
+          "Rezervácia je uložená, ale potvrdzovací e-mail sa nepodarilo odoslať."
+        );
+      });
     } catch (error) {
       console.error("Error saving reservation: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError || error instanceof ReadOnlyError
           ? error.message
           : "Rezerváciu sa nepodarilo uložiť."
@@ -549,7 +582,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       }
     } catch (error) {
       console.error("Error leaving training: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError || error instanceof ReadOnlyError
           ? error.message
           : "Pri zrušení rezervácie došlo k chybe."
@@ -590,7 +623,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       await confirmAndNotify(training);
     } catch (error) {
       console.error("Error confirming training: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError || error instanceof ReadOnlyError
           ? error.message
           : "Rezerváciu sa nepodarilo potvrdiť."
@@ -622,7 +655,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       await unconfirmTraining(training.id);
     } catch (error) {
       console.error("Error unconfirming training: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError || error instanceof ReadOnlyError
           ? error.message
           : "Potvrdenie sa nepodarilo zrušiť."
@@ -652,7 +685,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       setMoveTraining(null);
     } catch (error) {
       console.error("Error moving training: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError
           ? error.message
           : "Trening sa nepodarilo presunut."
@@ -726,55 +759,78 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
         individualLineCapacities[course]
       );
 
-      /*
-       * One code per ticket ordered, here as well.
-       *
-       * This asked for codes unconditionally and handed exactly one out on
-       * every join, while the form had no ticket field at all: a club that
-       * ordered nothing was mailed a training ticket, and a club that needed
-       * three had no way to say so. The field is in the form now.
-       */
-      const promoCodesString = (
-        await claimPromoCodes(resortId, formData.tickets ?? 0)
-      ).join(",");
-
-      await sendEmail(
-        trainingId,
-        // With diacritics, like every other subject this app sends.
-        `Pridanie na tréning ${date} je potvrdené`,
-        userEmail,
-        undefined,
-        course,
-        date,
-        session.startTime,
-        session.endTime,
-        lineNumber,
-        formData.racers,
-        // The `discipline` slot carries the club whose training this is —
-        // the template says so, and it was being sent nothing: the mail read
-        // "Pridali ste sa ku v deň 2026-12-02", with the club missing.
-        sportClub,
-        undefined,
-        formData.tickets ?? 0,
-        promoCodesString,
-        userFirstName,
-        userSecondName,
-        undefined,
-        undefined,
-        "USER_ADDED_TO_TRAINING",
-        undefined,
-        promoCodesString ? await fetchPromoRedeemUrl(resortId) : ""
-      );
-
       setIsAddToTrainingModalOpen(false);
       setAddToTrainingSession(null);
-      alert("Boli ste pridani na trening.");
+      notify("Boli ste pridaní na tréning.");
+
+      /*
+       * The codes and the mail, after the club has been told — the same
+       * shape as a booking's, and for the same reason: nothing here decides
+       * whether the club is on the training.
+       */
+      const announce = async () => {
+        /*
+         * One code per ticket ordered, here as well.
+         *
+         * This asked for codes unconditionally and handed exactly one out
+         * on every join, while the form had no ticket field at all: a club
+         * that ordered nothing was mailed a training ticket, and a club
+         * that needed three had no way to say so. The field is in the form
+         * now.
+         */
+        const promoCodesString = (
+          await claimPromoCodes(resortId, formData.tickets ?? 0)
+        ).join(",");
+
+        const sent = await sendEmail(
+          trainingId,
+          // With diacritics, like every other subject this app sends.
+          `Pridanie na tréning ${date} je potvrdené`,
+          userEmail,
+          undefined,
+          course,
+          date,
+          session.startTime,
+          session.endTime,
+          lineNumber,
+          formData.racers,
+          // The `discipline` slot carries the club whose training this is —
+          // the template says so, and it was being sent nothing: the mail
+          // read "Pridali ste sa ku v deň 2026-12-02", with the club
+          // missing.
+          sportClub,
+          undefined,
+          formData.tickets ?? 0,
+          promoCodesString,
+          userFirstName,
+          userSecondName,
+          undefined,
+          undefined,
+          "USER_ADDED_TO_TRAINING",
+          undefined,
+          // Only when a code actually came out: no codes, no link, no read.
+          promoCodesString ? await fetchPromoRedeemUrl(resortId) : ""
+        );
+        if (!sent) {
+          notifyWarn(
+            "Ste pridaní na tréning, ale potvrdzovací e-mail sa nepodarilo odoslať. " +
+              "Ozvite sa prosím stredisku."
+          );
+        }
+      };
+
+      announce().catch((error) => {
+        console.error("Pridanie sa nepodarilo oznámiť:", error);
+        notifyWarn(
+          "Ste pridaní na tréning, ale potvrdzovací e-mail sa nepodarilo odoslať."
+        );
+      });
     } catch (error) {
       console.error("Error adding to training: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError
           ? error.message
-          : "Pri pridavani na trening doslo k chybe."
+          : "Pri pridávaní na tréning došlo k chybe."
       );
     } finally {
       setVerifyLoadingState(LoaderState.Finished);
@@ -815,7 +871,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       );
     } catch (error) {
       console.error("Error closing track: ", error);
-      alert(
+      notifyError(
         error instanceof ReadOnlyError
           ? error.message
           : "Trať sa nepodarilo zavrieť."
@@ -841,7 +897,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       );
     } catch (error) {
       console.error("Error reopening track: ", error);
-      alert(
+      notifyError(
         error instanceof ReadOnlyError
           ? error.message
           : "Trať sa nepodarilo otvoriť."

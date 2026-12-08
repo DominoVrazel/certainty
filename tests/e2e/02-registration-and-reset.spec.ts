@@ -55,7 +55,6 @@ test.describe("registration and e-mail verification", () => {
       { timeout: 30_000 }
     );
 
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: /Registrovať/i }).last().click();
     await verificationSent;
 
@@ -132,7 +131,6 @@ test.describe("registration and e-mail verification", () => {
     const consent = page.locator('input[type="checkbox"]').first();
     if (await consent.count()) await consent.check();
 
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: /Registrovať/i }).last().click();
 
     await expect
@@ -199,7 +197,6 @@ test.describe("password reset", () => {
     await page.getByPlaceholder("napríklad: Jablko123").fill(NEW_PASSWORD);
     await page.getByPlaceholder("Potvrďte heslo").fill(NEW_PASSWORD);
 
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Obnoviť" }).click();
 
     await expect

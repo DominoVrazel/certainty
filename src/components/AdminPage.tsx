@@ -35,6 +35,7 @@ import LoginModal from "./LoginModal";
 import Modal from "./Modal";
 import "../Modal.css";
 import { autoConfirmFrom, setAutoConfirm, setCutoffs } from "../services/resorts";
+import { notifyError } from "../services/toast";
 import {
   cutoffsFrom,
   DAY_CUTOFF_TIMES,
@@ -274,7 +275,7 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
     } catch (error) {
       console.error("Nastavenie sa nepodarilo uložiť: ", error);
       setAutoConfirmState(previous);
-      alert(explainFirebaseError(error));
+      notifyError(explainFirebaseError(error));
     } finally {
       setSavingAutoConfirm(false);
     }
@@ -297,7 +298,7 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
     } catch (error) {
       console.error("Nastavenie sa nepodarilo uložiť: ", error);
       setCutoffsState(previous);
-      alert(explainFirebaseError(error));
+      notifyError(explainFirebaseError(error));
     } finally {
       setSavingCutoffs(false);
     }
@@ -339,7 +340,7 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
       );
     } catch (error) {
       console.error("Rolu sa nepodarilo uložiť: ", error);
-      alert(explainFirebaseError(error));
+      notifyError(explainFirebaseError(error));
     } finally {
       setSavingRole(null);
     }

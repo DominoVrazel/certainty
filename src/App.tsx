@@ -14,6 +14,7 @@ import ResortPage from "./components/ResortPage";
 import Modal from "./components/Modal";
 
 import MaintenanceBanner from "./components/MaintenanceBanner";
+import ToastHost from "./components/Toast";
 import {
   auth,
   authReady,
@@ -205,6 +206,12 @@ function App() {
   return (
     <Router>
       <MaintenanceBanner />
+      {/*
+        Outside every screen on purpose: a notice about a booking has to
+        outlive the form that made it and the loader that replaces the
+        calendar while it is written.
+      */}
+      <ToastHost />
 
       {/* Navigation Menu */}
 

@@ -4,6 +4,7 @@ import "../ForgottenPass.css";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../services/FirebaseService";
 import { passwordProblem, PASSWORD_RULE } from "../services/password";
+import { notify, notifyError } from "../services/toast";
 
 interface ResetPasswordResponse {
   status: string;
@@ -41,12 +42,10 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
 
     if (formData.password !== formData.ConfirmPassword) {
       //   setMessage("Heslá sa nezhodujú.");
-      alert("Heslá sa nezhodujú.");
+      notifyError("Heslá sa nezhodujú.");
       return;
     } else if (!isStrongPassword(formData.password)) {
-      alert(
-        PASSWORD_RULE
-      );
+      notifyError(PASSWORD_RULE);
       return false;
     }
     const resetPassword = httpsCallable<{
@@ -65,17 +64,17 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
         const responseData = response.data as ResetPasswordResponse;
 
         if (responseData.status === "Updated") {
-          alert("Heslo bolo úspešne aktualizované.");
+          notify("Heslo bolo úspešne aktualizované.");
           navigate(`/resort/${resorts[0].id}`);
         } else {
-          alert("Pri aktualizácii hesla došlo k chybe.");
+          notifyError("Pri aktualizácii hesla došlo k chybe.");
         }
       } else {
-        alert("Pri aktualizácii hesla došlo k chybe.");
+        notifyError("Pri aktualizácii hesla došlo k chybe.");
       }
     } catch (error) {
       console.error("Error resetting password:", error);
-      alert("Pri aktualizácii hesla došlo k chybe.");
+      notifyError("Pri aktualizácii hesla došlo k chybe.");
     }
   };
 

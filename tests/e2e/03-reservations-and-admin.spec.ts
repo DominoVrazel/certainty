@@ -42,7 +42,6 @@ async function bookFirstFreeSlot(page: Page, racers = 3) {
   await expect(racersField).toBeVisible();
   await racersField.fill(String(racers));
 
-  page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
     .last()

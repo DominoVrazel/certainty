@@ -66,16 +66,32 @@ let originalCodes: unknown[] = [];
 
 const readResort = async () => (await fetch(RESORT)).json();
 
+/**
+ * Rewrites the resort document, retrying contention.
+ *
+ * The emulator answers 409 when a transaction of the app's own is holding
+ * the document — `claimPromoCodes` takes one out of the pile. Since the
+ * page stopped waiting for its codes and mails before saying "done", that
+ * work can still be settling when the next test's fixture rewrites the
+ * resort, and the fixture failed where nothing was actually wrong.
+ */
 const writeFields = async (fields: Record<string, unknown>) => {
   const mask = Object.keys(fields)
     .map((k) => `updateMask.fieldPaths=${k}`)
     .join("&");
-  const res = await fetch(`${RESORT}?${mask}`, {
-    method: "PATCH",
-    headers: HEADERS,
-    body: JSON.stringify({ fields }),
-  });
-  if (!res.ok) throw new Error(`resort write failed: ${res.status}`);
+  let last = 0;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const res = await fetch(`${RESORT}?${mask}`, {
+      method: "PATCH",
+      headers: HEADERS,
+      body: JSON.stringify({ fields }),
+    });
+    if (res.ok) return;
+    last = res.status;
+    if (res.status !== 409) break;
+    await new Promise((done) => setTimeout(done, 300));
+  }
+  throw new Error(`resort write failed: ${last}`);
 };
 
 const codeEntry = (code: string, kind: string) => ({
@@ -184,7 +200,6 @@ test("a booking with a ticket carries a code, and spends it", async ({ page }) =
   // The one field that decides whether a code goes out at all.
   await page.locator("#tickets").fill("1");
 
-  page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
     .last()
@@ -227,7 +242,6 @@ test("with sending off, the same booking carries no code and no link", async ({
   await page.locator('input[type="number"]').first().fill("2");
   await page.locator("#tickets").fill("1");
 
-  page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
     .last()
@@ -311,7 +325,6 @@ async function bookWithTicket(page: Page, tickets = 1) {
   await book.click();
   await page.locator('input[type="number"]').first().fill("2");
   await page.locator("#tickets").fill(String(tickets));
-  page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
     .last()
@@ -498,25 +511,25 @@ test("a club joining gets a code per ticket it orders", async ({ browser }) => {
 });
 
 /**
- * The mail leaves before the alert is dismissed.
+ * The mail leaves without anybody clicking anything.
  *
- * Both sends were fired and forgotten and the "Ďakujeme za rezerváciu" alert
- * went up straight after. `alert()` blocks the page's thread, and the callable
- * has to fetch an auth token before it can send anything — a continuation that
- * cannot run while a modal alert is up. So nothing left until the club clicked
- * OK, and a club that closed the tab on the alert never got its codes.
- * Reported from production.
+ * This was reported from production as "the mail arrives only when I dismiss
+ * the alert". The cause was `alert()`: a modal alert blocks the page's
+ * thread, and the callable has to fetch an auth token before it can send
+ * anything — a continuation that cannot run while the alert is up. So
+ * nothing left until the club pressed OK, and a club that closed the tab on
+ * the alert never got its codes.
  *
- * This test leaves the alert standing and waits for the mail with nobody
- * touching OK. Honest about what it proves: it passes with the sends fired
- * and forgotten too, so it does not demonstrate the reported behaviour —
- * headless Chromium lets the request through while a dialog is up, and a
- * real browser may not. What the awaits buy is a request that has finished
- * before the alert appears at all, so there is no window in which closing
- * the tab loses the mail. The test guards that the mail does not start
- * waiting for the click.
+ * It was first cured by awaiting both sends *before* the alert, which made
+ * the club wait through them instead — 2.4 s of spinner for a booking the
+ * database had already accepted. The alert is gone now: the confirmation is
+ * a notice in the page (`.app-toast`), which blocks nothing, so the codes
+ * are claimed and the mails sent while it is being read.
+ *
+ * What this test guards is the end the club cares about: the notice appears,
+ * nothing is clicked, and the mail with the code turns up anyway.
  */
-test("the booking mail is sent before the club dismisses the alert", async ({
+test("the booking mail is sent with nothing clicked after the booking", async ({
   page,
 }) => {
   const code = "E2E-ZSL-ALERT";
@@ -524,11 +537,8 @@ test("the booking mail is sent before the club dismisses the alert", async ({
     promocodes: { arrayValue: { values: [codeEntry(code, "trening_ZSL")] } },
   });
 
-  let standing: import("@playwright/test").Dialog | null = null;
-  page.on("dialog", (d) => {
-    standing = d;
-  });
-
+  // Nothing may dismiss anything: no dialog handler, and the notice is left
+  // standing. A dialog appearing at all would now be the failure.
   await signIn(page);
   await expect(page.getByText(/Rezervácie od/)).toBeVisible({ timeout: 30_000 });
   const book = page.getByRole("button", { name: "REZERVOVAŤ" }).first();
@@ -541,19 +551,17 @@ test("the booking mail is sent before the club dismisses the alert", async ({
     .last()
     .click();
 
-  // The alert is up and nobody has touched it.
-  await expect.poll(() => standing !== null, { timeout: 30_000 }).toBe(true);
+  // The notice is up, and nobody has touched it.
+  await expect(page.locator(".app-toast--ok")).toContainText(/Ďakujeme/i, {
+    timeout: 30_000,
+  });
 
-  try {
-    await expect
-      .poll(bookingMail, {
-        timeout: 30_000,
-        message: "the mail waited for the alert to be dismissed",
-      })
-      .toContain(code);
-  } finally {
-    await standing!.accept();
-  }
+  await expect
+    .poll(bookingMail, {
+      timeout: 30_000,
+      message: "the mail waited for somebody to dismiss the confirmation",
+    })
+    .toContain(code);
 });
 
 /**

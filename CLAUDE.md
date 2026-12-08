@@ -32,7 +32,7 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 153 — pure logic, no Firebase (Node strip-types)
+npm run test:unit     # 162 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 140 — firestore.rules against the emulator
 npm run test:e2e      # 72 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
@@ -231,6 +231,60 @@ the other half: `localStorage` could be edited.
   stays open, because the uploader lives in it and "Zmazať všetky" used to
   take the only way back off the screen. Only once the document has loaded:
   an unread resort also counts as empty, and the panel opened every time.
+
+### Notices, and what an action no longer waits for
+
+Every action used to report itself with `window.alert()` and wait for its
+mails before saying anything. Both are gone.
+
+- `src/services/toast.ts` — a notice bus (`notify`, `notifyWarn`,
+  `notifyError`), and `withToast`, which decides what stands on the screen:
+  at most three, never the same text twice. Pure, a leaf, unit-tested
+  (`tests/toast.test.mjs`). `ToastHost` in `src/components/Toast.tsx` is the
+  only subscriber, mounted once in `App.tsx` — outside every screen, because
+  a booking's notice has to outlive the form that made it and the loader
+  that replaces the calendar while it is written.
+- **A notice takes no clicks** (`pointer-events: none`, no close button, it
+  goes by itself after 6–12 s), and it sits at the top centre. Not the usual
+  bottom right: that is the detail panel, with every action for the selected
+  block in it. One that could be clicked would be one that can cover the
+  button somebody is reaching for — and that is a Playwright "element
+  intercepts pointer events" away from a flaky suite.
+- **The write is awaited, the telling is not.** Click to confirmation was
+  2 389 ms over 24 requests (measured with `PERF=1`, `zz-perf-action.spec.ts`):
+  the codes out of the pile, the resort's settings, then two mails one after
+  another, and only then the alert. None of it decides whether the booking
+  happened — `createTraining` does, in one transaction. So the codes and the
+  mails now follow the notice, in `bookingActions.ts` (`cancelForEveryone`,
+  `leaveAndNotify`, `confirmAndNotify` hand their mails off) and in
+  `ResortPage`'s two `announce()` chains.
+- This is only safe *because* the alert is gone: a modal alert blocks the
+  page's thread, so the leftover work could not run until somebody pressed
+  OK. That was the production report ("the mail arrives only when I dismiss
+  the alert"), and the first cure — awaiting both sends before the alert —
+  is what made the club wait through them.
+- `sendEmail` answers `true`/`false` instead of only logging. Nothing waits
+  for the mail any more, so a failure that used to be a line in the console
+  is said out loud: "Rezervácia je uložená, ale potvrdzovací e-mail sa
+  nepodarilo odoslať."
+- **The codes are claimed after the booking, never before.** Claimed first,
+  a slot somebody else had taken a moment earlier left the codes gone from
+  the pile with nobody holding them.
+- `resortMailSettings` in `services/resorts.ts` reads the resort document
+  **once** for both the booking address and the redeem link;
+  `currentBookingEmail` is now a thin wrapper over it. A booking used to
+  fetch the same document twice.
+- Because the page no longer waits, a test can finish while the booking's
+  own work is still settling. Spec 21's fixture rewrites the resort document
+  between tests and the emulator answered **409** against `claimPromoCodes`'s
+  transaction; `writeFields` retries that now. Anything else that rewrites a
+  document the app has just acted on wants the same.
+- E2E: a success is `.app-toast--ok`, a refusal `.app-toast--error`. A `page.on("dialog", …)`
+  is still needed for `window.confirm` (cancelling, confirming), but a
+  `page.once(…)` left for a *booking* now stays pending and collides with
+  the next real confirm — "Cannot accept dialog which is already handled" is
+  what that looks like, and it is why four of spec 03's tests failed first
+  time round.
 
 ## Roles
 

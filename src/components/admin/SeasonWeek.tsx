@@ -17,6 +17,7 @@ import type { Day, TimeSession } from "../../types/calendar";
 import EditReservationModal from "../EditReservationModal";
 import MoveTrainingModal from "../MoveTrainingModal";
 import ReservationDetailsModal from "../ReservationDetailsModal";
+import { notifyError } from "../../services/toast";
 import "./SeasonWeek.css";
 
 interface SeasonWeekProps {
@@ -148,7 +149,7 @@ const SeasonWeek: React.FC<SeasonWeekProps> = ({ resortId, courses: stored, auto
   };
   const fail = (error: unknown, fallback: string) => {
     console.error(fallback, error);
-    alert(
+    notifyError(
       error instanceof TrainingError || error instanceof ReadOnlyError
         ? error.message
         : fallback

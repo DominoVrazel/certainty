@@ -20,6 +20,7 @@ import {
 export { contactFrom, notifyOnBooking, type ResortContact } from "./policy";
 import { assertWritable } from "./maintenance";
 import { notifyOnBooking } from "./policy";
+import { promoRedeemUrl } from "./promoCodes";
 
 /**
  * Settings the resort administrator controls, stored on the resort document.
@@ -128,18 +129,56 @@ export async function currentBookingEmail(
   resortId: string,
   fallback: string | null
 ): Promise<string> {
+  return (await resortMailSettings(resortId, fallback)).bookingEmail;
+}
+
+/** Which address a resort document says to announce bookings to. */
+function bookingEmailFrom(data: unknown, fallback: string | null): string {
+  // Switched off means no address, so the one place that sends this has
+  // nothing to send to — rather than a second thing to remember to check.
+  if (!notifyOnBooking(data)) return "";
+  const fresh = (data as Record<string, unknown> | null | undefined)?.email;
+  if (typeof fresh === "string" && fresh.trim() !== "") return fresh.trim();
+  return fallback ?? "";
+}
+
+/** Everything about a resort that a booking's mails need. */
+export interface ResortMailSettings {
+  /** Where a booking is announced. Empty when the resort switched it off. */
+  bookingEmail: string;
+  /** Where a club spends its promo codes. Empty when none is set. */
+  promoRedeemUrl: string;
+}
+
+/**
+ * Both of those, from one read.
+ *
+ * They are two settings on one document, and a booking used to fetch it
+ * twice — once through `currentBookingEmail` for the resort's address and
+ * once through `fetchPromoRedeemUrl` for the redeem link. Two round trips
+ * in the critical path of the very action somebody is waiting on, for
+ * fields that sit side by side in the same document.
+ *
+ * Still read at the moment the mails go out rather than at page load: see
+ * `currentBookingEmail` above for why.
+ */
+export async function resortMailSettings(
+  resortId: string,
+  fallback: string | null
+): Promise<ResortMailSettings> {
   try {
     const snap = await getDoc(doc(db, "resorts", resortId));
     const data = snap.exists() ? snap.data() : null;
-    // Switched off means no address, so the one place that sends this has
-    // nothing to send to — rather than a second thing to remember to check.
-    if (!notifyOnBooking(data)) return "";
-    const fresh = data?.email;
-    if (typeof fresh === "string" && fresh.trim() !== "") return fresh.trim();
+    return {
+      bookingEmail: bookingEmailFrom(data, fallback),
+      promoRedeemUrl: promoRedeemUrl(data),
+    };
   } catch (error) {
-    console.error("Could not re-read the resort's booking address:", error);
+    console.error("Could not re-read the resort's mail settings:", error);
+    // A failed read must not lose the notification; the link is a nicety,
+    // and the mail says the code either way.
+    return { bookingEmail: fallback ?? "", promoRedeemUrl: "" };
   }
-  return fallback ?? "";
 }
 
 /** Turns those notifications on or off. The resort's administrator may. */

@@ -28,6 +28,7 @@ import {
 } from "firebase/functions";
 
 import { getStorage, connectStorageEmulator } from "firebase/storage";
+import { notify, notifyError } from "./toast";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDuV2weROSjrpxjtDvGI0o1vkVAWjeMKas",
@@ -180,7 +181,7 @@ export const registerUser = async (
     });
 
     console.log("Používateľ pridaný do databázy!");
-    alert(
+    notify(
       "Registrácia prebehla úspešne. Na váš email sme odoslali potvrdenie registrácie."
     );
     return {
@@ -336,10 +337,10 @@ export const logoutUser = async (): Promise<void> => {
   } catch (error: unknown) {
     if (error instanceof Error) {
       console.error("Chyba pri odhlasovaní: ", error.message); // Access message safely
-      alert(`Chyba pri odhlasovaní: ${error.message}`); // "Error during logout: [error message]"
+      notifyError(`Chyba pri odhlasovaní: ${error.message}`); // "Error during logout: [error message]"
     } else {
       console.error("Chyba pri odhlasovaní: ", error); // Fallback for non-Error types
-      alert("Chyba pri odhlasovaní."); // Generic error message
+      notifyError("Chyba pri odhlasovaní."); // Generic error message
     }
   }
 };

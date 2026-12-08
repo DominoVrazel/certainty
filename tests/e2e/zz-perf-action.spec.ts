@@ -12,8 +12,8 @@ test.setTimeout(180_000);
 test.skip(!process.env.PERF, "merianie — spustite s PERF=1");
 
 
-/** What happens between the last click and the alert. */
-test("merianie: rezervacia -> alert", async ({ page }) => {
+/** What happens between the last click and the confirmation notice. */
+test("merianie: rezervacia -> potvrdenie", async ({ page }) => {
   const calls: { url: string; ms: number; at: number }[] = [];
   const started = new Map<string, number>();
   page.on("request", (r) => started.set(r.url() + r.method() + Math.random(), Date.now()));
@@ -45,30 +45,27 @@ test("merianie: rezervacia -> alert", async ({ page }) => {
   await page.locator("#racers").fill("2");
   await page.locator("#tickets").fill("1");
 
-  let clicked = 0;
-  let alerted = 0;
-  page.once("dialog", async (d) => {
-    alerted = Date.now();
-    await d.accept();
-  });
-
   calls.length = 0;
-  clicked = Date.now();
+  const clicked = Date.now();
   await page
     .getByRole("button", { name: /^(REZERVOVAŤ|Rezervovať|Potvrdiť)$/ })
     .last()
     .click();
-  await expect.poll(() => alerted, { timeout: 60_000 }).toBeGreaterThan(0);
+  // The confirmation is a notice in the page now, not a dialog: this is the
+  // moment the club can carry on, and everything after it is the booking's
+  // aftermath (codes, mails) that nobody waits for.
+  await expect(page.locator(".app-toast--ok")).toBeVisible({ timeout: 60_000 });
+  const confirmed = Date.now();
 
-  const during = calls.filter((c) => c.at >= clicked && c.at <= alerted + 50);
+  const during = calls.filter((c) => c.at >= clicked && c.at <= confirmed + 50);
   console.log(
     JSON.stringify(
       {
-        klik_po_alert_ms: alerted - clicked,
+        klik_po_potvrdenie_ms: confirmed - clicked,
         poziadaviek_medzitym: during.length,
         poziadavky: during.map((c) => `${c.ms} ms  ${c.url}`),
-        po_alerte: calls
-          .filter((c) => c.at > alerted + 50)
+        po_potvrdeni: calls
+          .filter((c) => c.at > confirmed + 50)
           .map((c) => `${c.ms} ms  ${c.url}`),
       },
       null,

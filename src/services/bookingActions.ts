@@ -14,6 +14,15 @@ import {
  * Lifted out of ResortPage so the admin screen's season week can cancel and
  * confirm exactly as the calendar does — with the clubs told — instead of
  * growing a second copy that forgets the mail.
+ *
+ * **The write is awaited, the telling is not.** Every action here used to
+ * await its mails before answering, so whoever clicked watched a spinner
+ * through two or three Cloud Function calls — measured at 2.4 s locally for
+ * one booking, and worse in production, where each of those calls can be a
+ * cold start. The database write is what decides whether the action
+ * happened; a mail that is one second late is late to somebody's inbox, not
+ * to the screen. So the writes stay awaited and the sends are handed off,
+ * with their own error handling (`sendEmail` never rejects).
  */
 
 export const sendEmail = async (
@@ -59,7 +68,7 @@ export const sendEmail = async (
    * Trailing and optional, like the rest.
    */
   trainingRemains?: boolean
-) => {
+): Promise<boolean> => {
   const sendEmailFunction = httpsCallable<{
     reservationId: string | undefined;
     emailData: {
@@ -116,8 +125,14 @@ export const sendEmail = async (
       },
     });
     console.log("Email sent:", result);
+    // Answered rather than only logged: the page no longer waits for the
+    // mail, so a failure that used to be invisible can now be said out loud
+    // ("the booking is saved, the mail did not go") instead of leaving a
+    // club waiting for codes that never arrive.
+    return true;
   } catch (error) {
     console.error("Error sending email:", error);
+    return false;
   }
 };
 
@@ -168,9 +183,21 @@ function notifyThese(
             undefined,
             cancelledByClub
           )
-        : Promise.resolve()
+        : Promise.resolve(false)
     )
   );
+}
+
+/**
+ * Hands a batch of mails off and goes.
+ *
+ * The caller has already written to the database and said so on the screen;
+ * this is what is left. Nothing awaits it, so it has to swallow its own
+ * errors — an unhandled rejection here would be reported as a crash of
+ * whatever happens to be running when it lands.
+ */
+function inTheBackground(what: string, send: () => Promise<unknown>): void {
+  void send().catch((error) => console.error(`${what}:`, error));
 }
 
 /**
@@ -179,11 +206,15 @@ function notifyThese(
  */
 export async function cancelForEveryone(training: Training) {
   await cancelTraining(training.id);
-  await notifyClubs(
-    training,
-    `Zrušený tréning ${training.date} ${training.session.startTime}`,
-    "USER_DELETE_RES",
-    false
+  // The recipients are read off the copy in memory, so the mails do not
+  // need the document that has just been deleted.
+  inTheBackground("Zrušenie sa nepodarilo oznámiť klubom", () =>
+    notifyClubs(
+      training,
+      `Zrušený tréning ${training.date} ${training.session.startTime}`,
+      "USER_DELETE_RES",
+      false
+    )
   );
 }
 
@@ -209,9 +240,43 @@ export async function cancelForEveryone(training: Training) {
 export async function leaveAndNotify(training: Training, uid: string) {
   const mine = training.participants?.[uid];
   const outcome = await leaveTraining(training.id, uid);
-  if (!mine) return outcome;
+  if (mine) {
+    // Handed off: the club's card is already gone from the calendar, and
+    // these are two Cloud Function calls it would otherwise watch a spinner
+    // through.
+    inTheBackground("Zrušenie sa nepodarilo oznámiť e-mailom", () =>
+      announceLeave(training, mine, outcome)
+    );
+  }
+  return outcome;
+}
 
+/** The two mails a club's own cancellation sends. */
+async function announceLeave(
+  training: Training,
+  mine: Training["participants"][string],
+  outcome: Awaited<ReturnType<typeof leaveTraining>>
+) {
   const when = `${training.date} ${training.session.startTime}`;
+
+  /*
+   * The club's own confirmation goes first and is not waited for before the
+   * resort's: the two mails have nothing to do with each other, and chained
+   * they cost two round trips where one would do.
+   */
+  const sends: Array<Promise<unknown>> = [
+    notifyThese(
+      [mine],
+      training,
+      outcome === "deleted"
+        ? `Zrušený tréning ${when}`
+        : `Zrušená účasť na tréningu ${when}`,
+      "USER_DELETE_RES",
+      false,
+      // Not the resort: the club is reading about its own click.
+      true
+    ),
+  ];
 
   /*
    * The resort hears about it as well.
@@ -227,61 +292,54 @@ export async function leaveAndNotify(training: Training, uid: string) {
    */
   const resortAddress = await currentBookingEmail(training.resortId, null);
   if (resortAddress) {
-    await sendEmail(
-      outcome === "deleted" ? undefined : training.id,
-      outcome === "deleted"
-        ? `Zrušená rezervácia ${when}`
-        : `Klub sa odhlásil z tréningu ${when}`,
-      resortAddress,
-      // The readable name in the `course` slot, which is the one this
-      // template prints — the club's cancellation mail reads `courseName`
-      // instead, and fed the id here the mail said
-      // "Zjazdovka: Tr_ningov__centrum_O_a_V_Kraj_aka".
-      training.courseName ?? training.courseId,
-      training.courseId,
-      training.date,
-      training.session.startTime,
-      training.session.endTime,
-      training.lineNumber,
-      undefined,
-      training.discipline ?? undefined,
-      training.category ?? undefined,
-      undefined,
-      undefined,
-      mine.firstName ?? "",
-      mine.secondName ?? "",
-      mine.tel_number ?? undefined,
-      mine.email ?? undefined,
-      "ADMIN_DELETE_RES",
-      undefined,
-      undefined,
-      undefined,
-      outcome !== "deleted"
+    sends.push(
+      sendEmail(
+        outcome === "deleted" ? undefined : training.id,
+        outcome === "deleted"
+          ? `Zrušená rezervácia ${when}`
+          : `Klub sa odhlásil z tréningu ${when}`,
+        resortAddress,
+        // The readable name in the `course` slot, which is the one this
+        // template prints — the club's cancellation mail reads `courseName`
+        // instead, and fed the id here the mail said
+        // "Zjazdovka: Tr_ningov__centrum_O_a_V_Kraj_aka".
+        training.courseName ?? training.courseId,
+        training.courseId,
+        training.date,
+        training.session.startTime,
+        training.session.endTime,
+        training.lineNumber,
+        undefined,
+        training.discipline ?? undefined,
+        training.category ?? undefined,
+        undefined,
+        undefined,
+        mine.firstName ?? "",
+        mine.secondName ?? "",
+        mine.tel_number ?? undefined,
+        mine.email ?? undefined,
+        "ADMIN_DELETE_RES",
+        undefined,
+        undefined,
+        undefined,
+        outcome !== "deleted"
+      )
     );
   }
 
-  await notifyThese(
-    [mine],
-    training,
-    outcome === "deleted"
-      ? `Zrušený tréning ${when}`
-      : `Zrušená účasť na tréningu ${when}`,
-    "USER_DELETE_RES",
-    false,
-    // Not the resort: the club is reading about its own click.
-    true
-  );
-  return outcome;
+  await Promise.all(sends);
 }
 
 /** The resort confirms a booking by hand, and the clubs on it are told. */
 export async function confirmAndNotify(training: Training) {
   await confirmTraining(training.id);
-  await notifyClubs(
-    training,
-    `Vaša rezervácia na ${training.date} bola potvrdená`,
-    "USER_ACCEPTED_RES",
-    true
+  inTheBackground("Potvrdenie sa nepodarilo oznámiť klubom", () =>
+    notifyClubs(
+      training,
+      `Vaša rezervácia na ${training.date} bola potvrdená`,
+      "USER_ACCEPTED_RES",
+      true
+    )
   );
 }
 

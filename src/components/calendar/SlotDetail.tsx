@@ -2,6 +2,7 @@ import React from "react";
 import { cancelLabel, plural, type SlotState } from "./slotState";
 import type { CalendarActions, Viewer } from "../../types/calendar";
 import { describeCutoff, type ResortCutoffs } from "../../services/policy";
+import { notifyError } from "../../services/toast";
 
 interface SlotDetailProps {
   slot: SlotState;
@@ -168,7 +169,7 @@ const SlotDetail: React.FC<SlotDetailProps> = ({
             className="rc-btn brand add-to-training-button"
             onClick={() => {
               if (!viewer.isLoggedIn) {
-                alert("Musíte sa najprv prihlásiť.");
+                notifyError("Musíte sa najprv prihlásiť.");
                 return;
               }
               /*

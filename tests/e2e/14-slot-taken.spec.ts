@@ -51,12 +51,11 @@ test("the club that loses a slot keeps its calendar", async ({ browser }) => {
   const first = await firstCtx.newPage();
   const second = await secondCtx.newPage();
 
-  const refusals: string[] = [];
+  // Both still need a dialog handler for `window.confirm` (cancelling at the
+  // end of the test). The refusal itself is no longer a dialog: it is a
+  // notice in the page, read off `.app-toast--error` below.
   first.on("dialog", (d) => d.accept());
-  second.on("dialog", (d) => {
-    refusals.push(d.message());
-    d.accept();
-  });
+  second.on("dialog", (d) => d.accept());
 
   try {
     await signIn(first, firstEmail);
@@ -81,9 +80,10 @@ test("the club that loses a slot keeps its calendar", async ({ browser }) => {
     await second.locator(".RegButton").last().click();
 
     // Told, rather than left guessing.
-    await expect
-      .poll(() => refusals.join(" | "), { timeout: 25_000 })
-      .toMatch(/medzitým zarezervoval iný klub/i);
+    await expect(second.locator(".app-toast--error")).toContainText(
+      /medzitým zarezervoval iný klub/i,
+      { timeout: 25_000 }
+    );
 
     // And the calendar comes back. This is the part that was broken: the
     // spinner covers the whole week, so a club that lost one slot could not

@@ -1,0 +1,101 @@
+/*
+ * The notices that replaced window.alert().
+ *
+ * Own colours rather than the calendar's: the host sits outside `.rc-shell`,
+ * where `--rc-*` is defined, and it has to look the same over the admin
+ * screen. The fonts are the app's three (Noto Sans / DM Sans / Roboto).
+ *
+ * Above the modal (z-index 1001 in Modal.css): a notice about a window's
+ * action may arrive while the window is still up.
+ */
+.app-toasts {
+  position: fixed;
+  z-index: 1200;
+  /*
+   * Top centre, not the usual bottom right: on the resort page the right
+   * column is the detail panel, with every action for the selected block in
+   * it, and a notice about what just happened would stand over the next
+   * thing somebody reaches for.
+   */
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.app-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #cfd5dc;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #121820;
+  font-family: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(18, 24, 32, 0.18), 0 1px 2px rgba(18, 24, 32, 0.1);
+  animation: app-toast-in 160ms ease-out;
+}
+
+/* The kind is the tint and the border, nothing on the edge. */
+.app-toast--ok {
+  border-color: #b7dfc8;
+  background: #f3faf6;
+}
+
+.app-toast--warn {
+  border-color: #e7d4a0;
+  background: #fffaec;
+}
+
+.app-toast--error {
+  border-color: #e8bcb9;
+  background: #fdf3f2;
+}
+
+.app-toast-text {
+  flex: 1 1 auto;
+  /* A refusal from the rules can be one long unbroken string. */
+  overflow-wrap: anywhere;
+}
+
+@keyframes app-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toast {
+    animation: none;
+  }
+}
+
+/* On a phone the notices take the width, under the top of the screen. */
+@media (max-width: 640px) {
+  .app-toasts {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+
+  .app-toast {
+    width: 100%;
+  }
+}

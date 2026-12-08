@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Modal from "./Modal";
 import { LoaderState } from "./LoadingAnimation";
+import { notifyError } from "../services/toast";
 import {
   TrainingError,
   updateParticipant,
@@ -101,7 +102,7 @@ const EditReservationModal: React.FC<EditReservationModalProps> = ({
       onClose();
     } catch (error) {
       console.error("Error updating training: ", error);
-      alert(
+      notifyError(
         error instanceof TrainingError
           ? error.message
           : "Rezerváciu sa nepodarilo upraviť."
