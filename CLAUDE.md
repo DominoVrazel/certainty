@@ -292,6 +292,14 @@ mails before saying anything. Both are gone.
 - **The codes are claimed after the booking, never before.** Claimed first,
   a slot somebody else had taken a moment earlier left the codes gone from
   the pile with nobody holding them.
+- **A failed claim must not take the mails with it** (`claimCodesOrNone` in
+  `ResortPage`). The claim is the first step of the chain and was awaited
+  bare, so anything it threw — a transaction losing to a contending write,
+  the callable unreachable — skipped both sends: the booking was in the
+  database and nobody was told. It now answers with no codes and says so in
+  a warning; the booking is already made by then, and a confirmation
+  without codes beats no confirmation. `resortMailSettings` has had the
+  same guard from the start.
 - `resortMailSettings` in `services/resorts.ts` reads the resort document
   **once** for both the booking address and the redeem link;
   `currentBookingEmail` is now a thin wrapper over it. A booking used to

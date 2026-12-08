@@ -72,8 +72,35 @@ interface ResortPageProps {
   isLoggedIn: boolean;
 }
 
-
-
+/**
+ * The codes for a booking, or none at all.
+ *
+ * The claim is the first step of the chain that follows a booking, and it
+ * used to be awaited bare: anything it threw — a transaction losing to a
+ * contending write, the callable unreachable — took the rest of the chain
+ * with it, so neither the club's confirmation nor the resort's notice was
+ * ever sent. The booking was in the database and nobody was told.
+ *
+ * The booking is already made by the time this runs, so a confirmation
+ * without codes beats no confirmation. The club is told that the codes are
+ * missing, which is a thing the resort can put right by hand; a mail that
+ * never arrived is not.
+ */
+async function claimCodesOrNone(
+  resortId: string,
+  tickets: number
+): Promise<string> {
+  if (!tickets) return "";
+  try {
+    return (await claimPromoCodes(resortId, tickets)).join(",");
+  } catch (error) {
+    console.error("claimPromoCodes:", error);
+    notifyWarn(
+      "Promo kódy sa nepodarilo prideliť. Rezervácia platí — o kódy požiadajte stredisko."
+    );
+    return "";
+  }
+}
 
 
 
@@ -431,9 +458,10 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
          * gone from the pile with nobody holding them: the booking was
          * refused and the codes were already spent.
          */
-        const promoCodesString = (
-          await claimPromoCodes(resortId, formData.tickets)
-        ).join(",");
+        const promoCodesString = await claimCodesOrNone(
+          resortId,
+          formData.tickets
+        );
 
         /*
          * Both settings from one read — the address bookings are announced
@@ -791,9 +819,10 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
          * that needed three had no way to say so. The field is in the form
          * now.
          */
-        const promoCodesString = (
-          await claimPromoCodes(resortId, formData.tickets ?? 0)
-        ).join(",");
+        const promoCodesString = await claimCodesOrNone(
+          resortId,
+          formData.tickets ?? 0
+        );
 
         const sent = await sendEmail(
           trainingId,
