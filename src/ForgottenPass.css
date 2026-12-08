@@ -12,7 +12,7 @@
   justify-content: center;
   min-height: calc(100vh - 60px);
   min-height: calc(100dvh - 60px);
-  padding: 64px 16px 48px;
+  padding: 64px 16px calc(48px + var(--safe-bottom));
   background: #f4f6f8;
   font: 14px/1.45 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #121820;
@@ -99,6 +99,6 @@
 
 @media (max-width: 640px) {
   .ForgottenPass-body {
-    padding: 24px 12px 32px;
+    padding: 24px 12px calc(32px + var(--safe-bottom));
   }
 }

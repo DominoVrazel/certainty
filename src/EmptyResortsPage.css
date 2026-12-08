@@ -3,6 +3,7 @@
   flex-direction: column;
   align-items: center;
   min-height: 70vh;
+  min-height: 70dvh;
   text-align: center;
   font-family: "DM Sans", sans-serif;
   font-weight: 450;
@@ -11,7 +12,7 @@
   font-size: 1rem;
   color: #121820;
   background-color: #ffffff;
-  padding: 28px 20px 40px;
+  padding: 28px 20px calc(40px + var(--safe-bottom));
 }
 
 .EmptyResortsPage_body h1 {
@@ -265,7 +266,7 @@
   .EmptyResortsPage_body {
     align-items: stretch;
     text-align: left;
-    padding: 22px 16px 28px;
+    padding: 22px 16px calc(28px + var(--safe-bottom));
   }
 
   .skier-container {

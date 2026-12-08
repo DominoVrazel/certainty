@@ -341,6 +341,13 @@ other worse.
   so the inset has to shout too), the admin's sticky sidebar (the red Odhlásiť
   is its last item) and the foot of each scrolling page (`.rc`,
   `.ad-content`). The notices pad by `--safe-top`.
+- **Every screen brings its own foot**, so the inset is on each of them, not
+  in one place: `.rc`, `.ad-content`, `.acc-page`, `.gdpr-container`,
+  `.ForgottenPass-body`, `.EmptyResortsPage_body`. The trap is that each of
+  those also has a phone block that rewrites `padding` **wholesale** — set the
+  inset only on the base rule and it is gone on exactly the screens that need
+  it. Both rules, every time; `tsc` cannot catch this one, so a new full-page
+  screen has to remember it.
 - **The sides matter on an iPhone held sideways**, where the notch takes 44 px
   off one long edge — and where the phone is **812 px wide**, so it never
   reaches the `≤ 640 px` rules. The side insets therefore go on the *base*

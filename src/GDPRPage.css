@@ -6,7 +6,7 @@
 .gdpr-container {
   min-height: calc(100vh - 60px);
   min-height: calc(100dvh - 60px);
-  padding: 32px 16px 48px;
+  padding: 32px 16px calc(48px + var(--safe-bottom));
   background: #f4f6f8;
   font: 15px/1.6 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #121820;
@@ -81,7 +81,7 @@
 
 @media (max-width: 640px) {
   .gdpr-container {
-    padding: 14px 12px 32px;
+    padding: 14px 12px calc(32px + var(--safe-bottom));
   }
   .gdpr-content {
     padding: 22px 18px 20px;
