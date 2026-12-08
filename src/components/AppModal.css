@@ -10,6 +10,26 @@
 .app-modal.modal-backdrop {
   position: fixed !important;
   inset: 0;
+  /*
+   * Sized to the viewport that is actually visible, not the one `inset: 0`
+   * gives us.
+   *
+   * `position: fixed` resolves against the layout viewport, and on Android
+   * Chrome that is the height the page has with the toolbar *hidden* — it
+   * does not shrink while the toolbar is up. So `inset: 0` with
+   * `align-items: flex-end` put the window's bottom edge a toolbar's height
+   * below the bottom of the screen, and the primary button with it.
+   *
+   * Scrolling could not reach it: what is cut off is the window's own box,
+   * not content inside it, so the scroll ends while the button is still
+   * under the edge. That is the bug as reported from a phone — "when I
+   * scroll down I still cannot see the button" — and it is why `max-height`
+   * in `dvh` was not enough on its own. The height was never the problem;
+   * the position was.
+   *
+   * A browser without `dvh` drops this line and behaves exactly as before.
+   */
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;

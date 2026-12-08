@@ -1021,7 +1021,17 @@
     position: fixed;
     left: 0;
     right: 0;
+    /*
+     * The same thing the window above has: `bottom: 0` is the bottom of the
+     * layout viewport, which on Android Chrome runs a toolbar's height below
+     * the visible screen. `100vh - 100dvh` is exactly that difference — zero
+     * once the toolbar is away — so the sheet rides above it either way.
+     * The plain `bottom: 0` stays as the fallback for a browser without
+     * `dvh`, which would otherwise drop the whole declaration and leave the
+     * sheet unpinned.
+     */
     bottom: 0;
+    bottom: calc(100vh - 100dvh);
     z-index: 990;
     max-height: 78vh;
     max-height: 78dvh;

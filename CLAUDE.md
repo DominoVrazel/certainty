@@ -355,6 +355,18 @@ other worse.
   so the inset has to shout too), the admin's sticky sidebar (the red Odhlásiť
   is its last item) and the foot of each scrolling page (`.rc`,
   `.ad-content`). The notices pad by `--safe-top`.
+- **The insets were not the whole story.** Reported again from a phone with
+  the fix live: the booking window's green button was cut off by the bottom
+  of the screen and *scrolling down did not reach it*. `position: fixed`
+  resolves against the layout viewport, and on Android Chrome that stays the
+  height the page has with the toolbar **hidden** — so `inset: 0` with
+  `align-items: flex-end` put the window's bottom edge a toolbar's height
+  below the visible screen. Scrolling could not help, because what was cut
+  off was the window's own box rather than content inside it. The height was
+  never the problem; the position was. `.app-modal.modal-backdrop` is
+  `height: 100dvh` now, and `.rc-side` rides on
+  `bottom: calc(100vh - 100dvh)` — exactly the difference, zero once the
+  toolbar is away — each with the old value left above it as the fallback.
 - **Every screen brings its own foot**, so the inset is on each of them, not
   in one place: `.rc`, `.ad-content`, `.acc-page`, `.gdpr-container`,
   `.ForgottenPass-body`, `.EmptyResortsPage_body`. The trap is that each of
