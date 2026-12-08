@@ -41,6 +41,12 @@ interface CalendarWeekProps {
    * service — so the arrow and the handler cannot disagree about where to stop.
    */
   forwardLimit: string;
+  /**
+   * First day of page zero, `YYYY-MM-DD` — `calendarAnchor` in the seasons
+   * service. The back arrow is dead here, and it is not always today: a
+   * season that has not opened yet starts the strip on its own first day.
+   */
+  anchor: string;
   lang: string;
   /**
    * The picked day and block, owned by the page: the page swaps the calendar
@@ -76,6 +82,7 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
   onPreviousWeek,
   onNextWeek,
   forwardLimit,
+  anchor,
   lang,
   selection,
   onSelectionChange,
@@ -243,11 +250,16 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
           className="rc-icon-btn"
           onClick={onPreviousWeek}
           /*
-           * Back is dead on the page that starts today, lit on any later
-           * one: the window's first day is today on page one and seven days
+           * Back is dead on the first page, lit on any later one: the
+           * window's first day is the anchor on page one and seven days
            * further out on each page after it.
+           *
+           * Compared against the anchor rather than today, because they are
+           * not the same date while a season is still to open — and against
+           * today this arrow would have been lit on page one with a handler
+           * that refuses to go anywhere, which is a button that lies.
            */
-          disabled={weekIso <= today}
+          disabled={weekIso <= anchor}
           aria-label="Predchádzajúci týždeň"
         >
           ‹

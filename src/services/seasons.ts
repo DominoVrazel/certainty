@@ -90,6 +90,53 @@ export function lastCalendarDay(seasons: Season[]): string | null {
 }
 
 /**
+ * The first date the loaded calendars have a day for.
+ *
+ * The mirror of `lastCalendarDay`, and read off the days for the same reason:
+ * a season's `startDate` can run ahead of the first day it actually holds,
+ * and it is the days that get rendered.
+ */
+export function firstCalendarDay(seasons: Season[]): string | null {
+  let first: string | null = null;
+  for (const season of seasons) {
+    for (const week of season.weeks ?? []) {
+      for (const day of week.days ?? []) {
+        if (day.date && (first === null || day.date < first)) first = day.date;
+      }
+    }
+  }
+  return first;
+}
+
+/**
+ * The first day of the day strip's first page.
+ *
+ * Today, unless the season has not opened yet — then its own first day.
+ *
+ * Anchored on today alone, a season opening part-way through a page gave a
+ * club a part-empty first screen and hid the rest of that season's first week
+ * behind the arrow. On 8. 12. 2026, with Malá Franková opening on the 12th,
+ * page one was 8.–14. 12. and only three of those days existed: three cards
+ * and four days of white space, four days before the season opens — which is
+ * the only screen most clubs would ever have seen of it.
+ *
+ * **Only the start moves.** How far ahead a club may look and book is still
+ * measured from today (`forwardLimit`), and the strip's days are still
+ * filtered against it, so this changes what is on screen and nothing about
+ * what is allowed: a season starting past the horizon still shows an empty
+ * strip, as it did before.
+ *
+ * Not to be confused with the Monday alignment that was tried and reverted.
+ * That moved every page onto a weekday, so the page a club opened on reached
+ * back into days already gone. This moves the first page only, never
+ * backwards, and never to a day the viewer could not already have reached.
+ */
+export function calendarAnchor(seasons: Season[], today: string): string {
+  const first = firstCalendarDay(seasons);
+  return first && first > today ? first : today;
+}
+
+/**
  * How far forward the week navigation may go, as `YYYY-MM-DD`.
  *
  * Two bounds, whichever comes first:
@@ -174,24 +221,28 @@ const plusDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 /**
  * The first day of one page of the calendar's day strip.
  *
- * Seven days from today, then the next seven. The strip is "the week
+ * Seven days from `from`, then the next seven. The strip is "the week
  * ahead", not the calendar's week: a club opening the calendar wants to see
- * from today, and page boundaries that fall on Mondays have nothing to do
- * with when it is looking.
+ * from where it is looking, and page boundaries that fall on Mondays have
+ * nothing to do with that.
+ *
+ * `from` is `calendarAnchor` — today, or the season's first day when it has
+ * not opened yet. It used to be today flat, which split a season's opening
+ * week across two pages.
  *
  * It was Monday-aligned for a week, to stop a season's first week arriving
  * in two pieces. That cure was worse: the page you opened on reached back
  * to days already gone, and which days a page held depended on the weekday
  * rather than on the day you asked.
  */
-export function dayWindowStart(today: string, offset: number): string {
-  return isoOf(plusDays(atUtc(today), offset * 7));
+export function dayWindowStart(from: string, offset: number): string {
+  return isoOf(plusDays(atUtc(from), offset * 7));
 }
 
 /** The seven dates one page of the day strip offers. */
-export function dayWindow(today: string, offset: number): string[] {
-  if (!today) return [];
-  const start = atUtc(dayWindowStart(today, offset));
+export function dayWindow(from: string, offset: number): string[] {
+  if (!from) return [];
+  const start = atUtc(dayWindowStart(from, offset));
   return Array.from({ length: 7 }, (_, i) => isoOf(plusDays(start, i)));
 }
 

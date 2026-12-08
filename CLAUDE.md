@@ -96,14 +96,28 @@ a phone. The header carries the account menu, with Administrácia in it.
 - The calendar opens on today if anything can be booked on it, otherwise on the
   first day that can. That is also what keeps the E2E suite's "first
   Rezervovať" meaning a bookable block.
-- The day strip shows **seven days from today**, and pages seven at a time
-  (`dayWindowStart` and `dayWindow` in `seasons.ts`). The page number is the
-  only state; the window is derived from it. It was Monday-aligned for a
-  week, so that a season's first week could not arrive split across two
-  pages — the cure was worse, because the page a club opened on reached back
-  to days already gone and the boundaries fell on weekdays rather than on
-  the day it was looking. The split can show again (a season starting on the
-  last day of a page shows that one day), and that is the accepted cost.
+- The day strip shows **seven days from `calendarAnchor`**, and pages seven
+  at a time (`dayWindowStart` and `dayWindow` in `seasons.ts`). The page
+  number is the only state; the window is derived from it. It was
+  Monday-aligned for a week, so that a season's first week could not arrive
+  split across two pages — the cure was worse, because the page a club opened
+  on reached back to days already gone and the boundaries fell on weekdays
+  rather than on the day it was looking.
+- **The anchor is today, or the season's first day when it has not opened
+  yet** (`calendarAnchor`, over `firstCalendarDay`). Anchored on today flat,
+  a season opening part-way through a page left a club a part-empty first
+  screen with the rest of that season's opening week behind the arrow: on
+  8. 12. 2026, with Malá Franková opening on the 12th, page one was
+  8.–14. 12. and three of those days existed. Only the *start* moves, and
+  only forwards — how far ahead a club may look is still measured from today,
+  the strip's days are still filtered against `forwardLimit`, and a season
+  past the horizon still shows an empty strip. That is what makes this not
+  the Monday alignment over again. The page the strip opens on is per slope,
+  because each has its own calendar.
+- The back arrow compares against the **anchor**, not today
+  (`CalendarWeek`'s `anchor` prop). Against today it would be lit on page one
+  of a season still to open while `handlePreviousWeek` refuses the click —
+  a button that lies.
 - **How far ahead a club may look and book is the resort's setting**
   (`bookingHorizonDays`, a fortnight until it says otherwise, beside the
   deadlines in Nastavenia strediska); an administrator gets a year.

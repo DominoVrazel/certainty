@@ -31,7 +31,7 @@ import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
 import CalendarWeek from "./calendar/CalendarWeek";
 import MoveTrainingModal from "./MoveTrainingModal";
 import { slotKey, useTrainingWeek } from "../hooks/useTrainingWeek";
-import { calendarCourseOrder, currentSeasons, forwardLimit, todayIso, dayWindow, dayWindowStart } from "../services/seasons";
+import { calendarAnchor, calendarCourseOrder, currentSeasons, forwardLimit, todayIso, dayWindow, dayWindowStart } from "../services/seasons";
 import {
   contactFrom,
   resortMailSettings,
@@ -174,7 +174,23 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
    * come from `dayWindow` below — both from this one number.
    */
   const weekPage = selectedCourse ? weekOffset[selectedCourse] || 0 : 0;
-  const weekStart = parseISO(dayWindowStart(todayIso(), weekPage));
+
+  /**
+   * Where page zero starts: today, or the season's first day when it has not
+   * opened yet. Per slope, because each has its own calendar — and read by
+   * the window, both arrows and the strip's days, so none of them can
+   * disagree about which page is the first one.
+   */
+  const calendarAnchorIso = useMemo(
+    () =>
+      calendarAnchor(
+        selectedCourse ? seasons[selectedCourse] ?? [] : [],
+        todayIso()
+      ),
+    [seasons, selectedCourse]
+  );
+
+  const weekStart = parseISO(dayWindowStart(calendarAnchorIso, weekPage));
 
   /** How late this resort lets clubs book and change. Defaults until read. */
   const [cutoffs, setCutoffs] = useState<ResortCutoffs>(DEFAULT_CUTOFFS);
@@ -324,7 +340,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
     // The same comparison the arrow is disabled by, so a click that slipped
     // through anyway cannot land somewhere the arrow would have refused.
-    if (dayWindowStart(todayIso(), nextOffset) <= forwardLimitIso) {
+    if (dayWindowStart(calendarAnchorIso, nextOffset) <= forwardLimitIso) {
       setWeekOffset((prev) => ({ ...prev, [course]: nextOffset }));
     }
   };
@@ -989,11 +1005,11 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
 
   const visibleDaysForSelectedCourse = useMemo(() => {
     if (!selectedCourse) return [];
-    const dates = new Set(dayWindow(todayIso(), weekPage));
+    const dates = new Set(dayWindow(calendarAnchorIso, weekPage));
     return (seasons[selectedCourse] ?? [])
       .flatMap((s) => s.weeks.flatMap((w) => w.days))
       .filter((d) => dates.has(d.date));
-  }, [seasons, selectedCourse, weekPage]);
+  }, [seasons, selectedCourse, weekPage, calendarAnchorIso]);
 
   const sessionsForSelectedCourse = useMemo(() => {
     if (!selectedCourse) return [];
@@ -1155,6 +1171,7 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
               onPreviousWeek={() => handlePreviousWeek(selectedCourse)}
               onNextWeek={() => handleNextWeek(selectedCourse)}
               forwardLimit={forwardLimitIso}
+              anchor={calendarAnchorIso}
               lang={lang}
               selection={calSelection}
               onSelectionChange={setCalSelection}

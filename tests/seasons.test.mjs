@@ -31,6 +31,8 @@ import {
   seasonWeeks,
   dayWindow,
   dayWindowStart,
+  calendarAnchor,
+  firstCalendarDay,
 } from "../src/services/seasons.ts";
 
 const season = (name, startDate, endDate) => ({
@@ -353,5 +355,99 @@ describe("how far ahead the calendar reaches", () => {
 
   test("and the end of the season stops it whatever the number says", () => {
     assert.equal(forwardLimit(running, false, "2026-12-08", 365), "2027-03-31");
+  });
+});
+
+
+describe("where the day strip starts", () => {
+  /** A season holding one day per date given, the way the page reads them. */
+  const withDays = (name, dates) => ({
+    id: name,
+    season: name,
+    startDate: dates[0],
+    endDate: dates[dates.length - 1],
+    weeks: [
+      {
+        startOfWeek: dates[0],
+        endOfWeek: dates[dates.length - 1],
+        days: dates.map((date) => ({
+          date,
+          dayOfWeek: { en: "Monday", sk: "Pondelok" },
+        })),
+      },
+    ],
+  });
+
+  /*
+   * Bachledka, Malá Franková, read out of production on 8. 12. 2026: the
+   * season opens on the 12th. Page one ran 8.–14. 12. and three of those
+   * days existed, so the club saw three cards, four days of white space, and
+   * the rest of the season's opening week behind the arrow.
+   */
+  const malaFrankova = withDays("2026/2027", [
+    "2026-12-12",
+    "2026-12-13",
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+    "2026-12-17",
+    "2026-12-18",
+    "2026-12-19",
+  ]);
+
+  test("the first day of the calendar is read off the days", () => {
+    assert.equal(firstCalendarDay([malaFrankova]), "2026-12-12");
+    assert.equal(firstCalendarDay([]), null);
+    assert.equal(firstCalendarDay([{ id: "x", season: "x", weeks: [] }]), null);
+  });
+
+  test("a season still to open starts the strip on its own first day", () => {
+    assert.equal(calendarAnchor([malaFrankova], "2026-12-08"), "2026-12-12");
+  });
+
+  test("and page one is then a whole week of it, not three days", () => {
+    const page = dayWindow(calendarAnchor([malaFrankova], "2026-12-08"), 0);
+    assert.deepEqual(page, [
+      "2026-12-12",
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+    ]);
+  });
+
+  test("a season already running starts on today, not back at its opening", () => {
+    // The whole point of not being Monday-aligned: the strip never reaches
+    // back into days already gone.
+    assert.equal(calendarAnchor([malaFrankova], "2026-12-15"), "2026-12-15");
+    assert.equal(calendarAnchor([malaFrankova], "2026-12-19"), "2026-12-19");
+  });
+
+  test("the last day of a season is still not a reason to go backwards", () => {
+    assert.equal(calendarAnchor([malaFrankova], "2027-01-20"), "2027-01-20");
+  });
+
+  test("no calendar at all leaves the strip on today", () => {
+    assert.equal(calendarAnchor([], "2026-12-08"), "2026-12-08");
+  });
+
+  test("the anchor does not widen the horizon", () => {
+    /*
+     * The consequence that was decided and kept: a club whose fortnight ends
+     * before the season opens still reaches nothing. The anchor moves where
+     * the strip starts, `forwardLimit` decides how far it may go, and the
+     * days are filtered against the limit — so the page starts on a day the
+     * club may not look at, and comes out empty, exactly as before.
+     */
+    const anchor = calendarAnchor([malaFrankova], "2026-11-01");
+    assert.equal(anchor, "2026-12-12");
+    const limit = forwardLimit([malaFrankova], false, "2026-11-01");
+    assert.equal(limit, "2026-11-15");
+    assert.ok(
+      dayWindow(anchor, 0).every((d) => d > limit),
+      "every day of page one is past what the club may look at"
+    );
   });
 });
