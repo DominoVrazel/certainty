@@ -95,6 +95,12 @@ a phone. The header carries the account menu, with Administrácia in it.
   to days already gone and the boundaries fell on weekdays rather than on
   the day it was looking. The split can show again (a season starting on the
   last day of a page shows that one day), and that is the accepted cost.
+- **How far ahead the calendar lets anyone look: a club 14 days, an
+  administrator 365** (`forwardLimit`), and both stop at the last day of the
+  slope's season calendar. It gates the forward arrow, not booking — the
+  near end is the resort's deadline (`mayBook`). Consequence, decided and
+  kept: a club cannot reach a season that starts more than a fortnight out,
+  so it sees an empty strip where the resort sees the whole calendar.
 - On a phone the strip scrolls under the finger: `.rc-day` is a fixed width
   there instead of `flex: 1 0 96px`, which squeezed seven days into the
   width so the strip never moved. The arrows stay — scrolling reaches the
