@@ -50,6 +50,15 @@ Everything it writes carries `loadTest: true`, which is how `--clear` finds it
 again. Both work with the stack running: the export falls back to the emulator
 hub, so saving state no longer means taking the dev server down.
 
+`npm run db:save` writes the running emulator's state into `.emulator-data`, and
+is worth doing before killing the stack: the emulator keeps everything in
+memory, so a restart shows whatever was last exported. Nothing is deleted until
+the new export is in place — `finalize-export.mjs` moves the old snapshot to
+`.emulator-data.previous` and puts it back if the copy fails. It used to `rm`
+the snapshot first, and a copy that failed half way left no `.emulator-data` at
+all; the next restart came up empty and the only way back was `npm run db:seed
+&& npm run db:migrate:persist` from `.firebase-seed`.
+
 ### Where the logic lives
 
 The screens are large and old; the decisions were pulled out of them so they can

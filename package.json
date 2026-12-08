@@ -34,6 +34,7 @@
     "db:drop-legacy:check": "node scripts/drop-legacy-collections.mjs --target=emulator --dry-run",
     "db:drop-legacy": "node scripts/drop-legacy-collections.mjs --target=emulator",
     "bench": "node scripts/benchmark-reads.mjs",
+    "db:save": "node scripts/export-emulator.mjs && node scripts/finalize-export.mjs",
     "db:load": "node scripts/seed-load-test.mjs && node scripts/export-emulator.mjs",
     "db:load:clear": "node scripts/seed-load-test.mjs --clear && node scripts/export-emulator.mjs",
     "db:load:offline": "node scripts/with-jdk.mjs firebase emulators:exec --only auth,firestore,storage --import=./.emulator-data \"node scripts/seed-load-test.mjs && node scripts/export-emulator.mjs\" && node scripts/finalize-export.mjs",
