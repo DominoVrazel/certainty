@@ -131,6 +131,7 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
               nowMs,
               cutoffs,
               viewer,
+              latestBookable: forwardLimit,
             })
           );
         }
@@ -148,6 +149,7 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
     today,
     cutoffs,
     viewer,
+    forwardLimit,
   ]);
 
   const pickedDate = selection.date;

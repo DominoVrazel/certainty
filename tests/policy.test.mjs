@@ -201,3 +201,53 @@ describe("the day mode's own closing time", () => {
     assert.equal(describeCutoff(DEFAULT_CUTOFFS, "booking"), "deň vopred");
   });
 });
+
+describe("how far ahead a booking may reach", () => {
+  /*
+   * The calendar shows a club a fortnight and an administrator a year
+   * (`forwardLimit`), and that was all it was: a screen rule. The days past
+   * it were not offered, and nothing refused them — a club asking directly
+   * was not held to anything. `firestore.rules` mirrors this now, and the
+   * limit comes in as a date rather than being worked out here, so the two
+   * numbers live in one place.
+   */
+  const now = { todayIso, nowMs };
+  const day = (iso) => ({ dateIso: iso, startAtMs: null });
+
+  test("the last day allowed is still bookable", () => {
+    assert.equal(mayBook(DEFAULT_CUTOFFS, day("2026-12-11"), now, "2026-12-11"), true);
+  });
+
+  test("the day after it is not", () => {
+    assert.equal(mayBook(DEFAULT_CUTOFFS, day("2026-12-12"), now, "2026-12-11"), false);
+  });
+
+  test("the near deadline still applies inside it", () => {
+    // Today is inside any horizon, and the day mode closes today.
+    assert.equal(mayBook(DEFAULT_CUTOFFS, day(todayIso), now, "2026-12-11"), false);
+  });
+
+  test("no limit given means no far end, as every caller meant before", () => {
+    assert.equal(mayBook(DEFAULT_CUTOFFS, day("2027-06-01"), now), true);
+  });
+});
+
+describe("the resort's own horizon", () => {
+  test("a fortnight until the resort says otherwise", () => {
+    assert.equal(DEFAULT_CUTOFFS.bookingHorizonDays, 14);
+    assert.equal(cutoffsFrom({}).bookingHorizonDays, 14);
+  });
+
+  test("a resort that wants its season open says so", () => {
+    assert.equal(cutoffsFrom({ bookingHorizonDays: 120 }).bookingHorizonDays, 120);
+  });
+
+  test("nonsense is ignored rather than obeyed", () => {
+    // Zero would leave a club unable to book anything at all, which is not
+    // a setting to reach by typing; a year is all an administrator sees.
+    assert.equal(cutoffsFrom({ bookingHorizonDays: 0 }).bookingHorizonDays, 14);
+    assert.equal(cutoffsFrom({ bookingHorizonDays: -5 }).bookingHorizonDays, 14);
+    assert.equal(cutoffsFrom({ bookingHorizonDays: "14" }).bookingHorizonDays, 14);
+    assert.equal(cutoffsFrom({ bookingHorizonDays: 4000 }).bookingHorizonDays, 365);
+  });
+});

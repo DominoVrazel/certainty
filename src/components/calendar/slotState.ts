@@ -83,6 +83,8 @@ export function slotState(args: {
   nowMs: number;
   cutoffs: ResortCutoffs;
   viewer: Viewer;
+  /** The last day this viewer may book — see `forwardLimit`. */
+  latestBookable?: string;
 }): SlotState {
   const { date, session, lineNumber, training, viewer, cutoffs, today, nowMs } = args;
   const base: SlotBase = {
@@ -115,7 +117,8 @@ export function slotState(args: {
         training?.startAt?.toMillis() ??
         new Date(`${date}T${session.startTime}:00`).getTime(),
     },
-    { todayIso: today, nowMs }
+    { todayIso: today, nowMs },
+    args.latestBookable
   );
 
   if (!training) {

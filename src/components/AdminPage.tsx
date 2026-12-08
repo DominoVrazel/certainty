@@ -588,6 +588,45 @@ function AdminScreen({ who }: { who: AdminIdentity }) {
                       </span>
                     </label>
                   </div>
+                  {/*
+                    * How far ahead a club may book.
+                    *
+                    * Its own setting rather than a constant, because how
+                    * far ahead a resort wants its calendar committed is its
+                    * own business: one that grooms to order wants a
+                    * fortnight, one that sells a season wants the season.
+                    * The administrator is not held to it.
+                    */}
+                  <div className="ad-setting">
+                    <span className="ad-setting-title">
+                      Ako ďaleko dopredu môže klub rezervovať
+                    </span>
+                    <label className="ad-minutes">
+                      <input
+                        id="booking-horizon-days"
+                        className="ad-input"
+                        type="number"
+                        min={1}
+                        max={365}
+                        aria-label="Počet dní dopredu"
+                        value={cutoffs.bookingHorizonDays}
+                        disabled={!selectedResort || savingCutoffs}
+                        onChange={(e) =>
+                          setCutoffsState({
+                            ...cutoffs,
+                            bookingHorizonDays: Number(e.target.value),
+                          })
+                        }
+                        onBlur={() => saveCutoffs(cutoffs)}
+                      />
+                      dní
+                    </label>
+                    <p className="ad-hint">
+                      Klub vidí a rezervuje {cutoffs.bookingHorizonDays} dní
+                      dopredu, vrátane posledného. Admin vidí celú sezónu
+                      dopredu.
+                    </p>
+                  </div>
                   {(
                     [
                       ["booking", "Dokedy sa dá rezervovať voľný termín", "Lehota na rezerváciu"],

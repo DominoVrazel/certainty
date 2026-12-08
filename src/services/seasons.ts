@@ -111,9 +111,16 @@ export function lastCalendarDay(seasons: Season[]): string | null {
 export function forwardLimit(
   seasons: Season[],
   isAdmin: boolean,
-  today: string
+  today: string,
+  /**
+   * How far ahead a club may look and book, in days — the resort's own
+   * setting (`bookingHorizonDays`). Defaulted here as well as there, so a
+   * caller that has not read the resort yet behaves as the app did before
+   * the setting existed.
+   */
+  clubDays = 14
 ): string {
-  const byRole = isoAddDays(today, isAdmin ? 365 : 14);
+  const byRole = isoAddDays(today, isAdmin ? 365 : clubDays);
   const lastDay = lastCalendarDay(seasons);
   return lastDay && lastDay < byRole ? lastDay : byRole;
 }

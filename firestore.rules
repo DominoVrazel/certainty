@@ -271,11 +271,34 @@ service cloud.firestore {
       // between 00:00 and 01:00 local in winter and the earliest session on
       // the calendar starts at 09:00, so nothing can fall in the gap.
       function bookingWindowOpen(data) {
-        return resortOf(data).get('bookingCutoffMode', 'day') == 'day'
-          ? dayWindowOpen(data)
-          : data.startAt > request.time + duration.value(
-              resortOf(data).get('bookingCutoffMinutes', 120) * 60, 's'
-            );
+        return withinHorizon(data)
+          && (resortOf(data).get('bookingCutoffMode', 'day') == 'day'
+              ? dayWindowOpen(data)
+              : data.startAt > request.time + duration.value(
+                  resortOf(data).get('bookingCutoffMinutes', 120) * 60, 's'
+                ));
+      }
+
+      // How far ahead a club may book: the resort's own setting, a
+      // fortnight until it says otherwise, and what the calendar shows it
+      // (`forwardLimit` in seasons.ts, and `mayBook` refuses the rest). It
+      // had no far end here at all — the screen stopped offering those days
+      // and nothing stopped a club that asked for them directly.
+      //
+      // The whole of the fourteenth day counts, so this compares against
+      // the midnight after it rather than against this instant plus a
+      // fortnight: a training at 09:00 that day is earlier than midnight
+      // and later than "now + 14d" whenever the clock has passed 09:00.
+      // UTC midnight again, an hour generous in winter — see the note on
+      // `dayWindowOpen`; generous is the right direction for a far end,
+      // since a strict one would refuse what the calendar offered.
+      //
+      // Administrators never reach this: they are exempt from the booking
+      // window entirely, as they are from the deadline.
+      function withinHorizon(data) {
+        return data.startAt < request.time.date() + duration.value(
+          resortOf(data).get('bookingHorizonDays', 14) + 1, 'd'
+        );
       }
 
       // The day mode's own closing time, mirroring `mayBook` in policy.ts.

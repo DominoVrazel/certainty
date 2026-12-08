@@ -32,9 +32,9 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 143 — pure logic, no Firebase (Node strip-types)
-npm run test:rules    # 135 — firestore.rules against the emulator
-npm run test:e2e      # 70 — Playwright, drives the real UI
+npm run test:unit     # 153 — pure logic, no Firebase (Node strip-types)
+npm run test:rules    # 140 — firestore.rules against the emulator
+npm run test:e2e      # 72 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
@@ -95,17 +95,20 @@ a phone. The header carries the account menu, with Administrácia in it.
   to days already gone and the boundaries fell on weekdays rather than on
   the day it was looking. The split can show again (a season starting on the
   last day of a page shows that one day), and that is the accepted cost.
-- **How far ahead the calendar lets anyone look: a club 14 days, an
-  administrator 365** (`forwardLimit`), and both stop at the last day of the
-  slope's season calendar. It trims the days on the strip as well as gating
-  the arrow: the arrow compares the *first* day of the next page, so a club
+- **How far ahead a club may look and book is the resort's setting**
+  (`bookingHorizonDays`, a fortnight until it says otherwise, beside the
+  deadlines in Nastavenia strediska); an administrator gets a year.
+  `forwardLimit` applies it and clips both to the last day of the slope's
+  season calendar. It trims the days on the strip as well as gating the
+  arrow: the arrow compares the *first* day of the next page, so a club
   whose limit fell on 22. 12. could step onto the page starting that day and
   read the whole week to the 28th, with a Rezervovať button on every one of
-  them. Booking itself has no far limit — `mayBook` and the rules only hold
-  the near end — so this is a screen rule, and a club with the SDK is not
-  held to it. Consequence, decided and kept: a club cannot reach a season
-  that starts more than a fortnight out, so it sees an empty strip where the
-  resort sees the whole calendar.
+  them. `mayBook` takes the limit as a date and `firestore.rules` reads the
+  same field, so the three agree — the number lives in one place, and the
+  rule's `withinHorizon` compares against the midnight *after* the last day,
+  because the whole of that day counts. Consequence, decided and kept: a
+  club cannot reach a season that starts past its horizon, so it sees an
+  empty strip where the resort sees the whole calendar.
 - A day card is a seventh of the strip and no wider (`flex: 0 1 calc((100% -
   36px) / 7)`). It grew into whatever room was left, so the last page of a
   season showed its one day stretched across the row.

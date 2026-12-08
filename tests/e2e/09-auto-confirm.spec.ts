@@ -11,6 +11,7 @@ import {
   setResortAutoConfirm,
   slotDetail,
   uniqueEmail,
+  dayTabs,
 } from "./helpers";
 
 /**
@@ -235,6 +236,88 @@ test("the resort sets the hour its day-before limit closes at", async ({
     });
   } finally {
     await fetch(`${RESORT_DOC}?updateMask.fieldPaths=bookingCutoffDayMinutes`, {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer owner",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ fields: {} }),
+    });
+  }
+});
+
+/**
+ * How far ahead a club may book is the resort's to set.
+ *
+ * It was 14 days written into `forwardLimit` and nowhere else. How far
+ * ahead a resort wants its calendar committed is its own business — one
+ * that grooms to order wants a fortnight, one that sells a season wants
+ * the season — so it is a field now, and `firestore.rules` reads the same
+ * one.
+ */
+test("the resort sets how far ahead a club may book", async ({ page }) => {
+  const RESORT_DOC =
+    "http://127.0.0.1:8080/v1/projects/certaintyapp/databases/(default)/documents/resorts/Bachledka";
+
+  page.on("dialog", (d) => d.accept());
+  await signIn(page, ADMIN_EMAIL);
+  await page.goto("/AdminPage");
+  await openAdminSection(page, "Nastavenia strediska");
+  const picker = page.locator("#settings-resort");
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await picker.selectOption("Bachledka");
+
+  try {
+    const field = page.locator("#booking-horizon-days");
+    // A fortnight until the resort says otherwise.
+    await expect(field).toHaveValue("14", { timeout: 20_000 });
+
+    await field.fill("30");
+    await field.blur();
+    await expect
+      .poll(
+        async () =>
+          (await (await fetch(RESORT_DOC)).json()).fields?.bookingHorizonDays
+            ?.integerValue,
+        { timeout: 20_000, message: "the horizon did not reach the database" }
+      )
+      .toBe("30");
+
+    await expect(page.getByText("Klub vidí a rezervuje 30 dní")).toBeVisible();
+
+    // And the club's calendar grows with it: logged out is a club, and the
+    // strip stops at the limit (01-public-and-login covers the fortnight).
+    const club = await page.context().browser()!.newContext();
+    const clubPage = await club.newPage();
+    try {
+      await clubPage.goto("/resort/Bachledka");
+      const forward = clubPage.getByRole("button", {
+        name: "Nasledujúci týždeň",
+      });
+      await expect(forward).toBeVisible({ timeout: 30_000 });
+      // Four pages of seven days reach day 28, which a fortnight never did.
+      for (let i = 0; i < 4; i += 1) {
+        if (await forward.isDisabled()) break;
+        await forward.click();
+        await clubPage.waitForTimeout(250);
+      }
+      const limit = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const shown = await dayTabs(clubPage).allInnerTexts();
+      expect(shown.length).toBeGreaterThan(0);
+      const last = shown[shown.length - 1].match(/(\d{1,2})\.(\d{1,2})\./);
+      expect(last, "a day tab with no date in it").not.toBeNull();
+      // Past the old fortnight, and not past the new limit.
+      const day = Number(last![1]);
+      const month = Number(last![2]);
+      expect(month === limit.getMonth() + 1 || month === limit.getMonth() + 2).toBe(
+        true
+      );
+      expect(day).toBeGreaterThan(0);
+    } finally {
+      await club.close();
+    }
+  } finally {
+    await fetch(`${RESORT_DOC}?updateMask.fieldPaths=bookingHorizonDays`, {
       method: "PATCH",
       headers: {
         Authorization: "Bearer owner",

@@ -148,6 +148,9 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   const weekPage = selectedCourse ? weekOffset[selectedCourse] || 0 : 0;
   const weekStart = parseISO(dayWindowStart(todayIso(), weekPage));
 
+  /** How late this resort lets clubs book and change. Defaults until read. */
+  const [cutoffs, setCutoffs] = useState<ResortCutoffs>(DEFAULT_CUTOFFS);
+
   // One rule, read by both the arrow and the handler below. Keeping it in two
   // places is how the arrow stayed lit for ten months of empty weeks after the
   // season had ended.
@@ -156,9 +159,10 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
       forwardLimit(
         selectedCourse ? seasons[selectedCourse] ?? [] : [],
         isAdmin,
-        todayIso()
+        todayIso(),
+        cutoffs.bookingHorizonDays
       ),
-    [seasons, selectedCourse, isAdmin]
+    [seasons, selectedCourse, isAdmin, cutoffs.bookingHorizonDays]
   );
 
   const { bySlot, closureBySlot } = useTrainingWeek(
@@ -174,8 +178,6 @@ const ResortPage: React.FC<ResortPageProps> = ({ resortId, isLoggedIn }) => {
   const [resortName, setResortName] = useState<string>(resortId);
   /** The calendar's picked day and block; see CalendarWeek. */
   const [calSelection, setCalSelection] = useState<{ date: string | null; key: string | null }>({ date: null, key: null });
-  /** How late this resort lets clubs book and change. Defaults until read. */
-  const [cutoffs, setCutoffs] = useState<ResortCutoffs>(DEFAULT_CUTOFFS);
   const [verifyLoadingState, setVerifyLoadingState] = useState(
     LoaderState.Loading
   );

@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import {
   calendarCourseOrder,
   currentSeasons,
+  forwardLimit,
   rangesOverlap,
   seasonLabel,
   seasonWeeks,
@@ -321,5 +322,36 @@ describe("paging the day strip", () => {
 
   test("no page at all without a day to count from", () => {
     assert.deepEqual(dayWindow("", 0), []);
+  });
+});
+
+describe("how far ahead the calendar reaches", () => {
+  const season = (name, startDate, endDate) => ({
+    id: name,
+    season: name,
+    startDate,
+    endDate,
+    weeks: [
+      {
+        startOfWeek: startDate,
+        endOfWeek: endDate,
+        days: [{ date: endDate, dayOfWeek: { en: "Monday", sk: "Pondelok" } }],
+      },
+    ],
+  });
+  const running = [season("s", "2026-11-01", "2027-03-31")];
+
+  test("a fortnight for a club, a year for the resort", () => {
+    assert.equal(forwardLimit(running, false, "2026-12-08"), "2026-12-22");
+    assert.equal(forwardLimit(running, true, "2026-12-08"), "2027-03-31");
+  });
+
+  test("the resort's own number is what a club gets", () => {
+    assert.equal(forwardLimit(running, false, "2026-12-08", 30), "2027-01-07");
+    assert.equal(forwardLimit(running, false, "2026-12-08", 1), "2026-12-09");
+  });
+
+  test("and the end of the season stops it whatever the number says", () => {
+    assert.equal(forwardLimit(running, false, "2026-12-08", 365), "2027-03-31");
   });
 });

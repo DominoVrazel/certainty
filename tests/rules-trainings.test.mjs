@@ -73,6 +73,14 @@ const NOT_TODAY_ANY_MORE = todayHasThreeHoursLeft()
   ? false
   : "needs three hours left of the UTC day; a training that soon is tomorrow";
 
+// 09:00 three weeks out, past the fortnight a club may book inside, and
+// 09:00 on the fourteenth day, which is the last one it may.
+const THREE_WEEKS = new Date(todayAt(9).getTime() + 21 * 24 * 60 * 60 * 1000);
+const FOURTEENTH_DAY = new Date(todayAt(9).getTime() + 14 * 24 * 60 * 60 * 1000);
+// A week out: inside the default fortnight, outside a three-day horizon.
+const TOMORROW_START_PLUS_WEEK = new Date(
+  todayAt(9).getTime() + 7 * 24 * 60 * 60 * 1000
+);
 // 09:00 tomorrow, the day the "deň vopred" limit is about.
 const TOMORROW_START = new Date(todayAt(9).getTime() + 24 * 60 * 60 * 1000);
 // 09:00–11:00 yesterday, which is the first day that must stay frozen.
@@ -611,6 +619,87 @@ describe("the deadlines are the resort's to set", () => {
       setDoc(doc(club, "trainings", "far-new"), {
         ...trainingDoc({
           startAt: FUTURE,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("a club cannot book beyond the fortnight the calendar shows it", async () => {
+    /*
+     * The far end was a screen rule and nothing else: the calendar stopped
+     * offering those days (`forwardLimit`, and `mayBook` refuses them), and
+     * a club asking the database directly was held to nothing. Three weeks
+     * out is past it; the resort's own deadline has nothing to say here,
+     * since a training that far away is open by every near rule.
+     */
+    await seed();
+    await assertFails(
+      setDoc(doc(club, "trainings", "far-too-far"), {
+        ...trainingDoc({
+          startAt: THREE_WEEKS,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("and the last day of it is still open", async () => {
+    // The whole of the fourteenth day counts, which is why the rule
+    // compares against the midnight after it and not against this instant
+    // plus a fortnight.
+    await seed();
+    await assertSucceeds(
+      setDoc(doc(club, "trainings", "far-just-inside"), {
+        ...trainingDoc({
+          startAt: FOURTEENTH_DAY,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("the resort is not held to it", async () => {
+    // An administrator sees a year ahead and is exempt from the booking
+    // window entirely, the same way it is exempt from the deadline.
+    await seed();
+    await assertSucceeds(
+      setDoc(doc(adminUser, "trainings", "far-admin"), {
+        ...trainingDoc({
+          startAt: THREE_WEEKS,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("and the resort can move that fortnight", async () => {
+    // The horizon is the resort's setting, not a constant: three weeks out
+    // is refused by default and allowed once the resort says 30 days.
+    await seed();
+    await withCutoffs({ bookingHorizonDays: 30 });
+    await assertSucceeds(
+      setDoc(doc(club, "trainings", "far-allowed"), {
+        ...trainingDoc({
+          startAt: THREE_WEEKS,
+          participantUids: [CLUB],
+          participants: { [CLUB]: participant("Alpha") },
+        }),
+      })
+    );
+  });
+
+  test("a shorter one shuts days that were open", async () => {
+    await seed();
+    await withCutoffs({ bookingHorizonDays: 3 });
+    await assertFails(
+      setDoc(doc(club, "trainings", "far-shut"), {
+        ...trainingDoc({
+          startAt: TOMORROW_START_PLUS_WEEK,
           participantUids: [CLUB],
           participants: { [CLUB]: participant("Alpha") },
         }),

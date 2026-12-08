@@ -36,6 +36,16 @@ export interface ResortCutoffs {
    */
   bookingCutoffDayMinutes: number;
   /**
+   * How many days ahead a club may book, counted from today and inclusive:
+   * 14 means the whole of the fourteenth day is still open.
+   *
+   * The resort's, because how far ahead it wants its calendar committed is
+   * its own business — a resort that grooms to order wants a fortnight, one
+   * that sells a season wants the season. An administrator is not held to
+   * it, the same as the deadlines.
+   */
+  bookingHorizonDays: number;
+  /**
    * Changing or cancelling a booking you are on. Measured from the start of
    * the session rather than from midnight: a day boundary gave a 09:00
    * training nine hours of notice and a 13:30 one thirteen and a half, which
@@ -49,6 +59,7 @@ export const DEFAULT_CUTOFFS: ResortCutoffs = {
   bookingCutoffMode: "day",
   bookingCutoffMinutes: 120,
   bookingCutoffDayMinutes: 0,
+  bookingHorizonDays: 14,
   changeCutoffMode: "minutes",
   changeCutoffMinutes: 120,
 };
@@ -65,6 +76,7 @@ export function cutoffsFrom(resortData: unknown): ResortCutoffs {
       DEFAULT_CUTOFFS.bookingCutoffMinutes
     ),
     bookingCutoffDayMinutes: dayMinutes(d.bookingCutoffDayMinutes),
+    bookingHorizonDays: horizonDays(d.bookingHorizonDays),
     changeCutoffMode: mode(d.changeCutoffMode, DEFAULT_CUTOFFS.changeCutoffMode),
     changeCutoffMinutes: minutes(
       d.changeCutoffMinutes,
@@ -102,6 +114,18 @@ const dayMinutes = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) && value > 0
     ? Math.min(Math.round(value), 24 * 60 - 1)
     : 0;
+
+/**
+ * A horizon is a whole number of days, at least one and at most a year.
+ *
+ * Zero would mean a club could book nothing at all, which is not a setting
+ * anybody should be able to reach by typing; a year is what an
+ * administrator sees and there is nothing past it worth offering.
+ */
+const horizonDays = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.min(Math.round(value), 365)
+    : DEFAULT_CUTOFFS.bookingHorizonDays;
 
 const minutes = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) && value > 0
@@ -151,8 +175,20 @@ function dayAfter(iso: string): string {
 export function mayBook(
   cutoffs: ResortCutoffs,
   slot: { dateIso: string; startAtMs: number | null | undefined },
-  now: { todayIso: string; nowMs: number }
+  now: { todayIso: string; nowMs: number },
+  /**
+   * The last day this viewer may book — `forwardLimit` in `seasons.ts`, a
+   * fortnight ahead for a club and a year for an administrator, clipped to
+   * the end of the season.
+   *
+   * Passed in rather than worked out here: the two numbers belong to the
+   * calendar that shows them, and having them in two modules is how a
+   * screen and a rule come to disagree. Left out, there is no far end —
+   * which is what every caller meant before the limit was enforced at all.
+   */
+  latestBookable?: string
 ): boolean {
+  if (latestBookable && slot.dateIso > latestBookable) return false;
   if (cutoffs.bookingCutoffMode === "day") {
     if (slot.dateIso <= now.todayIso) return false;
     if (slot.dateIso > dayAfter(now.todayIso)) return true;
