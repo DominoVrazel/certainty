@@ -6,6 +6,7 @@
  *   npm run db:load:clear      removes every one of them again
  *
  *   node scripts/seed-load-test.mjs --days=180 --per-day=4
+ *   node scripts/seed-load-test.mjs --course=<id> --start-offset=-130 --days=145
  *
  * EMULATOR ONLY. This writes invented bookings against real clubs' names and
  * contact details; there is no version of "run it on production" that is a
@@ -246,8 +247,12 @@ const [coursesSnap, usersSnap] = await Promise.all([
   db.collection("users").where("isAdmin", "==", false).get(),
 ]);
 
+/** One slope instead of all of them: --course=<document id>. */
+const onlyCourse = value("course");
+
 const courses = coursesSnap.docs
   .filter((d) => !SKIP_COURSES.has(d.id))
+  .filter((d) => !onlyCourse || d.id === onlyCourse)
   .map((d) => ({ id: d.id, ...d.data() }));
 
 const clubs = usersSnap.docs
