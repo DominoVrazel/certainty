@@ -869,6 +869,27 @@
 
 /* ---- phone: one column, details as a sheet from the bottom ---- */
 @media (max-width: 640px) {
+  /*
+   * The day strip scrolls under the finger rather than squeezing seven
+   * days into the width. `flex: 1 0 96px` let them shrink to fit, so on a
+   * phone they were seven slivers and the strip never moved; at a fixed
+   * width they overflow and the strip is what it looks like — a row you
+   * swipe. Snapping is "proximity", not "mandatory": a flick should be
+   * able to cross several days.
+   */
+  .rc-days {
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-padding-left: 6px;
+  }
+  .rc-days::-webkit-scrollbar {
+    display: none;
+  }
+  .rc-day {
+    flex: 0 0 116px;
+    scroll-snap-align: start;
+  }
   .rc {
     padding: 14px 12px 32px;
     gap: 14px;

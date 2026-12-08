@@ -32,7 +32,7 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 144 — pure logic, no Firebase (Node strip-types)
+npm run test:unit     # 143 — pure logic, no Firebase (Node strip-types)
 npm run test:rules    # 135 — firestore.rules against the emulator
 npm run test:e2e      # 70 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
@@ -87,12 +87,18 @@ a phone. The header carries the account menu, with Administrácia in it.
 - The calendar opens on today if anything can be booked on it, otherwise on the
   first day that can. That is also what keeps the E2E suite's "first
   Rezervovať" meaning a bookable block.
-- The day strip pages by whole Monday-to-Sunday weeks (`weekWindowStart` and
-  `weekWindow` in `seasons.ts`), with the first page starting today and the
-  days already past left out. It used to page in seven-day windows from
-  today, so every later page began on today's weekday and a season's first
-  week came in two pieces — its Monday alone at the end of one page. The page
-  number is the only state; the week is derived from it.
+- The day strip shows **seven days from today**, and pages seven at a time
+  (`dayWindowStart` and `dayWindow` in `seasons.ts`). The page number is the
+  only state; the window is derived from it. It was Monday-aligned for a
+  week, so that a season's first week could not arrive split across two
+  pages — the cure was worse, because the page a club opened on reached back
+  to days already gone and the boundaries fell on weekdays rather than on
+  the day it was looking. The split can show again (a season starting on the
+  last day of a page shows that one day), and that is the accepted cost.
+- On a phone the strip scrolls under the finger: `.rc-day` is a fixed width
+  there instead of `flex: 1 0 96px`, which squeezed seven days into the
+  width so the strip never moved. The arrows stay — scrolling reaches the
+  seven days loaded, the arrows load the next seven.
 - The banner photo is one bundled picture (`src/assets/images/resort-hero.jpg`)
   for every resort. A resort has a logo in Storage but no photo; its own photo
   needs an upload in the admin screen and a `storage.rules` entry beside the

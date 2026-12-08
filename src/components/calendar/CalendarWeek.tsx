@@ -88,13 +88,9 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
       Array.from({ length: 7 }, (_, i) => format(addDays(weekStart, i), "yyyy-MM-dd"))
     );
     /*
-     * Nothing already past.
-     *
-     * The window is a whole Monday-to-Sunday week, so the page the calendar
-     * opens on reaches back to its Monday — on a Wednesday that put two
-     * dead days at the head of the strip. The page it belongs to is still
-     * the week's, which is what the arrows compare; only the days shown are
-     * trimmed.
+     * Nothing already past. The window starts on today, so this only ever
+     * catches a page left open across midnight — but that one it does
+     * catch, and a dead tab offering yesterday is worse than a stale one.
      */
     return weeks
       .flatMap((week) => week.days)
@@ -234,9 +230,9 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
           className="rc-icon-btn"
           onClick={onPreviousWeek}
           /*
-           * Back is dead on the week containing today, lit on any later one.
-           * The window starts on a Monday, so this week's own start is on or
-           * before today and every later one is after it.
+           * Back is dead on the page that starts today, lit on any later
+           * one: the window's first day is today on page one and seven days
+           * further out on each page after it.
            */
           disabled={weekIso <= today}
           aria-label="Predchádzajúci týždeň"

@@ -28,8 +28,8 @@ import {
   rangesOverlap,
   seasonLabel,
   seasonWeeks,
-  weekWindow,
-  weekWindowStart,
+  dayWindow,
+  dayWindowStart,
 } from "../src/services/seasons.ts";
 
 const season = (name, startDate, endDate) => ({
@@ -259,52 +259,44 @@ describe("the days a season covers", () => {
 });
 
 describe("paging the day strip", () => {
-  // Reported from production on TC Jasná – Vlhová: the strip said
-  // "Rezervácie od 15.12. do 21.12." and offered one day, Monday 21. 12.,
-  // the season's first. The rest of that week came only after another click.
-  // Counting pages from today is right — nobody wants to look at days that
-  // have passed — but a page after the first has to be a whole week.
-  test("the page the calendar opens on starts today", () => {
-    // 2026-12-01 is a Tuesday.
-    assert.deepEqual(weekWindow("2026-12-01", 0), [
+  /*
+   * Seven days from today, then the next seven.
+   *
+   * It paged by calendar weeks for a week, after a season's first week
+   * arrived split across two pages. The cure was worse: the page you opened
+   * on reached back to days already gone, and which days a page held
+   * depended on the weekday rather than on the day you asked.
+   */
+  test("the calendar opens on today and offers a week ahead", () => {
+    // 2026-12-01 is a Tuesday; nothing about the page depends on that.
+    assert.deepEqual(dayWindow("2026-12-01", 0), [
       "2026-12-01",
       "2026-12-02",
       "2026-12-03",
       "2026-12-04",
       "2026-12-05",
       "2026-12-06",
+      "2026-12-07",
     ]);
   });
 
-  test("every page after it is a whole week, Monday to Sunday", () => {
-    const next = weekWindow("2026-12-01", 1);
+  test("the next page picks up where it left off", () => {
+    const next = dayWindow("2026-12-01", 1);
     assert.equal(next.length, 7);
-    assert.equal(next[0], "2026-12-07");
-    assert.equal(next[6], "2026-12-13");
+    assert.equal(next[0], "2026-12-08");
+    assert.equal(next[6], "2026-12-14");
   });
 
-  test("a season's first week arrives whole, not split across two pages", () => {
-    // The season opens on Monday 2026-12-21, three pages ahead.
-    const season = seasonWeeks("2026-12-21", "2027-03-31").flatMap((w) =>
-      w.days.map((d) => d.date)
-    );
-    const onPage = (offset) =>
-      weekWindow("2026-12-01", offset).filter((d) => season.includes(d));
-
-    assert.deepEqual(onPage(2), []); // 7.–13. 12., before the season
-    assert.deepEqual(onPage(3), [
-      "2026-12-21",
-      "2026-12-22",
-      "2026-12-23",
-      "2026-12-24",
-      "2026-12-25",
-      "2026-12-26",
-      "2026-12-27",
-    ]);
+  test("a Sunday is nothing special any more", () => {
+    // Monday-aligned, opening the calendar on a Sunday showed that Sunday
+    // alone and six days already gone.
+    assert.deepEqual(dayWindow("2026-12-06", 0)[0], "2026-12-06");
+    assert.equal(dayWindow("2026-12-06", 0).length, 7);
+    assert.equal(dayWindowStart("2026-12-06", 1), "2026-12-13");
   });
 
   test("the pages follow one another, nothing twice and nothing skipped", () => {
-    const seen = [0, 1, 2, 3].flatMap((o) => weekWindow("2026-12-01", o));
+    const seen = [0, 1, 2, 3].flatMap((o) => dayWindow("2026-12-01", o));
     assert.equal(new Set(seen).size, seen.length);
     assert.deepEqual(
       seen,
@@ -314,19 +306,20 @@ describe("paging the day strip", () => {
     );
   });
 
-  test("Sunday belongs to the week ending on it, not the one starting", () => {
-    // `getUTCDay()` calls Sunday 0, which is how the old generator lost six
-    // days; the arrows would have lost a whole page the same way.
-    assert.deepEqual(weekWindow("2026-12-06", 0), ["2026-12-06"]);
-    assert.equal(weekWindowStart("2026-12-06", 1), "2026-12-07");
-  });
+  test("a page holds only the season's days, and the gaps simply show less", () => {
+    // The season opens on Monday 2026-12-21, three pages out.
+    const season = seasonWeeks("2026-12-21", "2027-03-31").flatMap((w) =>
+      w.days.map((d) => d.date)
+    );
+    const onPage = (offset) =>
+      dayWindow("2026-12-01", offset).filter((d) => season.includes(d));
 
-  test("on a Monday the first page is that Monday, and is whole", () => {
-    assert.equal(weekWindowStart("2026-12-07", 0), "2026-12-07");
-    assert.equal(weekWindow("2026-12-07", 0).length, 7);
+    assert.deepEqual(onPage(1), []); // 8.–14. 12., before it starts
+    assert.deepEqual(onPage(2), ["2026-12-21"]); // 15.–21. 12., its first day
+    assert.equal(onPage(3).length, 7); // 22.–28. 12., all season
   });
 
   test("no page at all without a day to count from", () => {
-    assert.deepEqual(weekWindow("", 0), []);
+    assert.deepEqual(dayWindow("", 0), []);
   });
 });

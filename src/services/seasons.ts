@@ -165,40 +165,27 @@ const isoOf = (d: Date) => d.toISOString().slice(0, 10);
 const plusDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 
 /**
- * The Monday one page of the calendar's day strip begins on.
+ * The first day of one page of the calendar's day strip.
  *
- * Pages are whole Monday-to-Sunday weeks, counted from the week containing
- * today. They used to be seven-day windows counted from today itself, which
- * put every later page on today's weekday, and a season week then arrived in
- * two pieces: a season opening on Monday 21. 12. showed that Monday alone at
- * the end of the page 15.–21. 12., with the rest of its week only after
- * another click.
+ * Seven days from today, then the next seven. The strip is "the week
+ * ahead", not the calendar's week: a club opening the calendar wants to see
+ * from today, and page boundaries that fall on Mondays have nothing to do
+ * with when it is looking.
  *
- * The page the calendar opens on still begins today — see `weekWindow`. This
- * is the week it belongs to, which is what the arrows and the forward limit
- * compare, so that one click moves exactly one week.
+ * It was Monday-aligned for a week, to stop a season's first week arriving
+ * in two pieces. That cure was worse: the page you opened on reached back
+ * to days already gone, and which days a page held depended on the weekday
+ * rather than on the day you asked.
  */
-export function weekWindowStart(today: string, offset: number): string {
-  const t = atUtc(today);
-  return isoOf(plusDays(t, -((t.getUTCDay() + 6) % 7) + offset * 7));
+export function dayWindowStart(today: string, offset: number): string {
+  return isoOf(plusDays(atUtc(today), offset * 7));
 }
 
-/**
- * The dates one page of the day strip offers.
- *
- * A whole week, except on the page containing today, where the days already
- * past are left out: a club cannot book them, and showing them would put an
- * unreachable Monday at the head of the strip.
- */
-export function weekWindow(today: string, offset: number): string[] {
+/** The seven dates one page of the day strip offers. */
+export function dayWindow(today: string, offset: number): string[] {
   if (!today) return [];
-  const monday = atUtc(weekWindowStart(today, offset));
-  const days: string[] = [];
-  for (let i = 0; i < 7; i += 1) {
-    const date = isoOf(plusDays(monday, i));
-    if (date >= today) days.push(date);
-  }
-  return days;
+  const start = atUtc(dayWindowStart(today, offset));
+  return Array.from({ length: 7 }, (_, i) => isoOf(plusDays(start, i)));
 }
 
 /**
