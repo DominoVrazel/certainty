@@ -97,10 +97,18 @@ a phone. The header carries the account menu, with Administrácia in it.
   last day of a page shows that one day), and that is the accepted cost.
 - **How far ahead the calendar lets anyone look: a club 14 days, an
   administrator 365** (`forwardLimit`), and both stop at the last day of the
-  slope's season calendar. It gates the forward arrow, not booking — the
-  near end is the resort's deadline (`mayBook`). Consequence, decided and
-  kept: a club cannot reach a season that starts more than a fortnight out,
-  so it sees an empty strip where the resort sees the whole calendar.
+  slope's season calendar. It trims the days on the strip as well as gating
+  the arrow: the arrow compares the *first* day of the next page, so a club
+  whose limit fell on 22. 12. could step onto the page starting that day and
+  read the whole week to the 28th, with a Rezervovať button on every one of
+  them. Booking itself has no far limit — `mayBook` and the rules only hold
+  the near end — so this is a screen rule, and a club with the SDK is not
+  held to it. Consequence, decided and kept: a club cannot reach a season
+  that starts more than a fortnight out, so it sees an empty strip where the
+  resort sees the whole calendar.
+- A day card is a seventh of the strip and no wider (`flex: 0 1 calc((100% -
+  36px) / 7)`). It grew into whatever room was left, so the last page of a
+  season showed its one day stretched across the row.
 - On a phone the strip scrolls under the finger: `.rc-day` is a fixed width
   there instead of `flex: 1 0 96px`, which squeezed seven days into the
   width so the strip never moved. The arrows stay — scrolling reaches the

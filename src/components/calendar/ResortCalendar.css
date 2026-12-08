@@ -340,7 +340,17 @@
   margin: -4px -6px -12px;
 }
 .rc-day {
-  flex: 1 0 96px;
+  /*
+   * A seventh of the strip, and no wider.
+   *
+   * `flex: 1 0 96px` let a card grow into whatever room was left, so the
+   * last page of a season — or of what a club may look at — showed its one
+   * day stretched across the whole row. The basis is a seventh less the
+   * gaps between seven cards; `min-width` keeps them readable on a narrow
+   * screen, where they overflow and the strip scrolls instead.
+   */
+  flex: 0 1 calc((100% - 36px) / 7);
+  min-width: 96px;
   border: 1px solid var(--rc-line);
   background: var(--rc-surface);
   border-radius: 9px;

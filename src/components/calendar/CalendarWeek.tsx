@@ -88,16 +88,27 @@ const CalendarWeek: React.FC<CalendarWeekProps> = ({
       Array.from({ length: 7 }, (_, i) => format(addDays(weekStart, i), "yyyy-MM-dd"))
     );
     /*
-     * Nothing already past. The window starts on today, so this only ever
-     * catches a page left open across midnight — but that one it does
-     * catch, and a dead tab offering yesterday is worse than a stale one.
+     * Nothing already past, and nothing past the limit either.
+     *
+     * `forwardLimit` is how far this viewer may look — a fortnight for a
+     * club, a year for an administrator, and never past the end of the
+     * season. It gated the arrow alone, and the arrow compares the *first*
+     * day of the next page: a club whose limit fell on 22. 12. could step
+     * onto the page starting that day and read the whole week to the 28th,
+     * six days past its own limit.
+     *
+     * The page left open across midnight is the other half: the window
+     * starts on today, so only a stale tab can offer yesterday — but a
+     * dead tab offering yesterday is worse than a stale one.
      */
     return weeks
       .flatMap((week) => week.days)
-      .filter((d) => inRange.has(d.date) && d.date >= today);
+      .filter(
+        (d) => inRange.has(d.date) && d.date >= today && d.date <= forwardLimit
+      );
     // weekIso, not weekStart: the Date carries the clock time it was made at.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weeks, weekIso, today]);
+  }, [weeks, weekIso, today, forwardLimit]);
 
   /** Every block of every visible day, worked out once per render. */
   const slotsByDay = useMemo(() => {

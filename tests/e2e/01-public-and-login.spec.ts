@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu } from "./helpers";
+import {
+  ADMIN_EMAIL,
+  DEV_PASSWORD,
+  dayTabs,
+  openAccountMenu,
+} from "./helpers";
 
 test.describe("public pages", () => {
   test("landing page lists the resort and loads its logo from Storage", async ({
@@ -160,4 +165,47 @@ test("the calendar arrives even when Storage cannot be reached", async ({
   await expect(page.getByRole("navigation", { name: /stredisk/i })).toContainText(
     /\S/
   );
+});
+
+/**
+ * How far ahead a club may look, enforced on the days and not only on the
+ * arrow.
+ *
+ * `forwardLimit` is a fortnight for a club and a year for an administrator,
+ * and it used to gate the forward arrow alone — which compares the *first*
+ * day of the next page. A club whose limit fell on 22. 12. could step onto
+ * the page starting that day and read the whole week to the 28th, six days
+ * past its own limit, with a Rezervovať button on every one of them.
+ */
+test("a club cannot page past the fortnight it is allowed to see", async ({
+  page,
+}) => {
+  const today = new Date();
+  const limit = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000)
+    .toLocaleDateString("sv-SE");
+
+  await page.goto("/resort/Bachledka");
+  const forward = page.getByRole("button", { name: "Nasledujúci týždeň" });
+  await expect(forward).toBeVisible({ timeout: 30_000 });
+
+  // To the end of what the arrow offers, however many pages that is.
+  for (let page_ = 0; page_ < 10; page_ += 1) {
+    if (await forward.isDisabled()) break;
+    await forward.click();
+    await page.waitForTimeout(250);
+  }
+  await expect(forward).toBeDisabled();
+
+  const shown = await dayTabs(page).allInnerTexts();
+  expect(shown.length).toBeGreaterThan(0);
+
+  // Every tab says "Ut 22.12." — the year is the current one or the next.
+  for (const text of shown) {
+    const [, d, m] = text.match(/(\d{1,2})\.(\d{1,2})\./) ?? [];
+    expect(d, `a day tab with no date in it: ${text}`).toBeDefined();
+    const year =
+      Number(m) < Number(limit.slice(5, 7)) ? today.getFullYear() + 1 : today.getFullYear();
+    const iso = `${year}-${m!.padStart(2, "0")}-${d!.padStart(2, "0")}`;
+    expect(iso <= limit, `${iso} is past the club's limit ${limit}`).toBe(true);
+  }
 });
