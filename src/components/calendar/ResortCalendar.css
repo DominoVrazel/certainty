@@ -1022,16 +1022,21 @@
     left: 0;
     right: 0;
     /*
-     * The same thing the window above has: `bottom: 0` is the bottom of the
-     * layout viewport, which on Android Chrome runs a toolbar's height below
-     * the visible screen. `100vh - 100dvh` is exactly that difference — zero
-     * once the toolbar is away — so the sheet rides above it either way.
-     * The plain `bottom: 0` stays as the fallback for a browser without
-     * `dvh`, which would otherwise drop the whole declaration and leave the
-     * sheet unpinned.
+     * Plain, and deliberately so. It briefly rode on
+     * `calc(100vh - 100dvh)`, on the guess that the difference was the
+     * browser's toolbar. It is not: on Android Chrome with
+     * `viewport-fit=cover` the difference comes out as the *navigation bar*,
+     * which the padding below already allows for — so the sheet was lifted
+     * by a navigation bar and padded by one as well, and stood with a bar's
+     * worth of hole under it. Reported from a phone, with a screenshot.
+     *
+     * The lesson, since this is the second time: `vh` against `dvh` is
+     * arithmetic between two units whose definitions depend on the browser's
+     * own chrome, and guessing which one includes what is how both of these
+     * went wrong. Position plainly, pad by `env(safe-area-inset-*)`, and
+     * measure on a real device before reaching for anything cleverer.
      */
     bottom: 0;
-    bottom: calc(100vh - 100dvh);
     z-index: 990;
     max-height: 78vh;
     max-height: 78dvh;

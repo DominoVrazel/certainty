@@ -364,9 +364,17 @@ other worse.
   below the visible screen. Scrolling could not help, because what was cut
   off was the window's own box rather than content inside it. The height was
   never the problem; the position was. `.app-modal.modal-backdrop` is
-  `height: 100dvh` now, and `.rc-side` rides on
-  `bottom: calc(100vh - 100dvh)` — exactly the difference, zero once the
-  toolbar is away — each with the old value left above it as the fallback.
+  `height: 100dvh` now, with `inset: 0` left above it as the fallback.
+- **`vh` minus `dvh` is not the browser's toolbar.** The same change also put
+  `.rc-side` on `bottom: calc(100vh - 100dvh)`, on that guess. A phone said
+  otherwise: with `viewport-fit=cover` the difference comes out as the
+  *navigation bar*, which the sheet's `padding-bottom` already allows for, so
+  the sheet was lifted by a bar and padded by one as well and stood with a
+  bar's worth of hole beneath it. Reverted to a plain `bottom: 0`. Twice now
+  a guess about which unit includes which piece of browser furniture has
+  shipped a new bug: position plainly, pad with `env(safe-area-inset-*)`, and
+  measure on the device before reaching for arithmetic between viewport
+  units.
 - **Every screen brings its own foot**, so the inset is on each of them, not
   in one place: `.rc`, `.ad-content`, `.acc-page`, `.gdpr-container`,
   `.ForgottenPass-body`, `.EmptyResortsPage_body`. The trap is that each of
