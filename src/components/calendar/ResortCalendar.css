@@ -1022,21 +1022,30 @@
     left: 0;
     right: 0;
     /*
-     * Plain, and deliberately so. It briefly rode on
-     * `calc(100vh - 100dvh)`, on the guess that the difference was the
-     * browser's toolbar. It is not: on Android Chrome with
-     * `viewport-fit=cover` the difference comes out as the *navigation bar*,
-     * which the padding below already allows for — so the sheet was lifted
-     * by a navigation bar and padded by one as well, and stood with a bar's
-     * worth of hole under it. Reported from a phone, with a screenshot.
+     * Anchored from the TOP, a viewport down, then pulled up by its own
+     * height — the same geometry the window above gets from a full-height
+     * backdrop with its content at `flex-end`, and what every bottom-sheet
+     * library does.
      *
-     * The lesson, since this is the second time: `vh` against `dvh` is
-     * arithmetic between two units whose definitions depend on the browser's
-     * own chrome, and guessing which one includes what is how both of these
-     * went wrong. Position plainly, pad by `env(safe-area-inset-*)`, and
-     * measure on a real device before reaching for anything cleverer.
+     * Why not `bottom: 0`: the bottom edge of the layout viewport is the
+     * ambiguous one, the one that argues with the browser's toolbar. The top
+     * edge never is. So the position comes off the top, and the only
+     * viewport-dependent number in it is a single `100dvh`, which the
+     * browser recomputes by itself as the toolbar hides and returns.
+     *
+     * And emphatically not `calc(100vh - 100dvh)`, which is what stood here
+     * for one release. Each browser counts different pieces of its own
+     * furniture into `vh` and into `dvh`, so their difference has no settled
+     * meaning: on Android Chrome with `viewport-fit=cover` it came out as
+     * the navigation bar, which the padding below already allows for, and
+     * the sheet stood lifted by a bar and padded by one as well. **Never
+     * subtract one viewport unit from another.** Position with one unit, and
+     * let `env(safe-area-inset-*)` be the only thing that answers for the
+     * system's bars.
      */
-    bottom: 0;
+    top: 100vh;
+    top: 100dvh;
+    bottom: auto;
     z-index: 990;
     max-height: 78vh;
     max-height: 78dvh;
@@ -1052,11 +1061,15 @@
     border-radius: 16px 16px 0 0;
     background: #fff;
     box-shadow: 0 -8px 30px rgba(18, 24, 32, 0.18);
-    transform: translateY(105%);
+    /* Closed it sits just under the fold, open it is pulled up by exactly
+       its own height, which puts its foot on the bottom of the viewport
+       that is visible. Both states are relative to the element, so neither
+       depends on where the browser thinks the page ends. */
+    transform: none;
     transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .rc-body.sheet-open .rc-side {
-    transform: none;
+    transform: translateY(-100%);
   }
   .rc-sheet-back {
     display: block;

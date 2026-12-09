@@ -365,16 +365,30 @@ other worse.
   off was the window's own box rather than content inside it. The height was
   never the problem; the position was. `.app-modal.modal-backdrop` is
   `height: 100dvh` now, with `inset: 0` left above it as the fallback.
-- **`vh` minus `dvh` is not the browser's toolbar.** The same change also put
-  `.rc-side` on `bottom: calc(100vh - 100dvh)`, on that guess. A phone said
-  otherwise: with `viewport-fit=cover` the difference comes out as the
-  *navigation bar*, which the sheet's `padding-bottom` already allows for, so
-  the sheet was lifted by a bar and padded by one as well and stood with a
-  bar's worth of hole beneath it. Reverted to a plain `bottom: 0`. Twice now
-  a guess about which unit includes which piece of browser furniture has
-  shipped a new bug: position plainly, pad with `env(safe-area-inset-*)`, and
-  measure on the device before reaching for arithmetic between viewport
-  units.
+- **Never subtract one viewport unit from another.** The same change also put
+  `.rc-side` on `bottom: calc(100vh - 100dvh)`, guessing that the difference
+  was the browser's toolbar. A phone said otherwise: with `viewport-fit=cover`
+  it comes out as the *navigation bar*, which the sheet's `padding-bottom`
+  already allows for, so the sheet was lifted by a bar and padded by one as
+  well and stood with a bar's worth of hole beneath it. Each browser counts
+  different pieces of its own furniture into `vh` and into `dvh`, so their
+  difference has no settled meaning and nothing measured on one phone
+  generalises to the next.
+- **So every bottom-anchored overlay is anchored from the top instead**, which
+  is what bottom-sheet libraries do and what the rules here now are:
+  1. the top edge of the viewport is never ambiguous, the bottom edge is the
+     one that argues with the toolbar — so position from the top;
+  2. exactly one viewport-dependent number, a single `100dvh`, which the
+     browser recomputes by itself as the toolbar hides and returns, with no
+     JavaScript and no resize listener;
+  3. `env(safe-area-inset-*)` is the *only* thing that answers for the
+     system's bars, always as padding, never as a shift.
+
+  The window gets this from the backdrop: `height: 100dvh` with the content at
+  `flex-end`. `.rc-side` has no backdrop to sit in, so it gets the same
+  geometry on its own — `top: 100dvh` and `transform: translateY(-100%)` when
+  open, both states relative to the element itself. Measured at 375 × 812: the
+  open sheet's foot lands on 812 exactly, nothing below the fold.
 - **Every screen brings its own foot**, so the inset is on each of them, not
   in one place: `.rc`, `.ad-content`, `.acc-page`, `.gdpr-container`,
   `.ForgottenPass-body`, `.EmptyResortsPage_body`. The trap is that each of
