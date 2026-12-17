@@ -38,6 +38,16 @@ npm run test:e2e      # 73 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
+The suite acts as **Bachledka's own administrator** (`ADMIN_EMAIL`,
+viliam.juris@bachledka.sk) — the account a resort really has.
+`SUPERADMIN_EMAIL` is for what only the superadministrator may do (creating
+and deleting resorts, every role), and `chooseResort(page)` settles the admin
+screen on a resort for either: the superadministrator picks it, a resort
+administrator has no picker and only has it checked. From 2026-11-05 to
+2026-12-17 the whole suite ran as the superadministrator, and switched back,
+twelve tests failed — every one waiting for a picker that a resort's own
+administrator is rightly never shown.
+
 The E2E suite refuses to run while the load-test data is in the emulator, because
 it clears future trainings to get a clean calendar. Take it out and put it back:
 

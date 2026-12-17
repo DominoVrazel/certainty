@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu, openAdminSection } from "./helpers";
+import { ADMIN_EMAIL, DEV_PASSWORD, chooseResort, openAccountMenu, openAdminSection } from "./helpers";
 
 /**
  * The contact on the resort's banner is the resort's to set, in Nastavenia
@@ -44,7 +44,7 @@ test("the resort sets the contact its banner shows", async ({ page }) => {
   await signIn(page);
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
-  await page.locator("#settings-resort").selectOption("Bachledka");
+  await chooseResort(page);
 
   const panel = page.getByTestId("resort-contact");
   const email = panel.getByLabel("E-mail pre kluby", { exact: true });
@@ -82,7 +82,7 @@ test("the booking address is its own, and moving it leaves the banner alone", as
   await signIn(page);
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
-  await page.locator("#settings-resort").selectOption("Bachledka");
+  await chooseResort(page);
 
   const panel = page.getByTestId("resort-contact");
   const notify = panel.getByLabel("E-mail administrátora", { exact: true });
@@ -137,7 +137,7 @@ test("the resort can stop being mailed about new bookings", async ({ page }) => 
   await signIn(page);
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
-  await page.locator("#settings-resort").selectOption("Bachledka");
+  await chooseResort(page);
 
   const panel = page.getByTestId("resort-contact");
   const toggle = panel.getByLabel("Posielať upozornenia na nové rezervácie");
@@ -165,7 +165,7 @@ test("the resort can stop being mailed about new bookings", async ({ page }) => 
     // comes back on Prehľad, so the section and the resort are picked again.
     await page.reload();
     await openAdminSection(page, "Nastavenia strediska");
-    await page.locator("#settings-resort").selectOption("Bachledka");
+    await chooseResort(page);
     await expect(
       page.getByTestId("resort-contact").getByLabel(
         "Posielať upozornenia na nové rezervácie"

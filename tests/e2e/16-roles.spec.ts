@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import {
   ADMIN_EMAIL,
   DEV_PASSWORD,
+  SUPERADMIN_EMAIL,
   createVerifiedAccount,
   openAccountMenu,
   uniqueEmail,
@@ -22,7 +23,7 @@ import {
  */
 
 /** The resort's own administrator, as the seed sets them up. */
-const RESORT_ADMIN = "viliam.juris@bachledka.sk";
+const RESORT_ADMIN = ADMIN_EMAIL;
 
 async function signIn(page: Page, email: string) {
   await page.goto("/resort/Bachledka");
@@ -71,7 +72,7 @@ test("a resort administrator is never asked which resort", async ({ page }) => {
   ]);
   // The list is a page at a time, so find each account first.
   const search = page.getByLabel("Hľadať používateľa");
-  for (const account of [RESORT_ADMIN, ADMIN_EMAIL]) {
+  for (const account of [RESORT_ADMIN, SUPERADMIN_EMAIL]) {
     await search.fill(account);
     const row = users.locator("tr", { hasText: account });
     await expect(row).toHaveCount(1);
@@ -82,7 +83,7 @@ test("a resort administrator is never asked which resort", async ({ page }) => {
 test("the superadministrator keeps the choice, and hands out roles", async ({
   page,
 }) => {
-  await signIn(page, ADMIN_EMAIL);
+  await signIn(page, SUPERADMIN_EMAIL);
   await page.goto("/AdminPage");
 
   await expect(page.locator("#settings-resort")).toBeVisible({ timeout: 30_000 });

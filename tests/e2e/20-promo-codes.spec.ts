@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu, openAdminSection } from "./helpers";
+import { ADMIN_EMAIL, DEV_PASSWORD, chooseResort, openAccountMenu, openAdminSection } from "./helpers";
 
 /**
  * Whether a resort hands out promo codes.
@@ -80,7 +80,7 @@ async function openSettings(page: Page) {
 
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
-  await page.locator("#settings-resort").selectOption("Bachledka");
+  await chooseResort(page);
 }
 
 test("the resort says whether it hands out codes, and sees what is left", async ({

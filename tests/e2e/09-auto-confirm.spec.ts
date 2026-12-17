@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import {
   ADMIN_EMAIL,
+  chooseResort,
   DEV_PASSWORD,
   clearFutureTrainings,
   createVerifiedAccount,
@@ -129,10 +130,8 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
 
-  // The resort picker in the admin screen's header; the settings follow it.
-  const picker = page.locator("#settings-resort");
-  await expect(picker).toBeVisible({ timeout: 30_000 });
-  await picker.selectOption("Bachledka");
+  // The resort the settings are for: picked, or simply shown (chooseResort).
+  await chooseResort(page);
 
   const toggle = page.locator("#auto-confirm");
   await expect(toggle).toBeChecked({ timeout: 20_000 });
@@ -148,7 +147,7 @@ test("the admin switches automatic confirmation off, and it sticks", async ({
   // setting back rather than only remembering it.
   await page.reload();
   await openAdminSection(page, "Nastavenia strediska");
-  await picker.selectOption("Bachledka");
+  await chooseResort(page);
   await expect(page.locator("#auto-confirm")).not.toBeChecked({
     timeout: 20_000,
   });
@@ -199,9 +198,7 @@ test("the resort sets the hour its day-before limit closes at", async ({
   await signIn(page, ADMIN_EMAIL);
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
-  const picker = page.locator("#settings-resort");
-  await expect(picker).toBeVisible({ timeout: 30_000 });
-  await picker.selectOption("Bachledka");
+  await chooseResort(page);
 
   try {
     // The booking limit, not the one about changes: this hour is only on the
@@ -230,7 +227,7 @@ test("the resort sets the hour its day-before limit closes at", async ({
     await expect(page.getByText("do 17:00 dnes", { exact: false })).toBeVisible();
     await page.reload();
     await openAdminSection(page, "Nastavenia strediska");
-    await picker.selectOption("Bachledka");
+    await chooseResort(page);
     await expect(page.locator("#booking-cutoff-day-time")).toHaveValue("17:00", {
       timeout: 20_000,
     });
@@ -263,9 +260,7 @@ test("the resort sets how far ahead a club may book", async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
   await page.goto("/AdminPage");
   await openAdminSection(page, "Nastavenia strediska");
-  const picker = page.locator("#settings-resort");
-  await expect(picker).toBeVisible({ timeout: 30_000 });
-  await picker.selectOption("Bachledka");
+  await chooseResort(page);
 
   try {
     const field = page.locator("#booking-horizon-days");

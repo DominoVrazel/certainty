@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, DEV_PASSWORD, openAccountMenu, openAdminSection } from "./helpers";
+import { DEV_PASSWORD, SUPERADMIN_EMAIL, openAccountMenu, openAdminSection } from "./helpers";
 
 /**
  * Removing a resort.
@@ -76,7 +76,7 @@ async function signInAsSuperadmin(page: Page) {
   await page.goto("/resort/Bachledka");
   await openAccountMenu(page);
   await page.getByRole("button", { name: "Prihlásiť" }).first().click();
-  await page.getByPlaceholder("Váš email").first().fill(ADMIN_EMAIL);
+  await page.getByPlaceholder("Váš email").first().fill(SUPERADMIN_EMAIL);
   await page.getByPlaceholder("Vaše heslo").first().fill(DEV_PASSWORD);
   await page
     .getByRole("button", { name: "Prihlásiť", exact: true })

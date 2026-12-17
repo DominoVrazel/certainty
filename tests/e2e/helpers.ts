@@ -8,8 +8,16 @@ export const PROJECT_ID = "certaintyapp";
 /** Password every seeded account gets locally — see scripts/seed-emulator.mjs. */
 export const DEV_PASSWORD = "Heslo123";
 
-// export const ADMIN_EMAIL = "viliam.juris@bachledka.sk" pripomen mi ze treba toto vratit spat na Vila;
-export const ADMIN_EMAIL = "dominikvrazel.sk@gmail.com";
+/**
+ * The administrator the suite acts as: Bachledka's own, the account a resort
+ * really has. The suite ran as the superadministrator for a while, which has a
+ * resort picker and reach over everything, so it could not notice a screen
+ * that only worked for somebody with a choice to make.
+ */
+export const ADMIN_EMAIL = "viliam.juris@bachledka.sk";
+
+/** For what only the superadministrator may do: resorts, and every role. */
+export const SUPERADMIN_EMAIL = "dominikvrazel.sk@gmail.com";
 
 /** A fresh address per run, so repeated runs never collide on an account. */
 export function uniqueEmail(prefix: string): string {
@@ -727,6 +735,19 @@ export async function selectBookedCard(page: Page) {
 }
 
 /** Opens a section of the admin screen's sidebar (redesign). */
+/**
+ * Settles the admin screen on a resort. The superadministrator picks it in
+ * the top bar; a resort administrator has no picker, only their resort's name
+ * (`settings-resort-fixed`), so there is nothing to choose — just check it.
+ */
+export async function chooseResort(page: Page, resort = "Bachledka") {
+  const picker = page.locator("#settings-resort");
+  const fixed = page.getByTestId("settings-resort-fixed");
+  await expect(picker.or(fixed)).toBeVisible({ timeout: 30_000 });
+  if (await picker.count()) await picker.selectOption(resort);
+  else await expect(fixed).toContainText(resort);
+}
+
 export async function openAdminSection(page: Page, label: string) {
   const item = page.locator(".ad-nav-item", { hasText: label });
   await expect(item).toBeVisible({ timeout: 30_000 });
