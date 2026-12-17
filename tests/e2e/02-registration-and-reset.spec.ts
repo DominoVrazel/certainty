@@ -38,10 +38,13 @@ test.describe("registration and e-mail verification", () => {
     await page.getByPlaceholder("Vaše krstné meno").fill("Test");
     await page.getByPlaceholder("Vaše priezvisko").fill("Klub");
     await page.getByPlaceholder("Zadajte email").fill(email);
-    await page.getByPlaceholder("napríklad: +421905010001").fill("+421900111222");
+    // A Polish club, the production report: the old rule wanted a
+    // three-digit country code and refused +48.
+    await page.getByLabel("Predvoľba krajiny").selectOption("PL");
+    await page.locator("#telNumberInput").fill("501 234 567");
     await page.getByPlaceholder("Váš športový klub").fill("E2E Klub");
     await page.getByPlaceholder("ZSL číslo (NEPOVINNÝ ÚDAJ)").fill("123");
-    await page.getByPlaceholder("napríklad: Jablko123").fill(DEV_PASSWORD);
+    await page.getByPlaceholder("Vaše heslo").fill(DEV_PASSWORD);
     await page.getByPlaceholder("Potvrďte heslo").fill(DEV_PASSWORD);
 
     const consent = page.locator('input[type="checkbox"]').first();
@@ -122,10 +125,10 @@ test.describe("registration and e-mail verification", () => {
     await page.getByPlaceholder("Vaše krstné meno").fill("Neovereny");
     await page.getByPlaceholder("Vaše priezvisko").fill("Klub");
     await page.getByPlaceholder("Zadajte email").fill(email);
-    await page.getByPlaceholder("napríklad: +421905010001").fill("+421900111333");
+    await page.locator("#telNumberInput").fill("+421900111333");
     await page.getByPlaceholder("Váš športový klub").fill("E2E Klub 2");
     await page.getByPlaceholder("ZSL číslo (NEPOVINNÝ ÚDAJ)").fill("456");
-    await page.getByPlaceholder("napríklad: Jablko123").fill(DEV_PASSWORD);
+    await page.getByPlaceholder("Vaše heslo").fill(DEV_PASSWORD);
     await page.getByPlaceholder("Potvrďte heslo").fill(DEV_PASSWORD);
 
     const consent = page.locator('input[type="checkbox"]').first();
@@ -194,7 +197,7 @@ test.describe("password reset", () => {
     expect(link).toContain("localhost:5174");
 
     await page.goto(link);
-    await page.getByPlaceholder("napríklad: Jablko123").fill(NEW_PASSWORD);
+    await page.getByPlaceholder("Vaše heslo").fill(NEW_PASSWORD);
     await page.getByPlaceholder("Potvrďte heslo").fill(NEW_PASSWORD);
 
     await page.getByRole("button", { name: "Obnoviť" }).click();

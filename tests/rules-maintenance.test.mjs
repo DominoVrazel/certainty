@@ -123,7 +123,11 @@ describe("nothing can be written", () => {
 
   test("a club cannot edit its own profile either", async () => {
     await seed();
-    await assertFails(updateDoc(doc(club, "users", CLUB), { tel_number: "1" }));
+    // A valid number, so it is the maintenance switch that refuses it and
+    // not the profile rule.
+    await assertFails(
+      updateDoc(doc(club, "users", CLUB), { tel_number: "+421905111222" })
+    );
   });
 
   test("the token collections stay sealed", async () => {

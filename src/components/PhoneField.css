@@ -1,0 +1,73 @@
+/*
+ * The phone field: country picker and number side by side. It sits in the
+ * shared windows (.app-modal) and in Nastavenia účtu (.acc-field); the number
+ * input takes its look from those, the prefix box copies it.
+ */
+.ph-field {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.ph-prefix {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 108px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #cfd5dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #121820;
+  font-family: "Roboto", "Noto Sans", sans-serif;
+  /* The placeholders' size beside it. The 16 px iOS needs against zooming
+     is on the select laid over this box, not on the box. */
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ph-prefix b {
+  font-weight: 600;
+  margin-right: 2px;
+}
+.ph-caret {
+  margin-left: auto;
+  font-size: 11px;
+  color: #5b6573;
+}
+.ph-prefix:focus-within {
+  border-color: #1a6191;
+  box-shadow: 0 0 0 3px rgba(26, 97, 145, 0.15);
+}
+
+/* The real select lies over the box, invisible, so a click anywhere on it
+   opens the system's own list. `!important` against `.app-modal select`. */
+.ph-select {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px !important;
+}
+
+.ph-field .ph-number {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: "Roboto", "Noto Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+/* The windows shrink placeholders through `.form-control::placeholder`,
+   which the number is not, so its example stood at the input's 16 px beside
+   every other field's 14. */
+.ph-field .ph-number::placeholder {
+  font-size: 14px !important;
+  color: #8a94a1;
+}

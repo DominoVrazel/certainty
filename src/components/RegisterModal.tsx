@@ -1,9 +1,20 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { registerUser } from "../services/FirebaseService";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../services/FirebaseService";
 import { Link } from "react-router-dom";
-import { passwordProblem, PASSWORD_RULE } from "../services/password";
+import { PASSWORD_RULE } from "../services/password";
+import {
+  FIELD_ORDER,
+  LIMITS,
+  normalizeRegistration,
+  registrationProblems,
+  type RegistrationField,
+  type RegistrationForm,
+  type RegistrationProblems,
+} from "../services/registration";
+import { notifyWarn } from "../services/toast";
+import PhoneField from "./PhoneField";
 
 interface RegisterModalProps {
   setShowRegisterModal: (show: boolean) => void;
@@ -25,128 +36,130 @@ async function sendRegistrationEmail(email: string, firstName: string) {
   await startEmailVerification({ email, userFirstName: firstName });
 }
 
+/** Where focus goes for a field's problem: the element with this id. */
+const FIELD_ID: Record<RegistrationField, string> = {
+  first_name: "nameInput",
+  second_name: "surnameInput",
+  email: "emailInput",
+  password: "passwordInput",
+  ConfirmPassword: "repeatPasswordInput",
+  sport_club: "sportClubInput",
+  tel_number: "telNumberInput",
+  ZSL_code: "ZSLcodeInput",
+  consent: "acceptCheckbox",
+};
+
+const EMPTY: RegistrationForm = {
+  first_name: "",
+  second_name: "",
+  email: "",
+  password: "",
+  ConfirmPassword: "",
+  sport_club: "",
+  tel_number: "",
+  ZSL_code: "",
+  consent: false,
+};
+
+/**
+ * Registration. Every field's rule is in `services/registration.ts`; this
+ * shows the problems, each under its own field, all at once.
+ *
+ * `noValidate`: the browser's own checks (type="email") popped a bubble in
+ * the browser's language beside the form's Slovak message — and since the
+ * submit handler never ran, the message above was whatever the previous
+ * attempt had left there.
+ */
 const RegisterModal: React.FC<RegisterModalProps> = ({
   setShowRegisterModal,
   setShowLoginModal,
 }) => {
-  const [formData, setFormData] = useState({
-    first_name: "",
-    second_name: "",
-    email: "",
-    password: "",
-    ConfirmPassword: "",
-    sport_club: "",
-    tel_number: "",
-    ZSL_code: "",
-  });
-
+  const [form, setForm] = useState<RegistrationForm>(EMPTY);
+  const [problems, setProblems] = useState<RegistrationProblems>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isAccepted, setIsAccepted] = useState(false); // State for checkbox
+  // A double click delivers both clicks to the same render, where the state
+  // above still says "not submitting"; a ref is read as it is now.
+  const submitting = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: name === "tel_number" ? value.replace(/\s+/g, "") : value, // Remove spaces from tel_number
-    });
+  const update = <K extends RegistrationField>(key: K, value: RegistrationForm[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    // A field being corrected stops being red; the rest keep their message
+    // until the next attempt.
+    if (problems[key]) setProblems(({ [key]: _gone, ...rest }) => rest);
   };
 
-  const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setIsAccepted(e.target.checked);
-  };
-
-  const isStrongPassword = (password: string): boolean =>
-    passwordProblem(password) === null;
-
-  const isValidPhoneNumber = (tel_number: string): boolean => {
-    const phoneNumberRegex = /^\+\d{3}\d{9}$/;
-    return phoneNumberRegex.test(tel_number);
-  };
-
-  const isValidZSL_code = (ZSL_code: string): boolean => {
-    const zslCodeRegex = /^(\d{3}|\d{6})$/;
-    return zslCodeRegex.test(ZSL_code);
-  };
+  const onText = (e: React.ChangeEvent<HTMLInputElement>) =>
+    update(e.target.name as RegistrationField, e.target.value);
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-
+    if (submitting.current) return;
     setErrorMessage(null);
 
-    if (isSubmitting) return; // Prevent multiple submissions
-    if (!isAccepted) {
-      setErrorMessage("Musíte súhlasiť so spracovaním osobných údajov.");
+    const found = registrationProblems(form);
+    setProblems(found);
+    const first = FIELD_ORDER.find((f) => found[f]);
+    if (first) {
+      setErrorMessage("Skontrolujte zvýraznené polia.");
+      document.getElementById(FIELD_ID[first])?.focus();
       return;
     }
 
-    const {
-      first_name,
-      second_name,
-      email,
-      password,
-      ConfirmPassword,
-      sport_club,
-      tel_number,
-      ZSL_code,
-    } = formData; // This line already captures ConfirmPassword
-
-    if (
-      !first_name ||
-      !second_name ||
-      !email ||
-      !password ||
-      !sport_club ||
-      !tel_number
-    ) {
-      setErrorMessage("Vyplňte všetky polia");
-      return;
-    } else if (password !== ConfirmPassword) {
-      setErrorMessage("Neplatné overenie hesla");
-      return;
-    } else if (!isStrongPassword(password)) {
-      setErrorMessage(
-        PASSWORD_RULE
-      );
-      return;
-    } else if (!isValidPhoneNumber(tel_number)) {
-      setErrorMessage("Neplatné telefónne číslo.");
-      return;
-    } else if (ZSL_code && !isValidZSL_code(ZSL_code)) {
-      setErrorMessage("Nesprávne registračné číslo ZSL.");
-      return;
-    }
-
-    setIsSubmitting(true); // Set the submitting flag
+    submitting.current = true;
+    setIsSubmitting(true);
+    const clean = normalizeRegistration(form);
 
     try {
       const { success, message } = await registerUser(
-        first_name,
-        second_name,
-        email,
-        password,
-        ConfirmPassword,
-        sport_club,
-        tel_number,
-        ZSL_code
+        clean.first_name,
+        clean.second_name,
+        clean.email,
+        clean.password,
+        clean.password,
+        clean.sport_club,
+        clean.tel_number,
+        clean.ZSL_code
       );
 
-      if (success) {
-        // Only navigate if registration was successful
-        setShowRegisterModal(false);
-        setShowLoginModal(true);
-        await sendRegistrationEmail(email, first_name);
-        //window.location.reload();
-      } else {
+      if (!success) {
         setErrorMessage(message);
+        submitting.current = false;
         setIsSubmitting(false);
+        return;
+      }
+
+      setShowRegisterModal(false);
+      setShowLoginModal(true);
+      try {
+        await sendRegistrationEmail(clean.email, clean.first_name);
+      } catch (err) {
+        console.error("Verification mail failed: ", err);
+        notifyWarn(
+          "Účet je vytvorený, ale overovací e-mail sa nepodarilo odoslať. Napíšte stredisku."
+        );
       }
     } catch (error) {
       console.error("Error during registration: ", error);
-      setErrorMessage("Registrácia zlyhala. Skúste to znova.");
-      setIsSubmitting(false); // Reset submitting flag if an error occurs
+      setErrorMessage("Registrácia sa nepodarila. Skúste to znova.");
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   };
+
+  /** The red border, the message under the field, and what ties them. */
+  const invalid = (field: RegistrationField) =>
+    problems[field]
+      ? { "aria-invalid": true, "aria-describedby": `${FIELD_ID[field]}-error` }
+      : {};
+  const fieldClass = (field: RegistrationField) =>
+    problems[field] ? "form-control field-invalid" : "form-control";
+  const errorFor = (field: RegistrationField) =>
+    problems[field] ? (
+      <p className="field-error" id={`${FIELD_ID[field]}-error`}>
+        {problems[field]}
+      </p>
+    ) : null;
 
   return (
     <>
@@ -158,97 +171,123 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
             <span style={{ color: "red" }}>*</span> Pre povinné polia
           </p>
           <hr className="register-devider"></hr>
-          {errorMessage && <div className="error-message">{errorMessage}</div>}
-          <form onSubmit={handleSubmit}>
+          {errorMessage && (
+            <div className="error-message" role="alert">
+              {errorMessage}
+            </div>
+          )}
+          <form onSubmit={handleSubmit} noValidate>
             <div className="mb3">
               <label htmlFor="nameInput" className="form-label">
                 <span style={{ color: "red" }}>*</span> Krstné meno:
               </label>
               <input
-                className="form-control"
+                className={fieldClass("first_name")}
                 type="text"
                 name="first_name"
                 id="nameInput"
+                autoComplete="given-name"
+                maxLength={LIMITS.name + 10}
                 placeholder="Vaše krstné meno"
-                value={formData.first_name}
-                onChange={handleInputChange}
+                value={form.first_name}
+                onChange={onText}
+                {...invalid("first_name")}
               />
+              {errorFor("first_name")}
             </div>
             <div className="mb3">
               <label htmlFor="surnameInput" className="form-label">
                 <span style={{ color: "red" }}>*</span> Priezvisko:
               </label>
               <input
-                className="form-control"
+                className={fieldClass("second_name")}
                 type="text"
                 name="second_name"
                 id="surnameInput"
+                autoComplete="family-name"
+                maxLength={LIMITS.name + 10}
                 placeholder="Vaše priezvisko"
-                value={formData.second_name}
-                onChange={handleInputChange}
+                value={form.second_name}
+                onChange={onText}
+                {...invalid("second_name")}
               />
+              {errorFor("second_name")}
             </div>
             <div className="mb3">
               <label htmlFor="emailInput" className="form-label">
                 <span style={{ color: "red" }}>*</span> Email adresa:
               </label>
               <input
-                className="form-control"
+                className={fieldClass("email")}
                 type="email"
                 name="email"
                 id="emailInput"
+                autoComplete="email"
+                inputMode="email"
+                maxLength={LIMITS.email + 10}
                 placeholder="Zadajte email"
-                value={formData.email}
-                onChange={handleInputChange}
+                value={form.email}
+                onChange={onText}
+                {...invalid("email")}
               />
+              {errorFor("email")}
             </div>
             <div className="mb3">
               <label htmlFor="passwordInput" className="form-label">
                 <span style={{ color: "red" }}>*</span> Heslo:
-                <span
-                  className="info-icon"
-                  data-tooltip={PASSWORD_RULE}
-                >
+                <span className="info-icon" data-tooltip={PASSWORD_RULE}>
                   <i className="fas fa-info-circle"></i>
                 </span>
               </label>
               <input
-                className="form-control"
+                className={fieldClass("password")}
                 type="password"
                 name="password"
                 id="passwordInput"
-                placeholder="napríklad: Jablko123"
-                value={formData.password}
-                onChange={handleInputChange}
+                autoComplete="new-password"
+                maxLength={LIMITS.password + 10}
+                placeholder="Vaše heslo"
+                value={form.password}
+                onChange={onText}
+                {...invalid("password")}
               />
+              {errorFor("password")}
             </div>
             <div className="mb3">
               <label htmlFor="repeatPasswordInput" className="form-label">
                 <span style={{ color: "red" }}>*</span> Potvrdiť heslo:
               </label>
               <input
-                className="form-control"
+                className={fieldClass("ConfirmPassword")}
                 type="password"
                 name="ConfirmPassword"
                 id="repeatPasswordInput"
+                autoComplete="new-password"
+                maxLength={LIMITS.password + 10}
                 placeholder="Potvrďte heslo"
-                value={formData.ConfirmPassword}
-                onChange={handleInputChange}
+                value={form.ConfirmPassword}
+                onChange={onText}
+                {...invalid("ConfirmPassword")}
               />
+              {errorFor("ConfirmPassword")}
             </div>
             <div className="mb3">
               <label htmlFor="sportClubInput" className="form-label">
                 <span style={{ color: "red" }}>*</span> Športový klub:
               </label>
               <input
-                className="form-control"
+                className={fieldClass("sport_club")}
                 type="text"
                 name="sport_club"
                 id="sportClubInput"
+                autoComplete="organization"
+                maxLength={LIMITS.club + 10}
                 placeholder="Váš športový klub"
-                value={formData.sport_club}
-                onChange={handleInputChange}
+                value={form.sport_club}
+                onChange={onText}
+                {...invalid("sport_club")}
               />
+              {errorFor("sport_club")}
             </div>
 
             <div className="mb3">
@@ -256,20 +295,20 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
                 <span style={{ color: "red" }}>*</span> Telefónne číslo:
                 <span
                   className="info-icon"
-                  data-tooltip="Číslo s predvoľbou bez medzier."
+                  data-tooltip="Vyberte krajinu a napíšte číslo bez predvoľby."
                 >
                   <i className="fas fa-info-circle"></i>
                 </span>
               </label>
-              <input
-                className="form-control"
-                type="text"
-                name="tel_number"
+              <PhoneField
                 id="telNumberInput"
-                placeholder="napríklad: +421905010001"
-                value={formData.tel_number}
-                onChange={handleInputChange}
+                name="tel_number"
+                value={form.tel_number}
+                onChange={(tel) => update("tel_number", tel)}
+                invalid={!!problems.tel_number}
+                describedBy={problems.tel_number ? "telNumberInput-error" : undefined}
               />
+              {errorFor("tel_number")}
             </div>
 
             <div className="mb3">
@@ -277,29 +316,34 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
                 Registračné číslo ZSL:
                 <span
                   className="info-icon"
-                  data-tooltip="6 miestné ZSL číslo pre Vaše overenie a prístup kú výhodam členstva vo ZSL"
+                  data-tooltip="3 číslice pre klub, 6 číslic pre pretekára. Overenie a prístup k výhodám členstva vo ZSL."
                 >
                   <i className="fas fa-info-circle"></i>
                 </span>
               </label>
               <input
-                className="form-control"
+                className={fieldClass("ZSL_code")}
                 type="text"
                 name="ZSL_code"
                 id="ZSLcodeInput"
+                inputMode="numeric"
+                maxLength={9}
                 placeholder="ZSL číslo (NEPOVINNÝ ÚDAJ)"
-                value={formData.ZSL_code}
-                onChange={handleInputChange}
+                value={form.ZSL_code}
+                onChange={onText}
+                {...invalid("ZSL_code")}
               />
+              {errorFor("ZSL_code")}
             </div>
 
             <div className="mb3">
-              <div className="GDPR-checkbox">
+              <div className={problems.consent ? "GDPR-checkbox field-invalid" : "GDPR-checkbox"}>
                 <input
                   type="checkbox"
                   id="acceptCheckbox"
-                  checked={isAccepted}
-                  onChange={handleCheckboxChange}
+                  checked={form.consent}
+                  onChange={(e) => update("consent", e.target.checked)}
+                  {...invalid("consent")}
                 />
                 <label htmlFor="acceptCheckbox">
                   Zaškrtnutím tohto políčka súhlasím so spracovaním mojich
@@ -320,10 +364,11 @@ const RegisterModal: React.FC<RegisterModalProps> = ({
                   tretím stranám.
                 </label>
               </div>
+              {errorFor("consent")}
             </div>
 
-            <button className="RegButton" type="submit">
-              Registrovať
+            <button className="RegButton" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Registrujem…" : "Registrovať"}
             </button>
           </form>
         </div>

@@ -120,13 +120,67 @@ service cloud.firestore {
              == resource.data.get('resortId', '');
       }
 
+      // What a club may write into its own profile. Mirrors
+      // `registrationProblems` and `LIMITS` in src/services/registration.ts
+      // and the phone rule in src/services/phone.ts, as far as rules can:
+      // they have no Unicode letter class and no numbering plans, so this
+      // holds the shape and the size, and the form holds the rest.
+      //
+      // Clicked through on 2026-12-17: a name of three spaces, a 500-letter
+      // club and `<b>…</b>` in a name all made accounts. The form refuses
+      // them now; this refuses them for anybody who skips the form.
+      function validText(v, max) {
+        return v is string && v.size() <= max
+          && v.matches('.*[^ ].*') && !v.matches('.*[<>{}].*');
+      }
+      function validProfile(d) {
+        return validText(d.firstName, 50)
+          && validText(d.secondName, 50)
+          && validText(d.sportClub, 80)
+          && d.tel_number is string && d.tel_number.matches('[+][1-9][0-9]{7,14}')
+          && d.get('ZSL_code', '') is string
+          && d.get('ZSL_code', '').matches('([0-9]{3}|[0-9]{6})?');
+      }
+      // A self-edit is checked on the fields it touches, so an account from
+      // before these rules (a Polish "+048…" number) can still save its club
+      // — the screen asks it to fix the phone first anyway.
+      function validEdit() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let d = request.resource.data;
+        return (!changed.hasAny(['firstName']) || validText(d.firstName, 50))
+          && (!changed.hasAny(['secondName']) || validText(d.secondName, 50))
+          && (!changed.hasAny(['sportClub']) || validText(d.sportClub, 80))
+          && (!changed.hasAny(['tel_number'])
+              || (d.tel_number is string && d.tel_number.matches('[+][1-9][0-9]{7,14}')))
+          && (!changed.hasAny(['ZSL_code'])
+              || (d.ZSL_code is string && d.ZSL_code.matches('([0-9]{3}|[0-9]{6})?')))
+          && !changed.hasAny(['email', 'createdAt']);
+      }
+
       // Registration writes the profile immediately after createUser, so the
-      // client is already authenticated as that uid by then.
+      // client is already authenticated as that uid by then. It arrives
+      // unverified — only verifyUserAccount (Admin SDK) sets that flag, and
+      // a create that said `isVerified: true` skipped the e-mail entirely —
+      // with the address Auth has for it, and nothing but the profile.
+      //
+      // The address is compared in lower case because Auth keeps it that
+      // way and the bundle before 2026-12-17 stored it as typed. Compared
+      // exactly, a tab still running that bundle would create the Auth
+      // account and then have its profile refused: an account that can
+      // neither sign in nor register again.
       allow create: if signedIn()
                     && request.auth.uid == userId
                     && request.resource.data.isAdmin == false
                     && request.resource.data.get('isSuperAdmin', false) == false
-                    && request.resource.data.get('resortId', '') == '';
+                    && request.resource.data.get('resortId', '') == ''
+                    && request.resource.data.isVerified == false
+                    && request.resource.data.email is string
+                    && request.resource.data.email.lower() == request.auth.token.email
+                    && request.resource.data.keys().hasOnly([
+                         'firstName', 'secondName', 'email', 'tel_number',
+                         'sportClub', 'ZSL_code', 'isAdmin', 'isVerified',
+                         'createdAt'])
+                    && validProfile(request.resource.data);
 
       // The role on an account an administrator may change: a club's, or an
       // administrator's of a resort they administer. Never a
@@ -173,7 +227,8 @@ service cloud.firestore {
                     || (signedIn()
                         && request.auth.uid == userId
                         && sameRole()
-                        && request.resource.data.isVerified == resource.data.isVerified);
+                        && request.resource.data.isVerified == resource.data.isVerified
+                        && validEdit());
 
       allow delete: if isAdmin();
     }

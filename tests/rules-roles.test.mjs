@@ -387,10 +387,89 @@ describe("handing out roles", () => {
     );
     await assertSucceeds(
       setDoc(doc(fresh, "users", "fresh-uid"), {
+        ...profile,
         email: "fresh@test.sk",
         isAdmin: false,
+        isVerified: false,
       })
     );
+  });
+});
+
+/**
+ * The profile a registration writes. Mirrors `registrationProblems` in
+ * src/services/registration.ts. Every refusal below made an account when it
+ * was clicked through the real form on 2026-12-17, or could have by skipping
+ * the form.
+ */
+const profile = {
+  firstName: "Ľubomír",
+  secondName: "Novák",
+  tel_number: "+48501234567",
+  sportClub: "TZN/Grodecki Ski Team",
+  ZSL_code: "",
+};
+
+describe("registration writes a sound profile", () => {
+  const ctx = () =>
+    env.authenticatedContext("reg-uid", { email: "reg@test.sk" }).firestore();
+  const register = (over) =>
+    setDoc(doc(ctx(), "users", "reg-uid"), {
+      ...profile,
+      email: "reg@test.sk",
+      isAdmin: false,
+      isVerified: false,
+      ...over,
+    });
+
+  test("a valid one is accepted", async () => {
+    await assertSucceeds(register({}));
+    await env.clearFirestore();
+    await assertSucceeds(register({ ZSL_code: "123456" }));
+  });
+
+  test("it cannot arrive verified — that skipped the e-mail entirely", async () => {
+    await assertFails(register({ isVerified: true }));
+  });
+
+  test("the e-mail is the one Auth has for the account", async () => {
+    await assertFails(register({ email: "someone-else@test.sk" }));
+  });
+
+  test("in any case — the old bundle stored it as typed", async () => {
+    await assertSucceeds(register({ email: "REG@Test.sk" }));
+  });
+
+  test("names and club: not blank, not markup, not endless", async () => {
+    await assertFails(register({ firstName: "   " }));
+    await assertFails(register({ secondName: "" }));
+    await assertFails(register({ sportClub: "   " }));
+    await assertFails(register({ firstName: "<b>Hack</b>" }));
+    await assertFails(register({ firstName: "A".repeat(51) }));
+    await assertFails(register({ sportClub: "K".repeat(81) }));
+  });
+
+  test("phone and ZSL number keep their shape", async () => {
+    await assertFails(register({ tel_number: "0905111222" }));
+    await assertFails(register({ tel_number: "+048501234567" }));
+    await assertFails(register({ ZSL_code: "12" }));
+    await assertFails(register({ ZSL_code: "12a" }));
+  });
+
+  test("nothing rides along with it", async () => {
+    await assertFails(register({ note: "x" }));
+  });
+});
+
+describe("a club editing its own profile", () => {
+  test("is held to the same rules on what it changes", async () => {
+    await assertSucceeds(updateDoc(doc(club, "users", CLUB), { sportClub: "SK Kút" }));
+    await assertFails(updateDoc(doc(club, "users", CLUB), { sportClub: "   " }));
+    await assertFails(updateDoc(doc(club, "users", CLUB), { tel_number: "123" }));
+  });
+
+  test("cannot change the address its account was made for", async () => {
+    await assertFails(updateDoc(doc(club, "users", CLUB), { email: "other@test.sk" }));
   });
 });
 

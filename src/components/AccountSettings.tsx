@@ -5,6 +5,9 @@ import { db } from "../services/FirebaseService";
 import { User } from "../App";
 import "../AccountSettings.css";
 import LoadingAnimation, { LoaderState } from "./LoadingAnimation";
+import { normalizePhone } from "../services/phone";
+import { cleanText, FIELD_ORDER, normalizeZsl, profileProblems } from "../services/registration";
+import PhoneField from "./PhoneField";
 
 interface AccountSettingsProps {
   user: User | null;
@@ -74,16 +77,6 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
     setSaved(false);
   };
 
-  const isValidPhoneNumber = (tel_number: string): boolean => {
-    const phoneNumberRegex = /^\+\d{3}\d{9}$/;
-    return phoneNumberRegex.test(tel_number);
-  };
-
-  const isValidZSL_code = (ZSL_code: string): boolean => {
-    const zslCodeRegex = /^(\d{3}|\d{6})$/;
-    return zslCodeRegex.test(ZSL_code);
-  };
-
   //   const handleUpdate = (updatedData: User) => {
   //     setUser(updatedData);
   //     localStorage.setItem("userFirstName", updatedData.firstName);
@@ -96,30 +89,28 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (
-      !formData.firstName ||
-      !formData.secondName ||
-      !formData.tel_number ||
-      !formData.sportClub
-    ) {
-      setErrorMessage("Všetky povinné polia musia byť vyplnené.");
+    // The same rules as registration (services/registration.ts), so the
+    // profile cannot be saved into a shape it could not be created in.
+    const problems = profileProblems({
+      first_name: formData.firstName,
+      second_name: formData.secondName,
+      sport_club: formData.sportClub,
+      tel_number: formData.tel_number,
+      ZSL_code: formData.ZSL_code ?? "",
+    });
+    const first = FIELD_ORDER.find((f) => problems[f]);
+    if (first) {
+      setErrorMessage(problems[first] ?? null);
       return;
     }
-
-    if (!isValidPhoneNumber(formData.tel_number)) {
-      setErrorMessage(
-        "Neplatné telefónne číslo. Zadajte v tvare s predvoľbou: +421900000000 ."
-      );
-      return;
-    }
-
-    // Optional, as the form says: only a number that is there gets checked.
-    if (formData.ZSL_code && !isValidZSL_code(formData.ZSL_code)) {
-      setErrorMessage(
-        "Neplatné ZSL číslo. Zadajte pre klub: 3 číslie, pre pretekára: 6 číslie."
-      );
-      return;
-    }
+    const updated = {
+      ...formData,
+      firstName: cleanText(formData.firstName),
+      secondName: cleanText(formData.secondName),
+      sportClub: cleanText(formData.sportClub),
+      tel_number: normalizePhone(formData.tel_number),
+      ZSL_code: normalizeZsl(formData.ZSL_code),
+    };
 
     const userId = localStorage.getItem("userId");
 
@@ -127,12 +118,13 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
       const userDocRef = doc(db, "users", userId);
       setSaving(true);
       try {
-        await updateDoc(userDocRef, { ...formData });
-        setUser(formData); // Update state in App component
-        localStorage.setItem("userFirstName", formData.firstName);
-        localStorage.setItem("userSecondName", formData.secondName);
-        localStorage.setItem("userSportClub", formData.sportClub);
-        localStorage.setItem("userZSL_code", formData.ZSL_code);
+        await updateDoc(userDocRef, { ...updated });
+        setUser(updated); // Update state in App component
+        setFormData(updated);
+        localStorage.setItem("userFirstName", updated.firstName);
+        localStorage.setItem("userSecondName", updated.secondName);
+        localStorage.setItem("userSportClub", updated.sportClub);
+        localStorage.setItem("userZSL_code", updated.ZSL_code);
         setErrorMessage(null);
         setSaved(true);
       } catch (error) {
@@ -205,19 +197,19 @@ const AccountSettings: React.FC<AccountSettingsProps> = ({ user, setUser }) => {
               />
             </label>
           </div>
-          <label className="acc-field">
-            <span>Telefónne číslo</span>
-            <input
-              type="tel"
+          <div className="acc-field">
+            <label htmlFor="acc-phone">Telefónne číslo</label>
+            <PhoneField
+              id="acc-phone"
               name="tel_number"
-              autoComplete="tel"
-              className="acc-num"
-              placeholder="+421900000000"
               value={formData.tel_number}
-              onChange={handleInputChange}
+              onChange={(tel_number) => {
+                setFormData({ ...formData, tel_number });
+                setSaved(false);
+              }}
             />
-            <small>S predvoľbou, bez medzier.</small>
-          </label>
+            <small>Vyberte krajinu, číslo napíšte bez predvoľby.</small>
+          </div>
           <label className="acc-field">
             <span>Športový klub</span>
             <input

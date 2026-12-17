@@ -29,6 +29,7 @@ import {
 
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { notify, notifyError } from "./toast";
+import { authErrorMessage } from "./registration";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDuV2weROSjrpxjtDvGI0o1vkVAWjeMKas",
@@ -190,18 +191,12 @@ export const registerUser = async (
         "Registrácia prebehla úspešne. Na váš email sme odoslali potvrdenie.",
     };
   } catch (error: any) {
-    let errorMessage = "Registrácia používateľa zlyhala.";
-    if (error.code === "auth/email-already-in-use") {
-      errorMessage = "Zadaný email sa už používa. Zadajte iný email.";
-    } else if (error.code === "auth/invalid-email") {
-      errorMessage = "Neplatný email";
-    } else if (error.code === "auth/weak-password") {
-      errorMessage = "Slabé heslo";
-    } else {
+    // Firebase's own message is English with the code in brackets; the
+    // club gets Slovak (services/registration.ts).
+    if (!String(error?.code ?? "").startsWith("auth/email-already-in-use")) {
       console.error("Registrácia používateľa zlyhala: ", error);
-      errorMessage = error.message;
     }
-    return { success: false, message: errorMessage };
+    return { success: false, message: authErrorMessage(error?.code) };
   }
 };
 

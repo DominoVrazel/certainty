@@ -92,7 +92,8 @@
   margin: 0;
   font-weight: 400;
 }
-.acc-field > span {
+.acc-field > span,
+.acc-field > label {
   font-size: 14px;
   font-weight: 600;
 }

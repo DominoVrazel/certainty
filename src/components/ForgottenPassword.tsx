@@ -103,7 +103,7 @@ const ForgottenPassword: React.FC<ForgottenPasswordProps> = ({ resorts }) => {
                 type="password"
                 name="password"
                 id="exampleFormControlInput1"
-                placeholder="napríklad: Jablko123"
+                placeholder="Vaše heslo"
                 value={formData.password}
                 onChange={handleInputChange}
               />

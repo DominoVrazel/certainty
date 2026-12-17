@@ -32,9 +32,9 @@ Key points:
 ### Tests
 
 ```bash
-npm run test:unit     # 162 — pure logic, no Firebase (Node strip-types)
-npm run test:rules    # 140 — firestore.rules against the emulator
-npm run test:e2e      # 72 — Playwright, drives the real UI
+npm run test:unit     # 208 — pure logic, no Firebase (Node strip-types)
+npm run test:rules    # 151 — firestore.rules against the emulator
+npm run test:e2e      # 73 — Playwright, drives the real UI
 npm run test:storage  # 7 — storage.rules, against the running dev stack
 ```
 
@@ -473,6 +473,82 @@ production), so the second answer overwrote the first and the screen said
 "Pouzivatel nebol najdeny" about an account it had just verified. That was
 the production report, and it is why the registration spec failed about one
 run in three. A `useRef` holds the token already spent.
+
+### Phone numbers from any country
+
+Registration and Nastavenia účtu each had `/^\+\d{3}\d{9}$/` — a
+three-digit country code and nine digits, i.e. Slovakia and Czechia. A Polish
+club could not register, reported from production. It had never worked, only
+been worked around: the regex is unchanged since 2024-12-11, and the three
+Polish accounts in production bent their number to fit (two stored as
+`+048…`, one with a digit too many), so none of them is a number the resort
+can dial.
+
+- **`src/components/PhoneField.tsx`** — a country picker beside the number.
+  The picker is a native `<select>` laid invisibly over a box that shows
+  only "PL +48": a select shows its option's whole label, and "Poľsko
+  (+48)" does not fit the box. The placeholder is a real mobile number of
+  the chosen country (`examplePhone`), so the length to aim for is visible.
+  A number pasted with its own `+…`/`00…` moves the picker with it.
+- **`src/services/phone.ts`** — `libphonenumber-js/max`, Google's numbering
+  plans: a number passes only if that country really issues it, by length
+  *and* by digit pattern (`+421 123 456 789` has the old rule's length and
+  is refused). Pure, unit-tested in `tests/phone.test.mjs`. The `max`
+  metadata is about 40 kB gzipped in the main bundle, because registration
+  is; the `min` set checks length only, which is what this replaces.
+- Stored as before, E.164 (`+48501234567`), so nothing reading `tel_number`
+  changes. `normalizePhone` drops spaces, dashes and brackets, reads `00` as
+  `+` and drops the `+0` padding the old rule forced. Nothing in
+  `firestore.rules` or the functions checks the phone. The three stored
+  Polish numbers are not rewritten; a `+048` one comes back as Poland in
+  the picker and is fixed the next time its club saves Nastavenia účtu.
+
+### Registration checks every field
+
+Clicked through field by field on 2026-12-17, the form checked the password,
+the phone and the ZSL number and nothing else. These all made accounts: a
+name, surname or club of three spaces, `<b>Hack</b><img src=x>` as a name,
+"12345 !!!", a 300-letter name, a 500-letter club, and an e-mail stored as
+typed ("…@Example.TEST") while Auth keeps it in lower case. An empty form
+said only "you must consent"; a malformed e-mail got the browser's own bubble
+beside the previous attempt's message; a double click was one account only by
+luck, the button never locked.
+
+- **`src/services/registration.ts`** — every field's rule
+  (`registrationProblems`), the values as stored (`normalizeRegistration`:
+  trimmed, inner spaces collapsed, e-mail lower case, ZSL without spaces) and
+  Slovak for Auth's refusals (`authErrorMessage`; the fallback used to be
+  Firebase's English `message`). Names are Unicode letters with space,
+  hyphen, apostrophe and dot, ≤ 50; a club ≤ 80, at least one letter, no
+  `< > { }`. Pure, `tests/registration.test.mjs`. `profileProblems` is the
+  part Nastavenia účtu shares, so a profile cannot be saved into a shape it
+  could not be registered in.
+- `RegisterModal` is `noValidate`, shows **every** problem at once under its
+  own field (`.field-error`, `aria-invalid`, red border), puts focus on the
+  first, and clears a field's message as it is corrected. A ref locks the
+  submit — state alone is read from the render the double click happened in.
+- The phone field takes no letters at all.
+- **`firestore.rules`** holds the same limits for anybody who skips the form
+  (`validProfile`, `validEdit`): a registration must arrive with
+  `isVerified == false` — before, the SDK could create an account already
+  verified and never see the mail — with the e-mail Auth has for the
+  account, only the profile's keys, and the names, club, phone (E.164 shape)
+  and ZSL number in shape. A club's own edit is checked on the fields it
+  changes and may not change `email`. Rules have no Unicode letter class or
+  numbering plans, so they hold shape and size and the form holds the rest.
+- The rule compares the e-mail in lower case (`email.lower()`). The bundle
+  before this one stores it as typed, and a tab still running it after the
+  deploy would otherwise create the Auth account and then be refused the
+  profile — an account that can neither sign in nor register again.
+  Everything else that bundle writes already fits, so the order of the
+  rules and the frontend deploy does not matter here.
+- Production checked read-only against the new rules: 113 profiles, every
+  name and club passes; 7 phones do not (six Czech numbers stored under
+  `+421`, one Polish with a digit too many). The rules take their shape; the
+  screen asks for a fix the next time that club saves Nastavenia účtu.
+- Still open, not done here: verification is enforced only by the sign-in
+  screen, not by the rules, and `startEmailVerification` can be called for
+  any address.
 
 ## Known issues — need fixing
 
